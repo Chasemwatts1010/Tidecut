@@ -217,7 +217,7 @@ def call_claude(client: anthropic.Anthropic, system: str, images: list[ScanImage
         # The SDK raises TypeError when it finds no credentials at all.
         if "authentication" not in str(e):
             raise
-        log.error("No Claude API key: set ANTHROPIC_API_KEY on the server")
+        log.error("No Claude API key: set %s on the server", API_KEY_ENV)
         raise ScanFailed(503, "The scanner isn't set up yet (no API key on the server).") from None
 
     log.info("scan done: model=%s stop=%s in=%s out=%s", response.model, response.stop_reason,
@@ -236,13 +236,26 @@ def call_claude(client: anthropic.Anthropic, system: str, images: list[ScanImage
         raise ScanFailed(502, "The identification came back in an unexpected format. Try again.") from None
 
 
+# The key lives in TIDECUT_ANTHROPIC_API_KEY (some hosts reserve the name ANTHROPIC_API_KEY),
+# and is passed to the client explicitly.
+API_KEY_ENV = "TIDECUT_ANTHROPIC_API_KEY"
+
+
+def default_client() -> anthropic.Anthropic:
+    api_key = os.environ.get(API_KEY_ENV, "").strip()
+    if not api_key:
+        log.error("No Claude API key: set %s on the server", API_KEY_ENV)
+        raise ScanFailed(503, "The scanner isn't set up yet (no API key on the server).")
+    return anthropic.Anthropic(api_key=api_key, timeout=120.0, max_retries=2)
+
+
 # ---- HTTP --------------------------------------------------------------------
 
 def create_scanner_router(db: Database, settings: Settings,
                           client_factory: Callable[[], anthropic.Anthropic] | None = None) -> APIRouter:
     router = APIRouter(prefix="/scan", tags=["scanner"])
     quota = Quota(db, settings.free_scans_per_month)
-    make_client = client_factory or (lambda: anthropic.Anthropic(timeout=120.0, max_retries=2))
+    make_client = client_factory or default_client
 
     def device(x_device_id: str | None) -> str:
         if not x_device_id or not DEVICE_RE.match(x_device_id):

@@ -230,3 +230,25 @@ def test_invalid_context_rejected(make):
 def test_device_id_required(make):
     client, _ = make()
     assert client.post("/scan", json={"images": [{"media_type": "image/jpeg", "data": JPEG}]}).status_code == 400
+
+
+def test_default_client_reads_tidecut_key(monkeypatch):
+    from tidecut import scanner
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("TIDECUT_ANTHROPIC_API_KEY", "sk-test-not-real")
+    assert scanner.default_client().api_key == "sk-test-not-real"
+
+
+def test_missing_tidecut_key_fails_without_using_a_scan(make, monkeypatch, tmp_path):
+    monkeypatch.delenv("TIDECUT_ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-should-be-ignored")
+    beaches = tmp_path / "b.json"
+    beaches.write_text(json.dumps([{"id": "vero", "name": "Vero", "latitude": 27.6, "longitude": -80.3,
+                                    "noaa_station": "8722105", "facing": "E"}]))
+    settings = Settings(db_path=str(tmp_path / "k.db"), beaches_file=str(beaches), refresh_on_start=False,
+                        photos_dir=str(tmp_path / "photos"))
+    client = TestClient(create_app(settings))  # real default client factory
+    r = scan(client)
+    assert r.status_code == 503
+    assert "isn't set up yet" in r.json()["detail"]["message"]
+    assert r.json()["detail"]["quota"]["used"] == 0

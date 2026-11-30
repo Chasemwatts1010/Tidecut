@@ -75,7 +75,7 @@ The app saves finds and marked spots on the phone first, then uploads them here 
 - **The reply always matches the JSON shape at the bottom of the prompt.** It's sent to the API as a structured-output schema (`RESULT_SCHEMA` in `tidecut/scanner.py`) and checked again on the server. If you change the shape in the prompt, update the schema, `ScanResult`, and the app's `ScanResultView` too.
 - **Model:** `claude-opus-5-5` at `medium` effort. You can change both with `TIDECUT_SCAN_MODEL` and `TIDECUT_SCAN_EFFORT`. If Claude declines to answer, the API automatically retries on Anthropic's recommended fallback model.
 - **Free limit:** 3 scans per device per calendar month (UTC), set by `TIDECUT_FREE_SCANS`. A scan is counted before Claude is called and refunded if anything fails, so errors never use up a free scan. Once the limit is reached, the server answers `402` with the date the scans reset. Reinstalling the app resets the device ID, so this limit stays loose until accounts exist.
-- **API key:** the server reads `ANTHROPIC_API_KEY`. Without it, scans fail with "The scanner isn't set up yet", and no scan is used up.
+- **API key:** the server reads `TIDECUT_ANTHROPIC_API_KEY` and passes it to the Anthropic client explicitly (`ANTHROPIC_API_KEY` is not used). Without it, scans fail with "The scanner isn't set up yet", and no scan is used up.
 - **Privacy:** photos are passed to Claude but not stored by Tidecut. Only the result category and confidence are logged.
 
 ## Detecting scores
@@ -121,7 +121,7 @@ The beach's "median" wave height comes from the stored data, which covers about 
 | `TIDECUT_SCORING` | `scoring.toml` |
 | `TIDECUT_PHOTOS` | `photos` (where find photos are stored) |
 | `TIDECUT_MAX_PHOTO_MB` | `10` |
-| `ANTHROPIC_API_KEY` | none (required for the find scanner) |
+| `TIDECUT_ANTHROPIC_API_KEY` | none (required for the find scanner) |
 | `TIDECUT_SCAN_MODEL` | `claude-opus-5-5` |
 | `TIDECUT_SCAN_EFFORT` | `medium` (`low`, `medium`, `high`, `xhigh` or `max`) |
 | `TIDECUT_FREE_SCANS` | `3` (per device per month) |
