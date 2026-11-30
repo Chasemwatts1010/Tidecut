@@ -91,13 +91,30 @@ export async function loadFinds(): Promise<Find[]> {
 }
 export const saveFinds = (finds: Find[]) => write(FINDS_KEY, finds);
 
-/** A random ID for this phone, made once. The backend uses it to keep each phone's finds separate. */
-export async function loadDeviceId(make: () => string): Promise<string> {
-  const existing = await read<string>(DEVICE_KEY);
-  if (typeof existing === 'string' && existing.length >= 8) return existing;
-  const id = make();
-  await write(DEVICE_KEY, id);
-  return id;
+let deviceIdPromise: Promise<string> | null = null;
+
+/**
+ * A random ID for this phone, made once. The backend uses it to keep each phone's finds
+ * separate, and it is also the RevenueCat app user ID, so the backend can check Tidecut Pro.
+ * Calls made at the same time share one read, so first launch can't make two different IDs.
+ */
+export function loadDeviceId(make: () => string): Promise<string> {
+  deviceIdPromise ??= (async () => {
+    const existing = await read<string>(DEVICE_KEY);
+    if (typeof existing === 'string' && existing.length >= 8) return existing;
+    const id = make();
+    await write(DEVICE_KEY, id);
+    return id;
+  })().catch((e) => {
+    deviceIdPromise = null;
+    throw e;
+  });
+  return deviceIdPromise;
+}
+
+/** For tests: forget the in-memory device ID. */
+export function resetDeviceIdCache(): void {
+  deviceIdPromise = null;
 }
 
 // ---- find scanner -------------------------------------------------------------
@@ -116,3 +133,20 @@ export async function addScan(scan: SavedScan): Promise<void> {
   const list = await loadScans();
   await write(SCANS_KEY, [scan, ...list.filter((s) => s.id !== scan.id)].slice(0, MAX_SAVED_SCANS));
 }
+
+// ---- Tidecut Pro ----------------------------------------------------------------
+
+const PRO_KEY = 'tidecut:pro';
+
+/** The last subscription status RevenueCat reported, so Pro works when the app opens offline. */
+export interface CachedPro {
+  active: boolean;
+  expiresAt: string | null; // null = no end date
+  checkedAt: string;
+}
+
+export async function loadCachedPro(): Promise<CachedPro | null> {
+  const c = await read<CachedPro>(PRO_KEY);
+  return c && typeof c.active === 'boolean' && typeof c.checkedAt === 'string' ? c : null;
+}
+export const saveCachedPro = (c: CachedPro) => write(PRO_KEY, c);

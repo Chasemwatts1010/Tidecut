@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 COMPASS = {
@@ -35,6 +35,11 @@ class Settings:
     scan_effort: str = os.environ.get("TIDECUT_SCAN_EFFORT", "medium")
     free_scans_per_month: int = int(os.environ.get("TIDECUT_FREE_SCANS", "3"))
     scan_prompt_path: str | None = os.environ.get("TIDECUT_SCAN_PROMPT")
+    # Tidecut Pro (RevenueCat). Pro devices get unlimited find scans. The secret key is
+    # RevenueCat's server-side key; without it, every device gets the free limit.
+    revenuecat_secret_key: str | None = field(
+        default=os.environ.get("TIDECUT_REVENUECAT_SECRET_KEY"), repr=False)
+    pro_entitlement: str = os.environ.get("TIDECUT_PRO_ENTITLEMENT", "pro")
 
 
 @dataclass(frozen=True)

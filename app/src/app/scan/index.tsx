@@ -3,7 +3,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
   Text, TextInput, View,
@@ -18,6 +18,8 @@ import { useFinds } from '../../lib/finds/FindsContext';
 import { photoUri } from '../../lib/finds/photos';
 import { makeThumb, prepareScanImage } from '../../lib/scanner/images';
 import { LOCATION_TYPES, type LocationType, type SavedScan, type ScanQuota } from '../../lib/scanner/types';
+import { openPaywall } from '../../lib/pro/openPaywall';
+import { usePro } from '../../lib/pro/ProContext';
 import { addScan, loadDeviceId, loadScans } from '../../lib/storage';
 import { useBeachList } from '../../lib/useOfflineData';
 
@@ -46,6 +48,7 @@ export default function ScanScreen() {
   const { findId } = useLocalSearchParams<{ findId?: string }>();
   const p = usePalette();
   const { settings, saved } = useAppState();
+  const { isPro } = usePro();
   const { get } = useFinds();
   const beaches = useBeachList().data ?? [];
   const find = findId ? get(findId) : undefined;
@@ -70,17 +73,25 @@ export default function ScanScreen() {
   // Region: the find's beach, else the first saved beach, until the user types their own.
   const regionValue = region ?? beachName(find?.beachId) ?? savedNames[0] ?? '';
 
+  const loadQuota = useCallback((isCancelled: () => boolean = () => false) => {
+    loadDeviceId(randomUUID)
+      .then((dev) => fetchScanQuota(settings.backendUrl, dev))
+      .then((q) => {
+        if (isCancelled()) return;
+        setQuota(q);
+        setQuotaError(null);
+      })
+      .catch((e) => !isCancelled() && setQuotaError(e?.offline ? 'Scanning needs a connection.' : 'Couldn’t check your free scans.'));
+  }, [settings.backendUrl]);
+
   useEffect(() => {
     let cancelled = false;
     loadScans().then((s) => !cancelled && setRecent(s));
-    loadDeviceId(randomUUID)
-      .then((dev) => fetchScanQuota(settings.backendUrl, dev))
-      .then((q) => !cancelled && setQuota(q))
-      .catch((e) => !cancelled && setQuotaError(e?.offline ? 'Scanning needs a connection.' : 'Couldn’t check your free scans.'));
+    loadQuota(() => cancelled);
     return () => {
       cancelled = true;
     };
-  }, [settings.backendUrl]);
+  }, [loadQuota, isPro]); // re-check when Pro changes, e.g. right after subscribing
 
   async function addPhotos(from: 'camera' | 'library') {
     const room = MAX_PHOTOS - photos.length;
@@ -107,7 +118,9 @@ export default function ScanScreen() {
     }
   }
 
-  const outOfScans = quota !== null && quota.remaining <= 0;
+  // The server's answer decides: it checks Pro with RevenueCat itself.
+  const unlimited = quota?.pro === true;
+  const outOfScans = quota !== null && !unlimited && (quota.remaining ?? 0) <= 0;
   const canScan = photos.length > 0 && !scanning && !outOfScans;
 
   async function scan() {
@@ -140,7 +153,8 @@ export default function ScanScreen() {
     } catch (e) {
       if (e instanceof ScanError) {
         if (e.quota) setQuota(e.quota);
-        setError(e.status === 402 || e.offline || !e.status ? e.message : `${e.message} Your free scan wasn’t used.`);
+        const notUsed = e.quota?.pro ? 'This scan wasn’t counted.' : 'Your free scan wasn’t used.';
+        setError(e.status === 402 || e.offline || !e.status ? e.message : `${e.message} ${notUsed}`);
       } else {
         setError(e instanceof Error ? e.message : String(e));
       }
@@ -157,12 +171,22 @@ export default function ScanScreen() {
             <Ionicons name="sparkles-outline" size={18} color={outOfScans ? p.warnText : p.accent} />
             <Text style={{ color: outOfScans ? p.warnText : p.text, flex: 1 }}>
               {quota
-                ? outOfScans
-                  ? `You’ve used all ${quota.limit} free scans this month. More on ${monthDay(quota.resets_on)}.`
-                  : `${quota.remaining} of ${quota.limit} free scans left this month`
+                ? unlimited
+                  ? 'Unlimited scans with Tidecut Pro'
+                  : outOfScans
+                    ? `You’ve used all ${quota.limit} free scans this month. More on ${monthDay(quota.resets_on)}.`
+                    : `${quota.remaining} of ${quota.limit} free scans left this month`
                 : quotaError ?? 'Checking your free scans…'}
             </Text>
           </View>
+          {quota && !unlimited ? (
+            <Pressable onPress={() => (isPro ? loadQuota() : openPaywall('scans'))} accessibilityRole="button"
+              style={[styles.upgrade, outOfScans ? { backgroundColor: p.accent } : { borderColor: p.accent, borderWidth: 1.5 }]}>
+              <Text style={{ color: outOfScans ? '#fff' : p.accent, fontWeight: '700' }}>
+                {isPro ? 'Tidecut Pro is still being confirmed. Tap to check again' : 'Get unlimited scans with Tidecut Pro'}
+              </Text>
+            </Pressable>
+          ) : null}
 
           {/* Photos */}
           <Card style={{ gap: 10 }}>
@@ -306,6 +330,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 }
 
 const styles = StyleSheet.create({
+  upgrade: { borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center' },
   content: { padding: 16, gap: 12, paddingBottom: 40 },
   quota: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   label: { fontSize: 15, fontWeight: '600' },

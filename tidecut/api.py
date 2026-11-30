@@ -64,7 +64,7 @@ def source_report(db: Database, beach_id: str, settings: Settings) -> dict:
 
 
 def create_app(settings: Settings | None = None, scoring_config: dict | None = None,
-               scan_client_factory=None) -> FastAPI:
+               scan_client_factory=None, pro_checker=None) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
     beaches = load_beaches(settings.beaches_file)
@@ -104,7 +104,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app.state.db = db
     app.state.settings = settings
     app.include_router(create_finds_router(db, settings))
-    app.include_router(create_scanner_router(db, settings, scan_client_factory))
+    app.include_router(create_scanner_router(db, settings, scan_client_factory, pro_checker))
 
     @app.get("/health")
     def health():

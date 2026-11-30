@@ -1,6 +1,7 @@
 // Screen 2: one beach. Best window this week, 7-day tide & surf chart, every low tide with reasons.
 
 import { Stack, useLocalSearchParams } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 
@@ -12,13 +13,21 @@ import {
   bestWindow, daylightSpans, forecastUpdatedAt, formatDay, formatHeight, formatTime, ms,
   scoreLabel, sourceWarnings, splitReason,
 } from '../../lib/forecast';
+import { openPaywall } from '../../lib/pro/openPaywall';
+import { FREE_SAVED_BEACHES, scoresUnlocked } from '../../lib/pro/plan';
+import { usePro } from '../../lib/pro/ProContext';
+import { useSaveBeach } from '../../lib/pro/useSaveBeach';
 import { useBeachSnapshot } from '../../lib/useOfflineData';
 
 export default function BeachScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = usePalette();
   const now = useNow();
-  const { settings, isSaved, toggleSaved } = useAppState();
+  const { settings, saved, isSaved } = useAppState();
+  const { isPro } = usePro();
+  const toggleSaved = useSaveBeach();
+  // Free: scores for the first saved beach only. The tide chart is always free.
+  const unlocked = scoresUnlocked(isPro, saved, id);
   const snap = useBeachSnapshot(id);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const cardY = useRef<Record<string, number>>({});
@@ -76,7 +85,43 @@ export default function BeachScreen() {
           </View>
         ) : null}
 
-        {s && view ? (
+        {s && view && !unlocked ? (
+          <Card style={{ gap: 10, borderColor: p.accent, borderWidth: 2 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <Ionicons name="lock-closed" size={18} color={p.accent} />
+              <Text style={[styles.lockTitle, { color: p.text }]}>Scores for this beach are in Tidecut Pro</Text>
+            </View>
+            <Text style={{ color: p.muted }}>
+              {saved.length < FREE_SAVED_BEACHES
+                ? 'Save this beach to see its scores and best window for free. Tidecut Pro adds scores for every beach.'
+                : `The free plan includes scores for ${FREE_SAVED_BEACHES} saved beach. Tidecut Pro adds every beach, plus unlimited find scans.`}
+            </Text>
+            {saved.length < FREE_SAVED_BEACHES ? (
+              <Pressable onPress={() => toggleSaved(id)} style={[styles.lockButton, { backgroundColor: p.accent }]} accessibilityRole="button">
+                <Text style={styles.lockButtonText}>Save this beach</Text>
+              </Pressable>
+            ) : (
+              <Pressable onPress={() => openPaywall('scores')} style={[styles.lockButton, { backgroundColor: p.accent }]} accessibilityRole="button">
+                <Text style={styles.lockButtonText}>See Tidecut Pro</Text>
+              </Pressable>
+            )}
+          </Card>
+        ) : null}
+
+        {s && view && !unlocked ? (
+          <>
+            <Text style={[styles.h2, { color: p.text }]}>Tide & surf, next 7 days</Text>
+            <Card style={{ paddingHorizontal: 6 }}>
+              <TideChart tides={s.detail.tides} marine={s.detail.marine_hourly} sun={s.detail.sun}
+                lows={[]} best={null} units={settings.units} now={now} />
+            </Card>
+            <Text style={{ color: p.muted, fontSize: 12 }}>
+              Times are in your phone’s time zone. Scroll the chart sideways.
+            </Text>
+          </>
+        ) : null}
+
+        {s && view && unlocked ? (
           <>
             <Text style={[styles.h2, { color: p.text }]}>Best window this week</Text>
             {view.best ? (
@@ -150,4 +195,7 @@ const styles = StyleSheet.create({
   bestHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   bestDay: { fontSize: 15, fontWeight: '600' },
   bestTime: { fontSize: 22, fontWeight: '700' },
+  lockTitle: { fontSize: 16, fontWeight: '700', flex: 1 },
+  lockButton: { borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  lockButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
 });

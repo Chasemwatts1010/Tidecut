@@ -40,10 +40,13 @@ export interface ScanImage {
 
 export interface ScanQuota {
   used: number;
-  limit: number;
-  remaining: number;
+  /** null for Tidecut Pro (no limit). */
+  limit: number | null;
+  remaining: number | null;
   month: string;
   resets_on: string; // YYYY-MM-DD
+  /** The server confirmed a Tidecut Pro subscription with RevenueCat. Missing on older servers. */
+  pro?: boolean;
 }
 
 /** A finished scan, kept on the phone so a result is never lost. */

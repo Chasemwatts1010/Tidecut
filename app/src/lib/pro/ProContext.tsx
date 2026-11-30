@@ -1,0 +1,218 @@
+// Tidecut Pro subscription state (RevenueCat + Apple in-app purchases), shared by every screen.
+//
+// RevenueCat's app user ID is this phone's device ID, the same X-Device-Id the backend sees,
+// so the backend can check Pro with RevenueCat before allowing unlimited find scans.
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform } from 'react-native';
+import { randomUUID } from 'expo-crypto';
+import Purchases, { type CustomerInfo, type PurchasesError, type PurchasesPackage } from 'react-native-purchases';
+
+import { loadCachedPro, loadDeviceId, saveCachedPro, type CachedPro } from '../storage';
+import { REVENUECAT_IOS_KEY } from './config';
+import { PRO_ENTITLEMENT } from './plan';
+
+/**
+ * - loading: setting up
+ * - ready: purchases work
+ * - unavailable: not on iPhone, or no RevenueCat key in this build
+ * - error: the store couldn't be reached (Pro status falls back to the last one saved)
+ */
+export type StoreStatus = 'loading' | 'ready' | 'unavailable' | 'error';
+export type PurchaseOutcome = 'purchased' | 'cancelled' | 'pending' | 'failed';
+
+export interface ProSubscription {
+  /** Ends (or renews) at this time; null if it has no end date. */
+  expiresAt: string | null;
+  willRenew: boolean;
+  inTrial: boolean;
+  /** Billing problem detected (Apple is retrying the payment). */
+  billingIssue: boolean;
+}
+
+interface ProState {
+  isPro: boolean;
+  subscription: ProSubscription | null;
+  status: StoreStatus;
+  /** Why the store is unavailable or failed, in plain words. */
+  statusMessage: string | null;
+  /** The annual package from the current RevenueCat offering. */
+  annual: PurchasesPackage | null;
+  /** Whether this Apple ID can still get the free trial (null = unknown). */
+  trialEligible: boolean | null;
+  purchase: () => Promise<{ outcome: PurchaseOutcome; message?: string }>;
+  restore: () => Promise<{ restored: boolean; message?: string }>;
+  refresh: () => Promise<void>;
+  manageSubscription: () => Promise<void>;
+}
+
+const Ctx = createContext<ProState | null>(null);
+
+/** Why purchases can't work in this build at all (known before anything loads). */
+const UNAVAILABLE: string | null =
+  Platform.OS !== 'ios' ? 'Tidecut Pro is sold through the App Store. Subscribe in the iPhone app.'
+    : !REVENUECAT_IOS_KEY ? 'Subscriptions aren’t set up in this build (no RevenueCat key).'
+      : null;
+
+function stillValid(c: CachedPro | null): boolean {
+  return !!c?.active && (c.expiresAt === null || Date.parse(c.expiresAt) > Date.now());
+}
+
+function subscriptionFrom(info: CustomerInfo): ProSubscription | null {
+  const ent = info.entitlements.active[PRO_ENTITLEMENT];
+  if (!ent) return null;
+  return {
+    expiresAt: ent.expirationDate,
+    willRenew: ent.willRenew,
+    inTrial: ent.periodType === 'TRIAL',
+    billingIssue: !!ent.billingIssueDetectedAt,
+  };
+}
+
+function errorMessage(e: unknown): string {
+  const err = e as Partial<PurchasesError> | null;
+  if (err?.code === Purchases.PURCHASES_ERROR_CODE.NETWORK_ERROR) return 'Can’t reach the App Store. Check your connection and try again.';
+  if (err?.code === Purchases.PURCHASES_ERROR_CODE.PURCHASE_NOT_ALLOWED_ERROR) return 'Purchases aren’t allowed on this device (check Screen Time restrictions).';
+  return err?.message || (e instanceof Error ? e.message : 'Something went wrong with the App Store. Try again.');
+}
+
+export function ProProvider({ children }: { children: ReactNode }) {
+  const [subscription, setSubscription] = useState<ProSubscription | null>(null);
+  const [cached, setCached] = useState<CachedPro | null>(null);
+  const [status, setStatus] = useState<StoreStatus>(UNAVAILABLE ? 'unavailable' : 'loading');
+  const [statusMessage, setStatusMessage] = useState<string | null>(UNAVAILABLE);
+  const [annual, setAnnual] = useState<PurchasesPackage | null>(null);
+  const [trialEligible, setTrialEligible] = useState<boolean | null>(null);
+  const [live, setLive] = useState(false); // true once RevenueCat has answered at least once
+  const configured = useRef(false);
+
+  const apply = useCallback((info: CustomerInfo) => {
+    const sub = subscriptionFrom(info);
+    setSubscription(sub);
+    setLive(true);
+    const c: CachedPro = { active: !!sub, expiresAt: sub?.expiresAt ?? null, checkedAt: new Date().toISOString() };
+    setCached(c);
+    saveCachedPro(c);
+  }, []);
+
+  const loadOffering = useCallback(async () => {
+    const offerings = await Purchases.getOfferings();
+    const current = offerings.current;
+    const pkg = current?.annual ?? current?.availablePackages[0] ?? null;
+    setAnnual(pkg);
+    if (pkg) {
+      try {
+        const id = pkg.product.identifier;
+        const elig = await Purchases.checkTrialOrIntroductoryPriceEligibility([id]);
+        const s = elig[id]?.status;
+        setTrialEligible(
+          s === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE ? true
+            : s === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE ? false : null,
+        );
+      } catch {
+        setTrialEligible(null);
+      }
+    }
+    return pkg;
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!configured.current) return;
+    try {
+      apply(await Purchases.getCustomerInfo());
+      await loadOffering();
+      setStatus('ready');
+      setStatusMessage(null);
+    } catch (e) {
+      setStatus('error');
+      setStatusMessage(errorMessage(e));
+    }
+  }, [apply, loadOffering]);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadCachedPro().then((c) => !cancelled && setCached((prev) => prev ?? c));
+
+    if (UNAVAILABLE) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const listener = (info: CustomerInfo) => !cancelled && apply(info);
+    (async () => {
+      try {
+        const deviceId = await loadDeviceId(randomUUID);
+        if (__DEV__) await Purchases.setLogLevel(Purchases.LOG_LEVEL.DEBUG);
+        if (!configured.current) {
+          Purchases.configure({ apiKey: REVENUECAT_IOS_KEY, appUserID: deviceId });
+          configured.current = true;
+        }
+        Purchases.addCustomerInfoUpdateListener(listener);
+        if (!cancelled) await refresh();
+      } catch (e) {
+        if (!cancelled) {
+          setStatus('error');
+          setStatusMessage(errorMessage(e));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+      Purchases.removeCustomerInfoUpdateListener(listener);
+    };
+  }, [apply, refresh]);
+
+  const purchase = useCallback(async (): Promise<{ outcome: PurchaseOutcome; message?: string }> => {
+    if (!configured.current) return { outcome: 'failed', message: statusMessage ?? 'The App Store isn’t available.' };
+    try {
+      const pkg = annual ?? (await loadOffering());
+      if (!pkg) return { outcome: 'failed', message: 'Tidecut Pro isn’t available right now. Try again later.' };
+      const { customerInfo } = await Purchases.purchasePackage(pkg);
+      apply(customerInfo);
+      return customerInfo.entitlements.active[PRO_ENTITLEMENT]
+        ? { outcome: 'purchased' }
+        : { outcome: 'failed', message: 'The purchase went through but Pro didn’t turn on. Tap Restore purchases.' };
+    } catch (e) {
+      const code = (e as Partial<PurchasesError>)?.code;
+      if (code === Purchases.PURCHASES_ERROR_CODE.PURCHASE_CANCELLED_ERROR) return { outcome: 'cancelled' };
+      if (code === Purchases.PURCHASES_ERROR_CODE.PAYMENT_PENDING_ERROR) {
+        return { outcome: 'pending', message: 'Your purchase is waiting for approval. Pro turns on as soon as it’s approved.' };
+      }
+      return { outcome: 'failed', message: errorMessage(e) };
+    }
+  }, [annual, apply, loadOffering, statusMessage]);
+
+  const restore = useCallback(async (): Promise<{ restored: boolean; message?: string }> => {
+    if (!configured.current) return { restored: false, message: statusMessage ?? 'The App Store isn’t available.' };
+    try {
+      const info = await Purchases.restorePurchases();
+      apply(info);
+      return info.entitlements.active[PRO_ENTITLEMENT]
+        ? { restored: true }
+        : { restored: false, message: 'No active Tidecut Pro subscription was found for this Apple ID.' };
+    } catch (e) {
+      return { restored: false, message: errorMessage(e) };
+    }
+  }, [apply, statusMessage]);
+
+  const manageSubscription = useCallback(async () => {
+    if (configured.current) await Purchases.showManageSubscriptions();
+  }, []);
+
+  // Before RevenueCat answers (or when it can't be reached), trust the last saved status
+  // until that subscription period ends.
+  const isPro = live ? !!subscription : stillValid(cached);
+
+  const value = useMemo<ProState>(() => ({
+    isPro, subscription, status, statusMessage, annual, trialEligible, purchase, restore, refresh, manageSubscription,
+  }), [isPro, subscription, status, statusMessage, annual, trialEligible, purchase, restore, refresh, manageSubscription]);
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function usePro(): ProState {
+  const v = useContext(Ctx);
+  if (!v) throw new Error('usePro must be used inside ProProvider');
+  return v;
+}

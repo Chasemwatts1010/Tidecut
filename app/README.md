@@ -7,7 +7,8 @@ An Expo (React Native) app for the Tidecut backend in the parent folder.
 2. **Beach:** the best detecting window this week, a 7-day tide and surf chart with the score of each low tide, and every low tide with its score and reasons. Tap a score dot on the chart to jump to that low tide.
 3. **Finds:** **Log a find** saves a photo (camera or library), GPS position, date, beach (the nearest one is picked for you), depth, detector reading and notes. **Mark spot** saves your current location in one tap. A map shows past finds (orange) and spots (blue), with the full history below. Open any find to see its photo and details, edit notes, get directions in Apple Maps, or delete it.
 4. **Identify a find:** take or choose 1–3 photos, optionally add where it was found, the region (filled in from your saved beach), depth, detector reading and notes, and Claude identifies it. Any **safety alert is shown first, in red**, with a Call 911 button. Then comes the identification and confidence, followed by age, material, value, other possibilities, cleaning advice, a legal note and tips for a better photo. Free users get 3 scans a month. Results are saved on the phone so they're never lost. Open it from the Finds tab, or from any logged find with **Identify this find**, which fills in its photo and details.
-5. **Settings:** backend address (with a connection test), feet or meters, whether the best window must be in daylight, and a button to delete downloaded forecasts.
+5. **Tidecut Pro (paywall):** what Pro adds, the price and free trial from the App Store, **Subscribe**, **Restore purchases**, the renewal terms, and links to the Terms of Use and Privacy Policy. It opens when a free user tries to save a second beach, opens scores for a beach that isn't their free one, or taps **Get unlimited scans**, and from Settings.
+6. **Settings:** Tidecut Pro status (renewal date, trial, billing problems), **Manage subscription**, **Restore purchases**, backend address (with a connection test), feet or meters, whether the best window must be in daylight, and a button to delete downloaded forecasts.
 
 **Finds work without signal:** everything is saved on the phone first. Photos are shrunk to 1600 px and copied into the app's own storage. Uploads happen in the background on launch, after each save, when signal returns and when the app comes back to the foreground. A bar shows how many are waiting, and you can tap it to retry. Each find shows whether it has been uploaded.
 
@@ -28,12 +29,45 @@ An Expo (React Native) app for the Tidecut backend in the parent folder.
 3. Install **Expo Go** from the App Store, then scan the QR code with the iPhone camera.
 4. In the app's **Settings**, set the backend address to your computer's address on Wi-Fi, e.g. `http://192.168.1.20:8000`, and tap **Test connection**. `localhost` only works in the iOS Simulator.
 
-Every native module the app uses (maps, SVG, storage, network, camera, location, file system) is included in Expo Go, so you don't need a custom build to try it.
+Every native module the app uses except RevenueCat (maps, SVG, storage, network, camera, location, file system) is included in Expo Go. In Expo Go, RevenueCat runs in *Preview API Mode* and only simulates purchases. Real App Store purchases need a development build (see below).
+
+## Tidecut Pro
+
+| | Free | Pro ($39.99/year, 3-day free trial) |
+|---|---|---|
+| Beach scores and best window | 1 saved beach (the first one you save) | Every beach |
+| Saved beaches | 1 | Unlimited |
+| Tide chart | Every beach | Every beach |
+| Finds log | ✓ | ✓ |
+| Find scans | 3 a month | Unlimited |
+
+Code: `src/lib/pro/` (limits in `plan.ts`, RevenueCat in `ProContext.tsx`) and `src/app/paywall.tsx`. The paywall takes the price, period and trial length from the App Store product, so it's correct in every currency. The trial is offered only if Apple says this Apple ID is still eligible for it. The backend checks Pro itself before allowing unlimited scans (see the root README).
+
+### One-time setup
+
+1. **App Store Connect:** create an auto-renewable subscription (for example `tidecut_pro_annual`) in a subscription group, priced at $39.99 for 1 year. Add an **introductory offer**: free, 3 days, for new subscribers. Fill in the review screenshot and description.
+2. **RevenueCat:** add the iOS app (bundle ID `app.tidecut`) with its App Store Connect in-app purchase key. Then:
+   - Create an entitlement with the identifier **`pro`** and attach the product to it.
+   - Create an offering, mark it **Current**, and add the product as its **Annual** package.
+3. **Keys.** The app reads these at build time. For local builds, put them in `app/.env.local`, which git ignores. For EAS builds, put them in the build profile's `env`.
+   ```
+   EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_...      # RevenueCat public Apple key (Test Store key in Expo Go)
+   EXPO_PUBLIC_PRIVACY_URL=https://...           # your privacy policy (App Review requires one)
+   EXPO_PUBLIC_TERMS_URL=https://...             # optional; defaults to Apple's standard licence agreement
+   ```
+   The public key is meant to ship in the app. The **secret** key goes only on the backend, as `TIDECUT_REVENUECAT_SECRET_KEY`.
+4. **Development build** for real (sandbox) purchases:
+   ```bash
+   npx eas-cli@latest build --profile development --platform ios
+   ```
+   Sign in on the phone with a sandbox Apple account (Settings → Developer → Sandbox Apple Account) to test the trial and renewals without being charged.
+
+Without `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, the app runs as the free plan, and the paywall says subscriptions aren't set up in this build. On web and Android the paywall says Pro is sold through the App Store.
 
 ## Development
 
 ```bash
-npm test             # unit tests (best window, tide curve, daylight, offline cache, API errors, finds sync)
+npm test             # unit tests (best window, tide curve, daylight, offline cache, API errors, finds sync, Pro limits and price wording)
 npx tsc --noEmit     # typecheck
 npx expo lint        # lint
 npx expo start --web # web preview: same screens, but a list replaces the map

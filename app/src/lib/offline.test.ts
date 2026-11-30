@@ -108,3 +108,19 @@ describe('api', () => {
     expect(Date.parse(s.downloadedAt)).not.toBeNaN();
   });
 });
+
+describe('device ID', () => {
+  it('is made once, even when several screens ask at the same time on first launch', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { loadDeviceId, resetDeviceIdCache } = require('./storage');
+    resetDeviceIdCache();
+    let n = 0;
+    const make = () => `device-${++n}-abcdef`;
+    const ids = await Promise.all([loadDeviceId(make), loadDeviceId(make), loadDeviceId(make)]);
+    expect(new Set(ids).size).toBe(1);
+    expect(n).toBe(1);
+    resetDeviceIdCache();
+    expect(await loadDeviceId(make)).toBe(ids[0]); // read back from storage
+    expect(n).toBe(1);
+  });
+});

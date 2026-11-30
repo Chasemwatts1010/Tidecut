@@ -1,0 +1,200 @@
+// Tidecut Pro paywall: what Pro adds, the price and trial, subscribe, and restore purchases.
+// Price, trial length and period always come from the App Store product, never hard-coded,
+// so the screen matches what Apple charges in every country.
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { Card, usePalette } from '../components/ui';
+import { PRIVACY_URL, TERMS_URL } from '../lib/pro/config';
+import {
+  FREE_FEATURES, PAYWALL_HEADLINE, PRO_FEATURES, periodLabel, priceLabel, trialDuration, trialLabel, type PaywallReason,
+} from '../lib/pro/plan';
+import { usePro } from '../lib/pro/ProContext';
+
+const REASONS: PaywallReason[] = ['beaches', 'scores', 'scans', 'settings'];
+
+export default function PaywallScreen() {
+  const p = usePalette();
+  const params = useLocalSearchParams<{ reason?: string }>();
+  const reason: PaywallReason = REASONS.includes(params.reason as PaywallReason) ? (params.reason as PaywallReason) : 'settings';
+  const pro = usePro();
+  const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const product = pro.annual?.product ?? null;
+  const price = product ? priceLabel(product.priceString, product.subscriptionPeriod) : null;
+  const period = periodLabel(product?.subscriptionPeriod) ?? 'period';
+  const trial = pro.trialEligible === false ? null : trialLabel(product?.introPrice);
+  const trialFor = pro.trialEligible === false ? null : trialDuration(product?.introPrice);
+  // Unknown eligibility: mention the trial, but don't promise it on the button.
+  const trialCertain = trial !== null && pro.trialEligible === true;
+
+  const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
+
+  async function buy() {
+    setBusy('buy');
+    setNotice(null);
+    const r = await pro.purchase();
+    setBusy(null);
+    if (r.outcome === 'purchased') {
+      Alert.alert('Welcome to Tidecut Pro', 'Every beach and unlimited find scans are unlocked.', [{ text: 'OK', onPress: close }]);
+    } else if (r.outcome === 'pending') {
+      setNotice({ ok: true, text: r.message ?? '' });
+    } else if (r.outcome === 'failed') {
+      setNotice({ ok: false, text: r.message ?? 'The purchase didn’t go through.' });
+    }
+  }
+
+  async function restore() {
+    setBusy('restore');
+    setNotice(null);
+    const r = await pro.restore();
+    setBusy(null);
+    if (r.restored) {
+      Alert.alert('Purchases restored', 'Tidecut Pro is active on this iPhone.', [{ text: 'OK', onPress: close }]);
+    } else {
+      setNotice({ ok: false, text: r.message ?? 'Nothing to restore.' });
+    }
+  }
+
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          title: '',
+          headerLeft: () => (
+            <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+              <Ionicons name="close" size={26} color={p.text} />
+            </Pressable>
+          ),
+        }}
+      />
+      <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
+        <View style={styles.hero}>
+          <View style={[styles.badge, { backgroundColor: p.accent }]}>
+            <Ionicons name="water" size={30} color="#fff" />
+          </View>
+          <Text style={[styles.kicker, { color: p.accent }]}>TIDECUT PRO</Text>
+          <Text style={[styles.headline, { color: p.text }]}>{PAYWALL_HEADLINE[reason]}</Text>
+        </View>
+
+        {pro.isPro ? (
+          <Card style={{ gap: 10 }}>
+            <View style={styles.row}>
+              <Ionicons name="checkmark-circle" size={24} color="#1a9850" />
+              <Text style={[styles.feature, { color: p.text }]}>You have Tidecut Pro</Text>
+            </View>
+            <Text style={{ color: p.muted }}>Every beach and unlimited find scans are unlocked.</Text>
+            <Pressable onPress={pro.manageSubscription} accessibilityRole="button">
+              <Text style={{ color: p.accent, fontWeight: '600' }}>Manage subscription</Text>
+            </Pressable>
+          </Card>
+        ) : (
+          <>
+            <Card style={{ gap: 14 }}>
+              {PRO_FEATURES.map((f) => (
+                <View key={f.title} style={styles.row}>
+                  <Ionicons name={f.icon} size={22} color={p.accent} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.feature, { color: p.text }]}>{f.title}</Text>
+                    <Text style={{ color: p.muted }}>{f.text}</Text>
+                  </View>
+                </View>
+              ))}
+            </Card>
+
+            <View style={{ gap: 4, paddingHorizontal: 4 }}>
+              <Text style={[styles.small, { color: p.muted, fontWeight: '600' }]}>ALWAYS FREE</Text>
+              <Text style={[styles.small, { color: p.muted }]}>{FREE_FEATURES.join(' · ')}</Text>
+            </View>
+
+            {pro.status === 'loading' ? (
+              <ActivityIndicator style={{ marginVertical: 20 }} />
+            ) : product && price ? (
+              <View style={{ gap: 10 }}>
+                <Pressable onPress={buy} disabled={busy !== null} accessibilityRole="button"
+                  style={[styles.cta, { backgroundColor: p.accent, opacity: busy ? 0.6 : 1 }]}>
+                  {busy === 'buy' ? <ActivityIndicator color="#fff" /> : (
+                    <Text style={styles.ctaText}>{trialCertain ? `Start ${trial}` : `Subscribe for ${price}`}</Text>
+                  )}
+                </Pressable>
+                <Text style={[styles.priceLine, { color: p.text }]}>
+                  {trialFor ? `Free for ${trialFor}${trialCertain ? '' : ' for new subscribers'}, then ${price}.` : `${price}.`} Cancel anytime.
+                </Text>
+              </View>
+            ) : (
+              <Card style={{ gap: 8 }}>
+                <Text style={{ color: p.text, fontWeight: '600' }}>Tidecut Pro isn’t available right now</Text>
+                <Text style={{ color: p.muted }}>{pro.statusMessage ?? 'The App Store didn’t return the subscription. Try again in a moment.'}</Text>
+                {pro.status !== 'unavailable' ? (
+                  <Pressable onPress={pro.refresh} accessibilityRole="button">
+                    <Text style={{ color: p.accent, fontWeight: '600' }}>Try again</Text>
+                  </Pressable>
+                ) : null}
+              </Card>
+            )}
+
+            {notice ? (
+              <View style={[styles.notice, { backgroundColor: notice.ok ? p.card : p.errBg }]}>
+                <Text style={{ color: notice.ok ? p.text : p.errText }}>{notice.text}</Text>
+              </View>
+            ) : null}
+
+            <Pressable onPress={restore} disabled={busy !== null || pro.status === 'unavailable'} accessibilityRole="button"
+              style={styles.restore}>
+              {busy === 'restore' ? <ActivityIndicator /> : (
+                <Text style={{ color: pro.status === 'unavailable' ? p.muted : p.accent, fontWeight: '600', fontSize: 16 }}>
+                  Restore purchases
+                </Text>
+              )}
+            </Pressable>
+
+            {product && price ? (
+              <Text style={[styles.legal, { color: p.muted }]}>
+                {trialFor
+                  ? `If you start the free trial, payment of ${product.priceString} is charged to your Apple ID when the ${trialFor} trial ends, unless you cancel before then. `
+                  : `Payment of ${product.priceString} is charged to your Apple ID when you confirm the purchase. `}
+                Tidecut Pro renews automatically every {period} at {product.priceString} unless auto-renew is turned off at
+                least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours
+                before the period ends. Manage or cancel your subscription in your Apple ID’s App Store settings.
+              </Text>
+            ) : null}
+          </>
+        )}
+
+        <View style={styles.links}>
+          <Pressable onPress={() => Linking.openURL(TERMS_URL)} accessibilityRole="link">
+            <Text style={[styles.link, { color: p.muted }]}>Terms of Use</Text>
+          </Pressable>
+          {PRIVACY_URL ? (
+            <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
+              <Text style={[styles.link, { color: p.muted }]}>Privacy Policy</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 20, gap: 16, paddingBottom: 48 },
+  hero: { alignItems: 'center', gap: 6, marginBottom: 4 },
+  badge: { width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  kicker: { fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },
+  headline: { fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  feature: { fontSize: 17, fontWeight: '700' },
+  small: { fontSize: 13, lineHeight: 18 },
+  cta: { borderRadius: 14, paddingVertical: 16, alignItems: 'center', minHeight: 56, justifyContent: 'center' },
+  ctaText: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  priceLine: { fontSize: 15, textAlign: 'center' },
+  notice: { padding: 12, borderRadius: 10 },
+  restore: { alignItems: 'center', paddingVertical: 10, minHeight: 44, justifyContent: 'center' },
+  legal: { fontSize: 12, lineHeight: 17 },
+  links: { flexDirection: 'row', justifyContent: 'center', gap: 24 },
+  link: { fontSize: 13, textDecorationLine: 'underline' },
+});

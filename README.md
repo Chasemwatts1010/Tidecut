@@ -75,8 +75,19 @@ The app saves finds and marked spots on the phone first, then uploads them here 
 - **The reply always matches the JSON shape at the bottom of the prompt.** It's sent to the API as a structured-output schema (`RESULT_SCHEMA` in `tidecut/scanner.py`) and checked again on the server. If you change the shape in the prompt, update the schema, `ScanResult`, and the app's `ScanResultView` too.
 - **Model:** `claude-opus-5-5` at `medium` effort. You can change both with `TIDECUT_SCAN_MODEL` and `TIDECUT_SCAN_EFFORT`. If Claude declines to answer, the API automatically retries on Anthropic's recommended fallback model.
 - **Free limit:** 3 scans per device per calendar month (UTC), set by `TIDECUT_FREE_SCANS`. A scan is counted before Claude is called and refunded if anything fails, so errors never use up a free scan. Once the limit is reached, the server answers `402` with the date the scans reset. Reinstalling the app resets the device ID, so this limit stays loose until accounts exist.
+- **Tidecut Pro: unlimited scans.** See [Tidecut Pro](#tidecut-pro) below. Pro scans are still counted, but never refused.
 - **API key:** the server reads `TIDECUT_ANTHROPIC_API_KEY` and passes it to the Anthropic client explicitly (`ANTHROPIC_API_KEY` is not used). Without it, scans fail with "The scanner isn't set up yet", and no scan is used up.
 - **Privacy:** photos are passed to Claude but not stored by Tidecut. Only the result category and confidence are logged.
+
+## Tidecut Pro
+
+Tidecut Pro is an annual subscription sold through Apple in-app purchases and managed with [RevenueCat](https://www.revenuecat.com). The app handles the purchase. The server's only job is to give Pro devices unlimited find scans, because each scan costs a Claude API call.
+
+- **The server checks with RevenueCat itself.** The app sets RevenueCat's app user ID to its device ID, the same `X-Device-Id` it sends here. Before each scan, and for `GET /scan/quota`, the server looks the device up with `GET https://api.revenuecat.com/v1/subscribers/{device_id}`. The device is Pro if the `pro` entitlement (`TIDECUT_PRO_ENTITLEMENT`) hasn't expired, or is in a billing grace period. The app's own "Pro" flag is never trusted.
+- **Secret key:** set `TIDECUT_REVENUECAT_SECRET_KEY` to a RevenueCat secret API key (in the RevenueCat dashboard: Project settings → API keys). Without it, every device gets the free limit, and the server logs a warning on startup.
+- **Caching:** a "Pro" answer is kept for 10 minutes. A "not Pro" answer is never cached, so a new subscriber's next scan counts as Pro right away. If RevenueCat can't be reached, a device that was Pro stays Pro until its subscription period ends; other devices get the free limit.
+- **Quota responses** include `"pro": true|false`. For Pro devices, `limit` and `remaining` are `null`.
+- **Beach scores** for more than one saved beach are a Pro feature, but only the app enforces that. The scores endpoints stay open, because the app caches forecasts for offline use.
 
 ## Detecting scores
 
@@ -126,6 +137,8 @@ The beach's "median" wave height comes from the stored data, which covers about 
 | `TIDECUT_SCAN_EFFORT` | `medium` (`low`, `medium`, `high`, `xhigh` or `max`) |
 | `TIDECUT_FREE_SCANS` | `3` (per device per month) |
 | `TIDECUT_SCAN_PROMPT` | `prompts/find_scanner.md` |
+| `TIDECUT_REVENUECAT_SECRET_KEY` | none (without it, no device gets Tidecut Pro's unlimited scans) |
+| `TIDECUT_PRO_ENTITLEMENT` | `pro` (the RevenueCat entitlement ID) |
 
 ## Tests
 

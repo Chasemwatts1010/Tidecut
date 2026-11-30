@@ -8,11 +8,16 @@ import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { BeachMap } from '../../components/BeachMap';
 import { Card, FreshnessBar, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
+import { scoresUnlocked } from '../../lib/pro/plan';
+import { usePro } from '../../lib/pro/ProContext';
+import { useSaveBeach } from '../../lib/pro/useSaveBeach';
 import { useBeachList } from '../../lib/useOfflineData';
 
 export default function BeachesScreen() {
   const p = usePalette();
-  const { saved, isSaved, toggleSaved } = useAppState();
+  const { saved, isSaved } = useAppState();
+  const { isPro } = usePro();
+  const toggleSaved = useSaveBeach();
   const list = useBeachList();
   const beaches = list.data ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -75,6 +80,9 @@ export default function BeachesScreen() {
               <Card style={styles.row}>
                 <Ionicons name="star" size={18} color="#d9a520" />
                 <Text style={[styles.rowText, { color: p.text }]}>{item.name}</Text>
+                {scoresUnlocked(isPro, saved, item.id) ? null : (
+                  <Ionicons name="lock-closed" size={16} color={p.muted} accessibilityLabel="Scores need Tidecut Pro" />
+                )}
                 <Pressable onPress={() => toggleSaved(item.id)} hitSlop={10} accessibilityLabel={`Remove ${item.name}`}>
                   <Ionicons name="close-circle-outline" size={20} color={p.muted} />
                 </Pressable>

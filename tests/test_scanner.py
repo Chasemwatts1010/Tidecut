@@ -50,6 +50,16 @@ class FakeClaude:
         )
 
 
+class FakePro:
+    """Stands in for the RevenueCat check."""
+
+    def __init__(self, devices):
+        self.devices = set(devices)
+
+    def is_pro(self, device_id):
+        return device_id in self.devices
+
+
 @pytest.fixture
 def make(tmp_path):
     beaches = tmp_path / "beaches.json"
@@ -57,10 +67,12 @@ def make(tmp_path):
                                     "noaa_station": "8722105", "facing": "E"}]))
     fake = {"client": FakeClaude()}
 
-    def build(**settings_over):
+    def build(pro_devices=(), **settings_over):
         settings = Settings(db_path=str(tmp_path / "t.db"), beaches_file=str(beaches), refresh_on_start=False,
                             photos_dir=str(tmp_path / "photos"), **settings_over)
-        return TestClient(create_app(settings, scan_client_factory=lambda: fake["client"])), fake
+        checker = FakePro(pro_devices)
+        fake["pro"] = checker
+        return TestClient(create_app(settings, scan_client_factory=lambda: fake["client"], pro_checker=checker)), fake
     return build
 
 
@@ -252,3 +264,41 @@ def test_missing_tidecut_key_fails_without_using_a_scan(make, monkeypatch, tmp_p
     assert r.status_code == 503
     assert "isn't set up yet" in r.json()["detail"]["message"]
     assert r.json()["detail"]["quota"]["used"] == 0
+
+
+# ---- Tidecut Pro ----------------------------------------------------------------
+
+def test_pro_device_has_unlimited_scans(make):
+    client, fake = make(pro_devices={DEV})
+    for _ in range(5):
+        r = scan(client)
+        assert r.status_code == 200
+    q = r.json()["quota"]
+    assert q["pro"] is True and q["limit"] is None and q["remaining"] is None and q["used"] == 5
+
+
+def test_quota_endpoint_reports_pro(make):
+    client, _ = make(pro_devices={DEV})
+    q = client.get("/scan/quota", headers={"X-Device-Id": DEV}).json()
+    assert q["pro"] is True and q["limit"] is None
+    q = client.get("/scan/quota", headers={"X-Device-Id": "device-bbbb-2222"}).json()
+    assert q["pro"] is False and q["limit"] == 3 and q["remaining"] == 3
+
+
+def test_subscribing_after_the_free_limit_unlocks_scans(make):
+    client, fake = make()
+    for _ in range(3):
+        assert scan(client).status_code == 200
+    r = scan(client)
+    assert r.status_code == 402
+    assert "Tidecut Pro" in r.json()["detail"]["message"]
+    fake["pro"].devices.add(DEV)
+    assert scan(client).status_code == 200
+
+
+def test_failed_pro_scan_is_refunded(make):
+    client, fake = make(pro_devices={DEV})
+    fake["client"] = FakeClaude(stop_reason="refusal")
+    r = scan(client)
+    assert r.status_code == 422
+    assert r.json()["detail"]["quota"] == {**r.json()["detail"]["quota"], "used": 0, "pro": True}

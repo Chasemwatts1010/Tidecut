@@ -28,6 +28,7 @@ from pydantic import BaseModel, Field, ValidationError
 from .config import Settings
 from .db import Database
 from .finds import DEVICE_RE, _looks_like
+from .subscriptions import ProChecker
 
 log = logging.getLogger("tidecut.scanner")
 
@@ -146,13 +147,13 @@ class Quota:
             row = conn.execute("SELECT used FROM scan_usage WHERE device_id=? AND month=?", (device, month)).fetchone()
             return row["used"] if row else 0
 
-    def reserve(self, device: str, month: str) -> bool:
-        """Atomically take one scan if any are left."""
+    def reserve(self, device: str, month: str, unlimited: bool = False) -> bool:
+        """Atomically take one scan if any are left (Pro: always, but still counted)."""
         with self.db.connect() as conn:
             conn.execute("INSERT OR IGNORE INTO scan_usage (device_id, month, used) VALUES (?, ?, 0)", (device, month))
             cur = conn.execute(
-                "UPDATE scan_usage SET used = used + 1 WHERE device_id=? AND month=? AND used < ?",
-                (device, month, self.limit),
+                "UPDATE scan_usage SET used = used + 1 WHERE device_id=? AND month=? AND (? OR used < ?)",
+                (device, month, unlimited, self.limit),
             )
             return cur.rowcount == 1
 
@@ -160,10 +161,12 @@ class Quota:
         with self.db.connect() as conn:
             conn.execute("UPDATE scan_usage SET used = MAX(used - 1, 0) WHERE device_id=? AND month=?", (device, month))
 
-    def report(self, device: str, month: str) -> dict:
+    def report(self, device: str, month: str, pro: bool = False) -> dict:
+        """Pro devices have no limit: `limit` and `remaining` are null."""
         used = self.used(device, month)
-        return {"used": used, "limit": self.limit, "remaining": max(self.limit - used, 0),
-                "month": month, "resets_on": next_month_start(month)}
+        return {"used": used, "limit": None if pro else self.limit,
+                "remaining": None if pro else max(self.limit - used, 0),
+                "month": month, "resets_on": next_month_start(month), "pro": pro}
 
 
 # ---- calling Claude ------------------------------------------------------------
@@ -252,9 +255,11 @@ def default_client() -> anthropic.Anthropic:
 # ---- HTTP --------------------------------------------------------------------
 
 def create_scanner_router(db: Database, settings: Settings,
-                          client_factory: Callable[[], anthropic.Anthropic] | None = None) -> APIRouter:
+                          client_factory: Callable[[], anthropic.Anthropic] | None = None,
+                          pro_checker: ProChecker | None = None) -> APIRouter:
     router = APIRouter(prefix="/scan", tags=["scanner"])
     quota = Quota(db, settings.free_scans_per_month)
+    pro = pro_checker or ProChecker(settings.revenuecat_secret_key, settings.pro_entitlement)
     make_client = client_factory or default_client
 
     def device(x_device_id: str | None) -> str:
@@ -264,7 +269,8 @@ def create_scanner_router(db: Database, settings: Settings,
 
     @router.get("/quota")
     def get_quota(x_device_id: str | None = Header(default=None)):
-        return quota.report(device(x_device_id), this_month())
+        dev = device(x_device_id)
+        return quota.report(dev, this_month(), pro.is_pro(dev))
 
     @router.post("")
     def scan(req: ScanRequest, x_device_id: str | None = Header(default=None)):
@@ -284,11 +290,12 @@ def create_scanner_router(db: Database, settings: Settings,
                 raise HTTPException(415, f"photo {i} is not a valid {img.media_type}")
 
         month = this_month()
-        if not quota.reserve(dev, month):
+        is_pro = pro.is_pro(dev)
+        if not quota.reserve(dev, month, unlimited=is_pro):
             report = quota.report(dev, month)
             raise HTTPException(402, {
                 "message": f"You've used all {report['limit']} free scans this month. "
-                           f"More scans unlock on {report['resets_on']}.",
+                           f"More scans unlock on {report['resets_on']}, or get unlimited scans with Tidecut Pro.",
                 "quota": report,
             })
 
@@ -297,15 +304,15 @@ def create_scanner_router(db: Database, settings: Settings,
             result = call_claude(make_client(), system, req.images, settings)
         except ScanFailed as e:
             quota.refund(dev, month)
-            raise HTTPException(e.status, {"message": e.message, "quota": quota.report(dev, month)}) from None
+            raise HTTPException(e.status, {"message": e.message, "quota": quota.report(dev, month, is_pro)}) from None
         except Exception:
             quota.refund(dev, month)
             log.exception("scan failed unexpectedly")
             raise HTTPException(500, {"message": "Something went wrong. Your free scan wasn't used.",
-                                      "quota": quota.report(dev, month)}) from None
+                                      "quota": quota.report(dev, month, is_pro)}) from None
 
         log.info("[%s] scan: %s (%s confidence)%s", dev[:8], result.category, result.confidence,
                  " SAFETY ALERT" if result.safety_alert else "")
-        return {"result": result.model_dump(), "quota": quota.report(dev, month)}
+        return {"result": result.model_dump(), "quota": quota.report(dev, month, is_pro)}
 
     return router
