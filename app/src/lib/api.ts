@@ -1,5 +1,6 @@
 // Talks to the Tidecut backend.
 
+import type { Find } from './finds/types';
 import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary } from './types';
 
 const TIMEOUT_MS = 15_000;
@@ -64,4 +65,56 @@ export async function checkServer(baseUrl: string): Promise<string> {
   return health.status === 'ok'
     ? 'Connected. All data sources are up to date.'
     : `Connected, but ${health.problems.length} data source(s) are failing or out of date.`;
+}
+
+// ---- finds log --------------------------------------------------------------
+
+async function send(baseUrl: string, path: string, init: RequestInit): Promise<Response> {
+  const base = normalizeBaseUrl(baseUrl);
+  if (!base) throw new ApiError('Set your backend address in Settings.', true);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${base}${path}`, { ...init, signal: controller.signal });
+  } catch {
+    throw new ApiError(
+      controller.signal.aborted ? 'The server took too long to answer.' : `Can't reach the server at ${base}.`,
+      true,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok) {
+    let detail = '';
+    try {
+      const d = (await res.json()).detail;
+      detail = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x) => x.msg).join('; ') : '';
+    } catch {}
+    throw new ApiError(`Server error ${res.status}${detail ? `: ${detail}` : ''}`);
+  }
+  return res;
+}
+
+export async function putFindRemote(baseUrl: string, deviceId: string, f: Find): Promise<void> {
+  await send(baseUrl, `/finds/${f.id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId },
+    body: JSON.stringify({
+      kind: f.kind,
+      found_at: f.foundAt,
+      latitude: f.latitude,
+      longitude: f.longitude,
+      accuracy_m: f.accuracyM,
+      beach_id: f.beachId,
+      depth_in: f.depthIn,
+      detector_reading: f.detectorReading,
+      notes: f.notes,
+      updated_at: f.updatedAt,
+    }),
+  });
+}
+
+export async function deleteFindRemote(baseUrl: string, deviceId: string, id: string): Promise<void> {
+  await send(baseUrl, `/finds/${id}`, { method: 'DELETE', headers: { 'X-Device-Id': deviceId } });
 }

@@ -3,6 +3,7 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import type { Find } from './finds/types';
 import type { BeachSnapshot, BeachSummary } from './types';
 import type { Units } from './forecast';
 
@@ -74,4 +75,26 @@ export async function clearDownloads(): Promise<void> {
   await AsyncStorage.multiRemove(
     keys.filter((k) => k.startsWith('tidecut:snapshot:') || k === KEYS.beaches),
   );
+}
+
+// ---- finds log --------------------------------------------------------------
+
+const FINDS_KEY = 'tidecut:finds';
+const DEVICE_KEY = 'tidecut:device';
+
+export async function loadFinds(): Promise<Find[]> {
+  const list = await read<unknown>(FINDS_KEY);
+  return Array.isArray(list)
+    ? list.filter((f): f is Find => !!f && typeof f === 'object' && typeof (f as Find).id === 'string' && !!(f as Find).sync)
+    : [];
+}
+export const saveFinds = (finds: Find[]) => write(FINDS_KEY, finds);
+
+/** A random ID for this phone, made once. The backend uses it to keep each phone's finds separate. */
+export async function loadDeviceId(make: () => string): Promise<string> {
+  const existing = await read<string>(DEVICE_KEY);
+  if (typeof existing === 'string' && existing.length >= 8) return existing;
+  const id = make();
+  await write(DEVICE_KEY, id);
+  return id;
 }

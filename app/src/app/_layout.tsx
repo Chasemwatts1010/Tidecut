@@ -3,17 +3,22 @@ import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 
 import { AppStateProvider } from '../lib/AppState';
+import { FindsProvider } from '../lib/finds/FindsContext';
 
 export default function RootLayout() {
   const dark = useColorScheme() === 'dark';
   return (
     <ThemeProvider value={dark ? DarkTheme : DefaultTheme}>
       <AppStateProvider>
-        <StatusBar style="auto" />
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: 'Beaches' }} />
-        </Stack>
+        <FindsProvider>
+          <StatusBar style="auto" />
+          <Stack>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: 'Beaches' }} />
+            <Stack.Screen name="finds/new" options={{ title: 'Log a find', presentation: 'modal' }} />
+            <Stack.Screen name="finds/[id]" options={{ title: '', headerBackTitle: 'Finds' }} />
+          </Stack>
+        </FindsProvider>
       </AppStateProvider>
     </ThemeProvider>
   );

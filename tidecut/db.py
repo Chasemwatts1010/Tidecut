@@ -69,6 +69,27 @@ CREATE TABLE IF NOT EXISTS daily_sun (
     fetched_at TEXT NOT NULL,
     PRIMARY KEY (beach_id, date)
 );
+
+-- Finds and marked spots, uploaded from phones. The phone makes the id, so a
+-- retried upload overwrites the same row instead of creating a duplicate.
+CREATE TABLE IF NOT EXISTS finds (
+    device_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    kind TEXT NOT NULL,                -- 'find' | 'spot'
+    found_at TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    accuracy_m REAL,
+    beach_id TEXT,
+    depth_in REAL,
+    detector_reading TEXT,
+    notes TEXT,
+    photo_file TEXT,
+    photo_type TEXT,
+    updated_at TEXT NOT NULL,          -- phone's last edit time (last write wins)
+    received_at TEXT NOT NULL,
+    PRIMARY KEY (device_id, id)
+);
 """
 
 

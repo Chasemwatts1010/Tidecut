@@ -28,6 +28,8 @@ class Settings:
     forecast_days: int = int(os.environ.get("TIDECUT_FORECAST_DAYS", "7"))
     marine_past_days: int = 3
     log_level: str = os.environ.get("TIDECUT_LOG_LEVEL", "INFO")
+    photos_dir: str = os.environ.get("TIDECUT_PHOTOS", "photos")
+    max_photo_mb: float = float(os.environ.get("TIDECUT_MAX_PHOTO_MB", "10"))
 
 
 @dataclass(frozen=True)

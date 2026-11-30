@@ -49,8 +49,21 @@ Edit `beaches.json`:
 | GET | `/beaches/{id}/scores` | A 1–10 detecting score with plain-English reasons for every low tide in the next 7 days |
 | GET | `/health` | `ok`, or `degraded` with a list of the failing or stale sources |
 | POST | `/refresh` | Starts a refresh now (returns 409 if one is already running) |
+| PUT | `/finds/{uuid}` | Create or update a find or marked spot (JSON) |
+| PUT | `/finds/{uuid}/photo` | Upload its photo as the raw body (`image/jpeg`, `image/png` or `image/heic`, 10 MB max) |
+| GET | `/finds` | This device's finds, newest first |
+| GET | `/finds/{uuid}/photo` | Download a find's photo |
+| DELETE | `/finds/{uuid}` | Delete a find and its photo |
 
 Each hourly row also says how the wind or swell relates to the beach: `onshore`, `offshore` or `cross-shore`, based on the beach's `facing`.
+
+## Finds log
+
+The app saves finds and marked spots on the phone first, then uploads them here when it has signal.
+
+- **No accounts yet.** Every request needs an `X-Device-Id` header: a random ID the phone makes once. Each phone only sees its own finds. Anyone who knows a device ID can read that phone's finds, so add real accounts before hosting this publicly.
+- **Uploads are safe to retry.** The phone picks each find's UUID, so a retried upload overwrites the same record instead of creating a duplicate. An older copy never overwrites a newer one; the comparison uses the phone's `updated_at`.
+- **Photos are checked.** They must be JPEG, PNG or HEIC, and the file contents must match the declared type. They are saved under `TIDECUT_PHOTOS` (default `photos/`) and written atomically, so a half-finished upload is never served.
 
 ## Detecting scores
 
@@ -93,6 +106,8 @@ The beach's "median" wave height comes from the stored data, which covers about 
 | `TIDECUT_FORECAST_DAYS` | `7` |
 | `TIDECUT_LOG_LEVEL` | `INFO` |
 | `TIDECUT_SCORING` | `scoring.toml` |
+| `TIDECUT_PHOTOS` | `photos` (where find photos are stored) |
+| `TIDECUT_MAX_PHOTO_MB` | `10` |
 
 ## Tests
 

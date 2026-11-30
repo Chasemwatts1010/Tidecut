@@ -1,0 +1,199 @@
+"""Finds log: finds and marked spots uploaded from phones.
+
+There are no user accounts yet. Each phone sends a random device ID in the
+X-Device-Id header and only ever sees its own finds. Anyone who learns a
+device ID can read that phone's finds, so add real accounts before going
+public.
+
+Uploads are idempotent: the phone picks each find's UUID, so if a sync is
+interrupted and retried, it overwrites the same row instead of duplicating it.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import re
+import tempfile
+from datetime import datetime
+from pathlib import Path
+from typing import Literal
+
+from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field, field_validator
+
+from .config import Settings
+from .db import Database, utcnow
+
+log = logging.getLogger("tidecut.finds")
+
+DEVICE_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+UUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+PHOTO_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/heic": "heic"}
+
+
+class FindIn(BaseModel):
+    kind: Literal["find", "spot"]
+    found_at: str
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+    accuracy_m: float | None = Field(default=None, ge=0, le=100_000)
+    beach_id: str | None = Field(default=None, max_length=100)
+    depth_in: float | None = Field(default=None, ge=0, le=200)
+    detector_reading: str | None = Field(default=None, max_length=200)
+    notes: str | None = Field(default=None, max_length=5000)
+    updated_at: str
+
+    @field_validator("found_at", "updated_at")
+    @classmethod
+    def _iso(cls, v: str) -> str:
+        try:
+            dt = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            raise ValueError("must be an ISO-8601 timestamp") from None
+        if dt.tzinfo is None:
+            raise ValueError("must include a time zone (e.g. end in Z)")
+        return v
+
+
+def _when(ts: str) -> datetime:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00"))
+
+
+def _looks_like(content_type: str, data: bytes) -> bool:
+    if content_type == "image/jpeg":
+        return data[:3] == b"\xff\xd8\xff"
+    if content_type == "image/png":
+        return data[:8] == b"\x89PNG\r\n\x1a\n"
+    if content_type == "image/heic":
+        return data[4:8] == b"ftyp" and data[8:12] in (b"heic", b"heix", b"mif1", b"msf1", b"hevc")
+    return False
+
+
+def _row_out(r: dict) -> dict:
+    out = {k: r[k] for k in ("id", "kind", "found_at", "latitude", "longitude", "accuracy_m", "beach_id",
+                             "depth_in", "detector_reading", "notes", "updated_at", "received_at")}
+    out["has_photo"] = bool(r["photo_file"])
+    return out
+
+
+def create_finds_router(db: Database, settings: Settings) -> APIRouter:
+    router = APIRouter(prefix="/finds", tags=["finds"])
+    photos_root = Path(settings.photos_dir)
+    max_bytes = int(settings.max_photo_mb * 1024 * 1024)
+
+    def device(x_device_id: str | None) -> str:
+        if not x_device_id or not DEVICE_RE.match(x_device_id):
+            raise HTTPException(400, "missing or invalid X-Device-Id header")
+        return x_device_id
+
+    def check_id(find_id: str) -> str:
+        if not UUID_RE.match(find_id):
+            raise HTTPException(400, "find id must be a UUID")
+        return find_id.lower()
+
+    def get_row(dev: str, find_id: str) -> dict | None:
+        with db.connect() as conn:
+            row = conn.execute("SELECT * FROM finds WHERE device_id=? AND id=?", (dev, find_id)).fetchone()
+            return dict(row) if row else None
+
+    def photo_path(dev: str, name: str) -> Path:
+        return photos_root / dev / name
+
+    @router.put("/{find_id}")
+    def put_find(find_id: str, find: FindIn, x_device_id: str | None = Header(default=None)):
+        """Create or update a find. An older copy never overwrites a newer one."""
+        dev, fid = device(x_device_id), check_id(find_id)
+        existing = get_row(dev, fid)
+        if existing and _when(existing["updated_at"]) > _when(find.updated_at):
+            log.info("[%s] find %s: ignored older update", dev[:8], fid)
+            return _row_out(existing)
+        with db.connect() as conn:
+            conn.execute(
+                """INSERT INTO finds (device_id, id, kind, found_at, latitude, longitude, accuracy_m, beach_id,
+                                      depth_in, detector_reading, notes, updated_at, received_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(device_id, id) DO UPDATE SET kind=excluded.kind, found_at=excluded.found_at,
+                     latitude=excluded.latitude, longitude=excluded.longitude, accuracy_m=excluded.accuracy_m,
+                     beach_id=excluded.beach_id, depth_in=excluded.depth_in,
+                     detector_reading=excluded.detector_reading, notes=excluded.notes,
+                     updated_at=excluded.updated_at, received_at=excluded.received_at""",
+                (dev, fid, find.kind, find.found_at, find.latitude, find.longitude, find.accuracy_m,
+                 find.beach_id, find.depth_in, find.detector_reading, find.notes, find.updated_at, utcnow()),
+            )
+        log.info("[%s] %s %s saved", dev[:8], find.kind, fid)
+        return _row_out(get_row(dev, fid))
+
+    @router.put("/{find_id}/photo")
+    async def put_photo(find_id: str, request: Request, x_device_id: str | None = Header(default=None)):
+        """Upload the photo as the raw request body (Content-Type image/jpeg, image/png or image/heic)."""
+        dev, fid = device(x_device_id), check_id(find_id)
+        ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
+        if ctype not in PHOTO_TYPES:
+            raise HTTPException(415, f"photo must be one of: {', '.join(PHOTO_TYPES)}")
+        if not get_row(dev, fid):
+            raise HTTPException(404, "upload the find before its photo")
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > max_bytes:
+            raise HTTPException(413, f"photo is larger than {settings.max_photo_mb:g} MB")
+
+        chunks, size = [], 0
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > max_bytes:
+                raise HTTPException(413, f"photo is larger than {settings.max_photo_mb:g} MB")
+            chunks.append(chunk)
+        data = b"".join(chunks)
+        if not data:
+            raise HTTPException(400, "photo is empty")
+        if not _looks_like(ctype, data):
+            raise HTTPException(415, f"file content is not a valid {ctype}")
+
+        folder = photos_root / dev
+        folder.mkdir(parents=True, exist_ok=True)
+        name = f"{fid}.{PHOTO_TYPES[ctype]}"
+        # Write to a temp file and rename, so a half-written photo is never served.
+        fd, tmp = tempfile.mkstemp(dir=folder, suffix=".part")
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+        os.replace(tmp, folder / name)
+
+        old = get_row(dev, fid)["photo_file"]
+        if old and old != name:
+            photo_path(dev, old).unlink(missing_ok=True)
+        with db.connect() as conn:
+            conn.execute("UPDATE finds SET photo_file=?, photo_type=? WHERE device_id=? AND id=?",
+                         (name, ctype, dev, fid))
+        log.info("[%s] photo for %s saved (%d KB)", dev[:8], fid, size // 1024)
+        return {"id": fid, "has_photo": True, "bytes": size}
+
+    @router.get("")
+    def list_finds(x_device_id: str | None = Header(default=None)):
+        dev = device(x_device_id)
+        with db.connect() as conn:
+            rows = conn.execute("SELECT * FROM finds WHERE device_id=? ORDER BY found_at DESC", (dev,))
+            return [_row_out(dict(r)) for r in rows]
+
+    @router.get("/{find_id}/photo")
+    def get_photo(find_id: str, x_device_id: str | None = Header(default=None)):
+        dev, fid = device(x_device_id), check_id(find_id)
+        row = get_row(dev, fid)
+        if not row or not row["photo_file"] or not photo_path(dev, row["photo_file"]).exists():
+            raise HTTPException(404, "no photo for this find")
+        return FileResponse(photo_path(dev, row["photo_file"]), media_type=row["photo_type"])
+
+    @router.delete("/{find_id}", status_code=204)
+    def delete_find(find_id: str, x_device_id: str | None = Header(default=None)):
+        """Delete a find and its photo. Deleting one that's already gone is fine."""
+        dev, fid = device(x_device_id), check_id(find_id)
+        row = get_row(dev, fid)
+        if row:
+            if row["photo_file"]:
+                photo_path(dev, row["photo_file"]).unlink(missing_ok=True)
+            with db.connect() as conn:
+                conn.execute("DELETE FROM finds WHERE device_id=? AND id=?", (dev, fid))
+            log.info("[%s] find %s deleted", dev[:8], fid)
+        return Response(status_code=204)
+
+    return router

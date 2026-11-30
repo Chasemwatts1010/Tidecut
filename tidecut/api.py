@@ -11,6 +11,7 @@ from fastapi import FastAPI, HTTPException, Query
 
 from .config import Settings, load_beaches
 from .db import Database
+from .finds import create_finds_router
 from .refresh import refresh_all, setup_logging
 from .scoring import load_scoring_config, score_low_tides
 
@@ -100,6 +101,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app = FastAPI(title="Tidecut", version="0.1.0", lifespan=lifespan)
     app.state.db = db
     app.state.settings = settings
+    app.include_router(create_finds_router(db, settings))
 
     @app.get("/health")
     def health():

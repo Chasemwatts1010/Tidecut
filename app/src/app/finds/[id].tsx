@@ -1,0 +1,149 @@
+// One find or marked spot: photo, map, details, upload status; edit notes, get directions, delete.
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as Linking from 'expo-linking';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { FindsMap } from '../../components/FindsMap';
+import { findSyncLabel } from '../../components/SyncBadge';
+import { Card, usePalette } from '../../components/ui';
+import { useAppState } from '../../lib/AppState';
+import { formatDayTime, ms } from '../../lib/forecast';
+import { useFinds } from '../../lib/finds/FindsContext';
+import { formatAccuracy, formatDepth } from '../../lib/finds/geo';
+import { photoUri } from '../../lib/finds/photos';
+import { useBeachList } from '../../lib/useOfflineData';
+
+export default function FindDetailScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const p = usePalette();
+  const { settings } = useAppState();
+  const { get, update, remove, syncNow } = useFinds();
+  const beaches = useBeachList().data ?? [];
+  const find = get(id);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  if (!find) {
+    return (
+      <View style={[styles.empty, { backgroundColor: p.bg }]}>
+        <Stack.Screen options={{ title: '' }} />
+        <Text style={{ color: p.muted }}>This find was deleted.</Text>
+      </View>
+    );
+  }
+
+  const isSpot = find.kind === 'spot';
+  const uri = find.photoFile ? photoUri(find.photoFile) : null;
+  const beach = find.beachId ? beaches.find((b) => b.id === find.beachId)?.name ?? find.beachId : null;
+  const sync = findSyncLabel(find);
+
+  function confirmDelete() {
+    const what = isSpot ? 'spot' : 'find';
+    const go = () => {
+      remove(find!.id);
+      router.back();
+    };
+    if (Platform.OS === 'web') {
+      go();
+      return;
+    }
+    Alert.alert(`Delete this ${what}?`, 'It’s removed from this phone and from the server.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: go },
+    ]);
+  }
+
+  function directions() {
+    const label = encodeURIComponent(isSpot ? 'Marked spot' : 'Find');
+    Linking.openURL(`https://maps.apple.com/?ll=${find!.latitude},${find!.longitude}&q=${label}`);
+  }
+
+  const rows: [string, string | null][] = [
+    ['When', formatDayTime(ms(find.foundAt))],
+    ['Beach', beach],
+    ['Location', `${find.latitude.toFixed(5)}, ${find.longitude.toFixed(5)} (${formatAccuracy(find.accuracyM, settings.units)})`],
+    ['Depth', find.depthIn !== null ? formatDepth(find.depthIn, settings.units) : null],
+    ['Detector', find.detectorReading],
+  ];
+
+  return (
+    <>
+      <Stack.Screen options={{ title: isSpot ? 'Marked spot' : 'Find' }} />
+      <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
+        {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="cover" accessibilityLabel="Photo of the find" /> : null}
+
+        <View style={styles.map}>
+          <FindsMap finds={[find]} onOpen={() => {}} />
+        </View>
+        <Pressable onPress={directions} style={[styles.button, { borderColor: p.accent }]} accessibilityRole="button">
+          <Ionicons name="navigate-outline" size={18} color={p.accent} />
+          <Text style={{ color: p.accent, fontWeight: '600' }}>Open in Maps</Text>
+        </Pressable>
+
+        <Card style={{ gap: 8 }}>
+          {rows.filter(([, v]) => v).map(([k, v]) => (
+            <View key={k} style={styles.row}>
+              <Text style={[styles.key, { color: p.muted }]}>{k}</Text>
+              <Text style={[styles.value, { color: p.text }]}>{v}</Text>
+            </View>
+          ))}
+        </Card>
+
+        <Card style={{ gap: 8 }}>
+          <View style={styles.rowBetween}>
+            <Text style={{ color: p.text, fontWeight: '600', fontSize: 15 }}>Notes</Text>
+            {editing ? (
+              <View style={{ flexDirection: 'row', gap: 16 }}>
+                <Pressable onPress={() => setEditing(false)} hitSlop={8}><Text style={{ color: p.muted, fontWeight: '600' }}>Cancel</Text></Pressable>
+                <Pressable onPress={() => { update(find.id, { notes: draft.trim() || null }); setEditing(false); }} hitSlop={8}>
+                  <Text style={{ color: p.accent, fontWeight: '700' }}>Save</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable onPress={() => { setDraft(find.notes ?? ''); setEditing(true); }} hitSlop={8} accessibilityRole="button">
+                <Text style={{ color: p.accent, fontWeight: '600' }}>{find.notes ? 'Edit' : 'Add'}</Text>
+              </Pressable>
+            )}
+          </View>
+          {editing ? (
+            <TextInput value={draft} onChangeText={setDraft} multiline autoFocus maxLength={5000}
+              style={[styles.input, { color: p.text, borderColor: p.border }]} />
+          ) : (
+            <Text style={{ color: find.notes ? p.text : p.muted }}>{find.notes ?? 'No notes.'}</Text>
+          )}
+        </Card>
+
+        <Pressable onPress={syncNow} accessibilityRole="button">
+          <Card style={styles.syncRow}>
+            <Ionicons name={sync.done ? 'cloud-done-outline' : 'cloud-upload-outline'} size={20}
+              color={sync.done ? '#1a9850' : p.warnText} />
+            <Text style={{ color: sync.done ? p.text : p.warnText, flex: 1 }}>{sync.text}</Text>
+            {!sync.done ? <Text style={{ color: p.accent, fontWeight: '600' }}>Retry</Text> : null}
+          </Card>
+        </Pressable>
+
+        <Pressable onPress={confirmDelete} style={styles.delete} accessibilityRole="button">
+          <Text style={{ color: p.errText, fontWeight: '600' }}>Delete {isSpot ? 'spot' : 'find'}</Text>
+        </Pressable>
+      </ScrollView>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 12, paddingBottom: 40 },
+  empty: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  photo: { width: '100%', aspectRatio: 4 / 3, borderRadius: 12 },
+  map: { height: 180, borderRadius: 12, overflow: 'hidden' },
+  button: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', padding: 10, borderRadius: 10, borderWidth: 1.5 },
+  row: { flexDirection: 'row', gap: 12 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  key: { width: 80 },
+  value: { flex: 1 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 16, minHeight: 90, textAlignVertical: 'top' },
+  syncRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },
+  delete: { alignItems: 'center', padding: 12 },
+});

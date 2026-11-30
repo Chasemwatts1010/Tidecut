@@ -1,0 +1,65 @@
+// Photos live in the app's own Documents/finds folder (the camera's copy can be
+// cleaned up by iOS). We store only the file name and rebuild the full path at
+// runtime, because iOS changes the app folder's path on every update.
+
+import { Directory, File, Paths, UploadType } from 'expo-file-system';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
+
+import { ApiError, normalizeBaseUrl } from '../api';
+
+const MAX_SIDE = 1600;
+
+function folder(): Directory {
+  const dir = new Directory(Paths.document, 'finds');
+  dir.create({ intermediates: true, idempotent: true });
+  return dir;
+}
+
+/** Shrink to at most 1600 px, save as JPEG in the app folder, return the file name. */
+export async function storePhoto(sourceUri: string, id: string, width?: number, height?: number): Promise<string> {
+  const ctx = ImageManipulator.manipulate(sourceUri);
+  if (width && height && Math.max(width, height) > MAX_SIDE) {
+    ctx.resize(width >= height ? { width: MAX_SIDE } : { height: MAX_SIDE });
+  }
+  const image = await ctx.renderAsync();
+  const saved = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
+  const name = `${id}.jpg`;
+  await new File(saved.uri).move(new File(folder(), name), { overwrite: true });
+  return name;
+}
+
+export function photoUri(name: string): string {
+  return new File(folder(), name).uri;
+}
+
+export function deletePhoto(name: string): void {
+  try {
+    const f = new File(folder(), name);
+    if (f.exists) f.delete();
+  } catch (e) {
+    console.warn("Couldn't delete photo", name, e);
+  }
+}
+
+export async function uploadPhoto(baseUrl: string, deviceId: string, findId: string, name: string): Promise<void> {
+  const file = new File(folder(), name);
+  if (!file.exists) throw new ApiError('Photo file is missing on this phone.');
+  let res: { status: number; body: string };
+  try {
+    res = await file.upload(`${normalizeBaseUrl(baseUrl)}/finds/${findId}/photo`, {
+      httpMethod: 'PUT',
+      uploadType: UploadType.BINARY_CONTENT,
+      mimeType: 'image/jpeg',
+      headers: { 'X-Device-Id': deviceId, 'Content-Type': 'image/jpeg' },
+    });
+  } catch {
+    throw new ApiError("Can't reach the server to upload the photo.", true);
+  }
+  if (res.status < 200 || res.status >= 300) {
+    let detail = '';
+    try {
+      detail = JSON.parse(res.body).detail ?? '';
+    } catch {}
+    throw new ApiError(`Photo upload failed (${res.status})${detail ? `: ${detail}` : ''}`);
+  }
+}
