@@ -4,6 +4,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import type { Find } from './finds/types';
+import type { SavedScan } from './scanner/types';
 import type { BeachSnapshot, BeachSummary } from './types';
 import type { Units } from './forecast';
 
@@ -97,4 +98,21 @@ export async function loadDeviceId(make: () => string): Promise<string> {
   const id = make();
   await write(DEVICE_KEY, id);
   return id;
+}
+
+// ---- find scanner -------------------------------------------------------------
+
+const SCANS_KEY = 'tidecut:scans';
+const MAX_SAVED_SCANS = 30;
+
+export async function loadScans(): Promise<SavedScan[]> {
+  const list = await read<unknown>(SCANS_KEY);
+  return Array.isArray(list)
+    ? list.filter((s): s is SavedScan => !!s && typeof s === 'object' && typeof (s as SavedScan).id === 'string' && !!(s as SavedScan).result)
+    : [];
+}
+
+export async function addScan(scan: SavedScan): Promise<void> {
+  const list = await loadScans();
+  await write(SCANS_KEY, [scan, ...list.filter((s) => s.id !== scan.id)].slice(0, MAX_SAVED_SCANS));
 }

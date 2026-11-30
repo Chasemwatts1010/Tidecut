@@ -71,6 +71,12 @@ export default function FindsScreen() {
           <Text style={[styles.secondaryText, { color: p.accent }]}>{marking ? 'Getting GPS…' : 'Mark spot'}</Text>
         </Pressable>
       </View>
+      <Pressable onPress={() => router.push('/scan')} accessibilityRole="button"
+        style={[styles.identify, { borderColor: p.border, backgroundColor: p.card }]}>
+        <Ionicons name="search" size={18} color={p.accent} />
+        <Text style={{ color: p.text, fontWeight: '600', flex: 1 }}>Identify a find from photos</Text>
+        <Ionicons name="chevron-forward" size={18} color={p.muted} />
+      </Pressable>
 
       <FlatList
         data={shown}
@@ -154,6 +160,7 @@ const styles = StyleSheet.create({
   primaryText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   secondary: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 10, borderWidth: 1.5 },
   secondaryText: { fontWeight: '700', fontSize: 16 },
+  identify: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   list: { padding: 16, gap: 10, paddingBottom: 32 },
   notice: { padding: 10, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   filters: { flexDirection: 'row', gap: 8 },

@@ -1,0 +1,329 @@
+// Find scanner: 1-3 photos plus optional context → Claude's identification.
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import * as ImagePicker from 'expo-image-picker';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { useEffect, useState } from 'react';
+import {
+  ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet,
+  Text, TextInput, View,
+} from 'react-native';
+import { randomUUID } from 'expo-crypto';
+
+import { Card, usePalette } from '../../components/ui';
+import { ScanError, fetchScanQuota, scanFind } from '../../lib/api';
+import { useAppState } from '../../lib/AppState';
+import { formatDayTime, ms } from '../../lib/forecast';
+import { useFinds } from '../../lib/finds/FindsContext';
+import { photoUri } from '../../lib/finds/photos';
+import { makeThumb, prepareScanImage } from '../../lib/scanner/images';
+import { LOCATION_TYPES, type LocationType, type SavedScan, type ScanQuota } from '../../lib/scanner/types';
+import { addScan, loadDeviceId, loadScans } from '../../lib/storage';
+import { useBeachList } from '../../lib/useOfflineData';
+
+const MAX_PHOTOS = 3;
+const LOCATION_LABEL: Record<LocationType, string> = {
+  'ocean beach, wet sand': 'Ocean beach, wet sand',
+  'ocean beach, dry sand': 'Ocean beach, dry sand',
+  'lake beach': 'Lake beach',
+  'farm field': 'Farm field',
+  park: 'Park',
+  other: 'Other',
+};
+
+interface Photo {
+  uri: string;
+  width?: number;
+  height?: number;
+}
+
+function monthDay(isoDate: string): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString([], { month: 'long', day: 'numeric' });
+}
+
+export default function ScanScreen() {
+  const { findId } = useLocalSearchParams<{ findId?: string }>();
+  const p = usePalette();
+  const { settings, saved } = useAppState();
+  const { get } = useFinds();
+  const beaches = useBeachList().data ?? [];
+  const find = findId ? get(findId) : undefined;
+  const beachName = (id: string | null | undefined) => (id ? beaches.find((b) => b.id === id)?.name ?? null : null);
+  const savedNames = saved.map((id) => beachName(id)).filter((n): n is string => !!n);
+
+  const unit = settings.units === 'ft' ? 'in' : 'cm';
+  const [photos, setPhotos] = useState<Photo[]>(() =>
+    find?.photoFile ? [{ uri: photoUri(find.photoFile) }] : []);
+  const [locationType, setLocationType] = useState<LocationType | null>(null);
+  const [region, setRegion] = useState<string | null>(null); // null = not edited yet
+  const [depth, setDepth] = useState(() =>
+    find?.depthIn != null ? String(settings.units === 'ft' ? find.depthIn : Math.round(find.depthIn * 2.54)) : '');
+  const [reading, setReading] = useState(find?.detectorReading ?? '');
+  const [notes, setNotes] = useState(find?.notes ?? '');
+  const [quota, setQuota] = useState<ScanQuota | null>(null);
+  const [quotaError, setQuotaError] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [recent, setRecent] = useState<SavedScan[]>([]);
+
+  // Region: the find's beach, else the first saved beach, until the user types their own.
+  const regionValue = region ?? beachName(find?.beachId) ?? savedNames[0] ?? '';
+
+  useEffect(() => {
+    let cancelled = false;
+    loadScans().then((s) => !cancelled && setRecent(s));
+    loadDeviceId(randomUUID)
+      .then((dev) => fetchScanQuota(settings.backendUrl, dev))
+      .then((q) => !cancelled && setQuota(q))
+      .catch((e) => !cancelled && setQuotaError(e?.offline ? 'Scanning needs a connection.' : 'Couldn’t check your free scans.'));
+    return () => {
+      cancelled = true;
+    };
+  }, [settings.backendUrl]);
+
+  async function addPhotos(from: 'camera' | 'library') {
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) return;
+    try {
+      if (from === 'camera') {
+        const perm = await ImagePicker.requestCameraPermissionsAsync();
+        if (!perm.granted) {
+          Alert.alert('Camera is off for Tidecut', 'Allow camera access in Settings to take photos of finds.');
+          return;
+        }
+      }
+      const result = from === 'camera'
+        ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.9 })
+        : await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'], quality: 0.9, allowsMultipleSelection: room > 1, selectionLimit: room,
+        });
+      if (!result.canceled) {
+        setPhotos((prev) => [...prev, ...result.assets.map((a) => ({ uri: a.uri, width: a.width, height: a.height }))]
+          .slice(0, MAX_PHOTOS));
+      }
+    } catch (e) {
+      Alert.alert('Couldn’t get the photo', e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  const outOfScans = quota !== null && quota.remaining <= 0;
+  const canScan = photos.length > 0 && !scanning && !outOfScans;
+
+  async function scan() {
+    if (!canScan) return;
+    setScanning(true);
+    setError(null);
+    try {
+      const images = await Promise.all(photos.map((ph) => prepareScanImage(ph.uri, ph.width, ph.height)));
+      const context = {
+        location_type: locationType,
+        region: regionValue.trim() || null,
+        depth: depth.trim() ? `${depth.trim()} ${unit}` : null,
+        target_id: reading.trim() || null,
+        user_notes: notes.trim() || null,
+      };
+      const dev = await loadDeviceId(randomUUID);
+      const { result, quota: q } = await scanFind(settings.backendUrl, dev, images, context);
+      setQuota(q);
+      const savedScan: SavedScan = {
+        id: randomUUID(),
+        at: new Date().toISOString(),
+        findId: findId ?? null,
+        context,
+        result,
+        thumb: await makeThumb(photos[0].uri),
+        photoCount: photos.length,
+      };
+      await addScan(savedScan);
+      router.replace({ pathname: '/scan/[id]', params: { id: savedScan.id } });
+    } catch (e) {
+      if (e instanceof ScanError) {
+        if (e.quota) setQuota(e.quota);
+        setError(e.status === 402 || e.offline || !e.status ? e.message : `${e.message} Your free scan wasn’t used.`);
+      } else {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+      setScanning(false);
+    }
+  }
+
+  return (
+    <>
+      <Stack.Screen options={{ title: 'Identify a find' }} />
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <View style={[styles.quota, { backgroundColor: outOfScans ? p.warnBg : p.card, borderColor: p.border }]}>
+            <Ionicons name="sparkles-outline" size={18} color={outOfScans ? p.warnText : p.accent} />
+            <Text style={{ color: outOfScans ? p.warnText : p.text, flex: 1 }}>
+              {quota
+                ? outOfScans
+                  ? `You’ve used all ${quota.limit} free scans this month. More on ${monthDay(quota.resets_on)}.`
+                  : `${quota.remaining} of ${quota.limit} free scans left this month`
+                : quotaError ?? 'Checking your free scans…'}
+            </Text>
+          </View>
+
+          {/* Photos */}
+          <Card style={{ gap: 10 }}>
+            <Text style={[styles.label, { color: p.text }]}>Photos ({photos.length}/{MAX_PHOTOS})</Text>
+            <View style={styles.photoRow}>
+              {photos.map((ph, i) => (
+                <View key={`${ph.uri}-${i}`}>
+                  <Image source={{ uri: ph.uri }} style={styles.photo} />
+                  <Pressable onPress={() => setPhotos((prev) => prev.filter((_, j) => j !== i))} style={styles.remove}
+                    accessibilityLabel={`Remove photo ${i + 1}`} hitSlop={6}>
+                    <Ionicons name="close-circle" size={24} color="#fff" />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
+            {photos.length < MAX_PHOTOS ? (
+              <View style={styles.buttons}>
+                <Pressable onPress={() => addPhotos('camera')} style={[styles.outline, { borderColor: p.accent }]} accessibilityRole="button">
+                  <Ionicons name="camera-outline" size={20} color={p.accent} />
+                  <Text style={{ color: p.accent, fontWeight: '600' }}>Take photo</Text>
+                </Pressable>
+                <Pressable onPress={() => addPhotos('library')} style={[styles.outline, { borderColor: p.accent }]} accessibilityRole="button">
+                  <Ionicons name="images-outline" size={20} color={p.accent} />
+                  <Text style={{ color: p.accent, fontWeight: '600' }}>Choose</Text>
+                </Pressable>
+              </View>
+            ) : null}
+            <Text style={{ color: p.muted, fontSize: 12 }}>
+              Tip: shoot both sides, close up, with a coin or ruler for scale.
+            </Text>
+          </Card>
+
+          {/* Context (all optional) */}
+          <Card style={{ gap: 12 }}>
+            <Text style={[styles.label, { color: p.text }]}>Where was it found? <Text style={{ color: p.muted, fontWeight: '400' }}>(optional)</Text></Text>
+            <View style={styles.chips}>
+              {LOCATION_TYPES.map((t) => (
+                <Chip key={t} label={LOCATION_LABEL[t]} selected={locationType === t}
+                  onPress={() => setLocationType(locationType === t ? null : t)} />
+              ))}
+            </View>
+
+            <Field label="Region">
+              <TextInput value={regionValue} onChangeText={setRegion} placeholder="e.g. Treasure Coast, Florida" maxLength={200}
+                placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
+              {savedNames.length > 1 ? (
+                <View style={[styles.chips, { marginTop: 6 }]}>
+                  {savedNames.map((n) => <Chip key={n} label={n} small selected={regionValue === n} onPress={() => setRegion(n)} />)}
+                </View>
+              ) : null}
+            </Field>
+            <View style={{ flexDirection: 'row', gap: 10 }}>
+              <View style={{ flex: 1 }}>
+                <Field label={`Depth (${unit})`}>
+                  <TextInput value={depth} onChangeText={setDepth} keyboardType="decimal-pad" maxLength={10} placeholder="e.g. 6"
+                    placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
+                </Field>
+              </View>
+              <View style={{ flex: 2 }}>
+                <Field label="Detector reading">
+                  <TextInput value={reading} onChangeText={setReading} maxLength={200} placeholder="e.g. VDI 78"
+                    placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
+                </Field>
+              </View>
+            </View>
+            <Field label="Notes">
+              <TextInput value={notes} onChangeText={setNotes} multiline maxLength={2000}
+                placeholder="Size, weight, markings, anything odd" placeholderTextColor={p.muted}
+                style={[styles.input, styles.notes, { color: p.text, borderColor: p.border }]} />
+            </Field>
+          </Card>
+
+          {error ? (
+            <View style={[styles.error, { backgroundColor: p.errBg }]}>
+              <Text style={{ color: p.errText }}>{error}</Text>
+            </View>
+          ) : null}
+
+          <Pressable onPress={scan} disabled={!canScan} accessibilityRole="button"
+            style={[styles.scan, { backgroundColor: p.accent, opacity: canScan ? 1 : 0.5 }]}>
+            <Ionicons name="search" size={20} color="#fff" />
+            <Text style={styles.scanText}>{photos.length ? 'Identify' : 'Add a photo to start'}</Text>
+          </Pressable>
+          <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
+            Photos are sent to the Tidecut server and Anthropic’s Claude to identify the find.
+          </Text>
+
+          {recent.length ? (
+            <View style={{ gap: 8, marginTop: 8 }}>
+              <Text style={[styles.label, { color: p.text }]}>Recent scans</Text>
+              {recent.slice(0, 10).map((s) => (
+                <Pressable key={s.id} onPress={() => router.push({ pathname: '/scan/[id]', params: { id: s.id } })} accessibilityRole="button">
+                  <Card style={styles.recent}>
+                    {s.thumb ? <Image source={{ uri: s.thumb }} style={styles.recentThumb} /> : null}
+                    <View style={{ flex: 1 }}>
+                      <Text numberOfLines={1} style={{ color: p.text, fontWeight: '600' }}>
+                        {s.result.safety_alert ? '⚠︎ ' : ''}{s.result.identification}
+                      </Text>
+                      <Text style={{ color: p.muted, fontSize: 13 }}>{formatDayTime(ms(s.at))} · {s.result.confidence} confidence</Text>
+                    </View>
+                    <Ionicons name="chevron-forward" size={18} color={p.muted} />
+                  </Card>
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
+
+      <Modal visible={scanning} transparent animationType="fade">
+        <View style={styles.overlay}>
+          <View style={[styles.overlayCard, { backgroundColor: p.card }]}>
+            <ActivityIndicator size="large" />
+            <Text style={{ color: p.text, fontSize: 17, fontWeight: '700' }}>Looking closely at your find…</Text>
+            <Text style={{ color: p.muted, textAlign: 'center' }}>This can take up to a minute. Keep the app open.</Text>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+function Chip({ label, selected, onPress, small }: { label: string; selected: boolean; onPress: () => void; small?: boolean }) {
+  const p = usePalette();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}
+      style={[styles.chip, small && styles.chipSmall, { borderColor: p.accent, backgroundColor: selected ? p.accent : 'transparent' }]}>
+      <Text style={{ color: selected ? '#fff' : p.accent, fontWeight: '600', fontSize: small ? 13 : 14 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  const p = usePalette();
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={[styles.label, { color: p.text }]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 12, paddingBottom: 40 },
+  quota: { flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  label: { fontSize: 15, fontWeight: '600' },
+  photoRow: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  photo: { width: 96, height: 96, borderRadius: 10 },
+  remove: { position: 'absolute', top: 4, right: 4 },
+  buttons: { flexDirection: 'row', gap: 10 },
+  outline: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', padding: 10, borderRadius: 10, borderWidth: 1.5 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1.5 },
+  chipSmall: { paddingHorizontal: 10, paddingVertical: 4 },
+  input: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 16 },
+  notes: { minHeight: 70, textAlignVertical: 'top' },
+  error: { padding: 12, borderRadius: 10 },
+  scan: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', padding: 14, borderRadius: 10 },
+  scanText: { color: '#fff', fontWeight: '700', fontSize: 17 },
+  recent: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
+  recentThumb: { width: 44, height: 44, borderRadius: 8 },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 32 },
+  overlayCard: { borderRadius: 16, padding: 24, gap: 12, alignItems: 'center', width: '100%', maxWidth: 340 },
+});

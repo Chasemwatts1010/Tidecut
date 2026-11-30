@@ -75,6 +75,14 @@ export default function FindDetailScreen() {
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
         {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="cover" accessibilityLabel="Photo of the find" /> : null}
 
+        {!isSpot ? (
+          <Pressable onPress={() => router.push({ pathname: '/scan', params: { findId: find.id } })}
+            style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
+            <Ionicons name="search" size={18} color="#fff" />
+            <Text style={{ color: '#fff', fontWeight: '700' }}>Identify this find</Text>
+          </Pressable>
+        ) : null}
+
         <View style={styles.map}>
           <FindsMap finds={[find]} onOpen={() => {}} />
         </View>

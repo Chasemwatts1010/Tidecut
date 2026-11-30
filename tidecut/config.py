@@ -30,6 +30,11 @@ class Settings:
     log_level: str = os.environ.get("TIDECUT_LOG_LEVEL", "INFO")
     photos_dir: str = os.environ.get("TIDECUT_PHOTOS", "photos")
     max_photo_mb: float = float(os.environ.get("TIDECUT_MAX_PHOTO_MB", "10"))
+    # Find scanner (Claude API). The API key comes from ANTHROPIC_API_KEY.
+    scan_model: str = os.environ.get("TIDECUT_SCAN_MODEL", "claude-opus-5-5")
+    scan_effort: str = os.environ.get("TIDECUT_SCAN_EFFORT", "medium")
+    free_scans_per_month: int = int(os.environ.get("TIDECUT_FREE_SCANS", "3"))
+    scan_prompt_path: str | None = os.environ.get("TIDECUT_SCAN_PROMPT")
 
 
 @dataclass(frozen=True)

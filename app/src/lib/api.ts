@@ -1,14 +1,31 @@
 // Talks to the Tidecut backend.
 
 import type { Find } from './finds/types';
+import type { ScanContext, ScanImage, ScanQuota, ScanResult } from './scanner/types';
 import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary } from './types';
 
 const TIMEOUT_MS = 15_000;
 
 export class ApiError extends Error {
-  constructor(message: string, readonly offline = false) {
+  constructor(
+    message: string,
+    readonly offline = false,
+    readonly status: number | null = null,
+    readonly body: unknown = null,
+  ) {
     super(message);
   }
+}
+
+/** FastAPI puts errors in `detail`: a string, a list of validation errors, or {message, ...}. */
+function detailMessage(body: unknown): string {
+  const d = (body as { detail?: unknown } | null)?.detail;
+  if (typeof d === 'string') return d;
+  if (Array.isArray(d)) return d.map((x) => x?.msg).filter(Boolean).join('; ');
+  if (d && typeof d === 'object' && typeof (d as { message?: unknown }).message === 'string') {
+    return (d as { message: string }).message;
+  }
+  return '';
 }
 
 export function normalizeBaseUrl(url: string): string {
@@ -35,11 +52,12 @@ async function getJson<T>(baseUrl: string, path: string): Promise<T> {
     clearTimeout(timer);
   }
   if (!res.ok) {
-    let detail = '';
+    let body: unknown = null;
     try {
-      detail = (await res.json()).detail ?? '';
+      body = await res.json();
     } catch {}
-    throw new ApiError(`Server error ${res.status}${detail ? `: ${detail}` : ''}`);
+    const detail = detailMessage(body);
+    throw new ApiError(`Server error ${res.status}${detail ? `: ${detail}` : ''}`, false, res.status, body);
   }
   try {
     return (await res.json()) as T;
@@ -86,12 +104,12 @@ async function send(baseUrl: string, path: string, init: RequestInit): Promise<R
     clearTimeout(timer);
   }
   if (!res.ok) {
-    let detail = '';
+    let body: unknown = null;
     try {
-      const d = (await res.json()).detail;
-      detail = typeof d === 'string' ? d : Array.isArray(d) ? d.map((x) => x.msg).join('; ') : '';
+      body = await res.json();
     } catch {}
-    throw new ApiError(`Server error ${res.status}${detail ? `: ${detail}` : ''}`);
+    const detail = detailMessage(body);
+    throw new ApiError(`Server error ${res.status}${detail ? `: ${detail}` : ''}`, false, res.status, body);
   }
   return res;
 }
@@ -117,4 +135,57 @@ export async function putFindRemote(baseUrl: string, deviceId: string, f: Find):
 
 export async function deleteFindRemote(baseUrl: string, deviceId: string, id: string): Promise<void> {
   await send(baseUrl, `/finds/${id}`, { method: 'DELETE', headers: { 'X-Device-Id': deviceId } });
+}
+
+// ---- find scanner -------------------------------------------------------------
+
+/** Scans can take up to a minute or two (Claude looks closely at the photos). */
+const SCAN_TIMEOUT_MS = 150_000;
+
+export class ScanError extends ApiError {
+  constructor(message: string, offline: boolean, status: number | null, readonly quota: ScanQuota | null) {
+    super(message, offline, status);
+  }
+}
+
+export async function fetchScanQuota(baseUrl: string, deviceId: string): Promise<ScanQuota> {
+  const res = await send(baseUrl, '/scan/quota', { headers: { 'X-Device-Id': deviceId } });
+  return (await res.json()) as ScanQuota;
+}
+
+export async function scanFind(
+  baseUrl: string, deviceId: string, images: ScanImage[], context: ScanContext,
+): Promise<{ result: ScanResult; quota: ScanQuota }> {
+  const base = normalizeBaseUrl(baseUrl);
+  if (!base) throw new ScanError('Set your backend address in Settings.', true, null, null);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SCAN_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(`${base}/scan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId },
+      body: JSON.stringify({ images, context }),
+      signal: controller.signal,
+    });
+  } catch {
+    throw new ScanError(
+      controller.signal.aborted
+        ? 'The scan took too long. Your free scan wasn’t used if it didn’t finish. Try again.'
+        : 'Scanning needs a connection. Try again when you have signal.',
+      true, null, null,
+    );
+  } finally {
+    clearTimeout(timer);
+  }
+  let body: unknown = null;
+  try {
+    body = await res.json();
+  } catch {}
+  if (!res.ok) {
+    const d = (body as { detail?: { quota?: ScanQuota } } | null)?.detail;
+    const quota = d && typeof d === 'object' && 'quota' in d ? (d.quota ?? null) : null;
+    throw new ScanError(detailMessage(body) || `Server error ${res.status}`, false, res.status, quota);
+  }
+  return body as { result: ScanResult; quota: ScanQuota };
 }

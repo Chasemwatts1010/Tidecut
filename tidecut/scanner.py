@@ -1,0 +1,298 @@
+"""Find scanner: send 1-3 photos to Claude and return its identification as JSON.
+
+The system prompt lives in prompts/find_scanner.md so it can be edited without
+touching code. Its {{name, ...}} placeholders are filled from the optional
+context the app sends (anything after the name inside the braces is just an
+example for the reader and is ignored).
+
+Free scans are limited per device per calendar month (UTC). A scan is reserved
+before calling Claude and refunded if the call fails, so failures never use up
+a free scan and two scans at once can't both slip past the limit.
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Callable, Literal
+
+import anthropic
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel, Field, ValidationError
+
+from .config import Settings
+from .db import Database
+from .finds import DEVICE_RE, _looks_like
+
+log = logging.getLogger("tidecut.scanner")
+
+DEFAULT_PROMPT = Path(__file__).resolve().parent.parent / "prompts" / "find_scanner.md"
+PLACEHOLDER_RE = re.compile(r"\{\{\s*(\w+)[^}]*\}\}")
+IMAGE_TYPES = ("image/jpeg", "image/png")
+MAX_IMAGE_BYTES = 5 * 1024 * 1024  # the API's per-image limit
+
+QUOTA_SCHEMA = """
+CREATE TABLE IF NOT EXISTS scan_usage (
+    device_id TEXT NOT NULL,
+    month TEXT NOT NULL,          -- 'YYYY-MM' (UTC)
+    used INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (device_id, month)
+);
+"""
+
+# ---- request / response shapes --------------------------------------------
+
+LocationType = Literal[
+    "ocean beach, wet sand", "ocean beach, dry sand", "lake beach", "farm field", "park", "other",
+]
+
+
+class ScanImage(BaseModel):
+    media_type: Literal["image/jpeg", "image/png"]
+    data: str = Field(description="base64, no data: prefix")
+
+
+class ScanContext(BaseModel):
+    location_type: LocationType | None = None
+    region: str | None = Field(default=None, max_length=200)
+    depth: str | None = Field(default=None, max_length=50)
+    target_id: str | None = Field(default=None, max_length=200)
+    user_notes: str | None = Field(default=None, max_length=2000)
+
+
+class ScanRequest(BaseModel):
+    images: list[ScanImage] = Field(min_length=1, max_length=3)
+    context: ScanContext = ScanContext()
+
+
+class ScanResult(BaseModel):
+    """The JSON shape from the bottom of the prompt."""
+    category: Literal["coin", "jewelry", "relic", "modern trash", "ordnance", "unknown"]
+    identification: str
+    details: str
+    likely_age: str
+    likely_material: str
+    confidence: Literal["high", "medium", "low"]
+    alternatives: list[str]
+    value_estimate: str
+    cleaning_advice: str
+    safety_alert: str | None
+    legal_note: str | None
+    better_photo_tips: str
+
+
+def _nullable_string() -> dict:
+    return {"anyOf": [{"type": "string"}, {"type": "null"}]}
+
+
+# Sent as the structured-output format, so Claude's reply always matches the prompt's shape.
+RESULT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "category": {"type": "string", "enum": ["coin", "jewelry", "relic", "modern trash", "ordnance", "unknown"]},
+        "identification": {"type": "string"},
+        "details": {"type": "string"},
+        "likely_age": {"type": "string"},
+        "likely_material": {"type": "string"},
+        "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+        "alternatives": {"type": "array", "items": {"type": "string"}},
+        "value_estimate": {"type": "string"},
+        "cleaning_advice": {"type": "string"},
+        "safety_alert": _nullable_string(),
+        "legal_note": _nullable_string(),
+        "better_photo_tips": {"type": "string"},
+    },
+    "required": list(ScanResult.model_fields),
+    "additionalProperties": False,
+}
+
+
+# ---- prompt ------------------------------------------------------------------
+
+def load_prompt(path: str | Path | None = None) -> str:
+    return Path(path or os.environ.get("TIDECUT_SCAN_PROMPT") or DEFAULT_PROMPT).read_text()
+
+
+def render_prompt(template: str, context: ScanContext) -> str:
+    """Fill {{name, example...}} placeholders; unknown or empty ones become blank."""
+    values = {k: (v or "").strip() for k, v in context.model_dump().items()}
+    return PLACEHOLDER_RE.sub(lambda m: values.get(m.group(1), ""), template)
+
+
+# ---- quota -------------------------------------------------------------------
+
+def this_month(now: datetime | None = None) -> str:
+    return (now or datetime.now(timezone.utc)).strftime("%Y-%m")
+
+
+def next_month_start(month: str) -> str:
+    y, m = map(int, month.split("-"))
+    return f"{y + (m == 12)}-{1 if m == 12 else m + 1:02d}-01"
+
+
+class Quota:
+    def __init__(self, db: Database, limit: int):
+        self.db, self.limit = db, limit
+        with db.connect() as conn:
+            conn.executescript(QUOTA_SCHEMA)
+
+    def used(self, device: str, month: str) -> int:
+        with self.db.connect() as conn:
+            row = conn.execute("SELECT used FROM scan_usage WHERE device_id=? AND month=?", (device, month)).fetchone()
+            return row["used"] if row else 0
+
+    def reserve(self, device: str, month: str) -> bool:
+        """Atomically take one scan if any are left."""
+        with self.db.connect() as conn:
+            conn.execute("INSERT OR IGNORE INTO scan_usage (device_id, month, used) VALUES (?, ?, 0)", (device, month))
+            cur = conn.execute(
+                "UPDATE scan_usage SET used = used + 1 WHERE device_id=? AND month=? AND used < ?",
+                (device, month, self.limit),
+            )
+            return cur.rowcount == 1
+
+    def refund(self, device: str, month: str) -> None:
+        with self.db.connect() as conn:
+            conn.execute("UPDATE scan_usage SET used = MAX(used - 1, 0) WHERE device_id=? AND month=?", (device, month))
+
+    def report(self, device: str, month: str) -> dict:
+        used = self.used(device, month)
+        return {"used": used, "limit": self.limit, "remaining": max(self.limit - used, 0),
+                "month": month, "resets_on": next_month_start(month)}
+
+
+# ---- calling Claude ------------------------------------------------------------
+
+class ScanFailed(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+def call_claude(client: anthropic.Anthropic, system: str, images: list[ScanImage], settings: Settings) -> ScanResult:
+    content: list[dict] = [
+        {"type": "image", "source": {"type": "base64", "media_type": img.media_type, "data": img.data}}
+        for img in images
+    ]
+    content.append({"type": "text", "text": "Identify this find." if len(images) == 1
+                    else f"Identify this find. These {len(images)} photos show the same object."})
+    try:
+        response = client.beta.messages.create(
+            model=settings.scan_model,
+            max_tokens=16000,
+            system=system,
+            messages=[{"role": "user", "content": content}],
+            output_config={
+                "effort": settings.scan_effort,
+                "format": {"type": "json_schema", "schema": RESULT_SCHEMA},
+            },
+            # If Claude declines, retry on Anthropic's recommended fallback model instead of failing.
+            betas=["server-side-fallback-2026-07-01"],
+            fallbacks="default",
+        )
+    except anthropic.AuthenticationError:
+        log.error("Claude API rejected the API key")
+        raise ScanFailed(503, "The scanner isn't set up correctly (API key rejected).") from None
+    except anthropic.PermissionDeniedError:
+        log.error("Claude API key lacks permission")
+        raise ScanFailed(503, "The scanner isn't set up correctly (API key lacks permission).") from None
+    except anthropic.RateLimitError:
+        log.warning("Claude API rate limited")
+        raise ScanFailed(503, "The scanner is busy. Try again in a minute.") from None
+    except anthropic.BadRequestError as e:
+        log.error("Claude API rejected the request: %s", e.message)
+        raise ScanFailed(400, "Those photos couldn't be read. Try different photos.") from None
+    except anthropic.APIStatusError as e:
+        log.error("Claude API error %s: %s", e.status_code, e.message)
+        raise ScanFailed(502, "The identification service had a problem. Try again shortly.") from None
+    except anthropic.APIConnectionError as e:
+        log.error("Couldn't reach the Claude API: %s", e)
+        raise ScanFailed(503, "The identification service can't be reached right now.") from None
+    except TypeError as e:
+        # The SDK raises TypeError when it finds no credentials at all.
+        if "authentication" not in str(e):
+            raise
+        log.error("No Claude API key: set ANTHROPIC_API_KEY on the server")
+        raise ScanFailed(503, "The scanner isn't set up yet (no API key on the server).") from None
+
+    log.info("scan done: model=%s stop=%s in=%s out=%s", response.model, response.stop_reason,
+             response.usage.input_tokens, response.usage.output_tokens)
+    if response.stop_reason == "refusal":
+        raise ScanFailed(422, "This photo couldn't be analyzed. Try a different photo of the object.")
+    if response.stop_reason == "max_tokens":
+        raise ScanFailed(502, "The answer was cut off. Try again.")
+    text = next((b.text for b in response.content if b.type == "text"), None)
+    if not text:
+        raise ScanFailed(502, "The identification service returned no answer. Try again.")
+    try:
+        return ScanResult.model_validate(json.loads(text))
+    except (json.JSONDecodeError, ValidationError) as e:
+        log.error("Claude returned JSON that doesn't match the schema: %s", e)
+        raise ScanFailed(502, "The identification came back in an unexpected format. Try again.") from None
+
+
+# ---- HTTP --------------------------------------------------------------------
+
+def create_scanner_router(db: Database, settings: Settings,
+                          client_factory: Callable[[], anthropic.Anthropic] | None = None) -> APIRouter:
+    router = APIRouter(prefix="/scan", tags=["scanner"])
+    quota = Quota(db, settings.free_scans_per_month)
+    make_client = client_factory or (lambda: anthropic.Anthropic(timeout=120.0, max_retries=2))
+
+    def device(x_device_id: str | None) -> str:
+        if not x_device_id or not DEVICE_RE.match(x_device_id):
+            raise HTTPException(400, "missing or invalid X-Device-Id header")
+        return x_device_id
+
+    @router.get("/quota")
+    def get_quota(x_device_id: str | None = Header(default=None)):
+        return quota.report(device(x_device_id), this_month())
+
+    @router.post("")
+    def scan(req: ScanRequest, x_device_id: str | None = Header(default=None)):
+        dev = device(x_device_id)
+
+        # Check the photos before using up a scan.
+        for i, img in enumerate(req.images, 1):
+            try:
+                raw = base64.b64decode(img.data, validate=True)
+            except ValueError:
+                raise HTTPException(400, f"photo {i} is not valid base64") from None
+            if not raw:
+                raise HTTPException(400, f"photo {i} is empty")
+            if len(raw) > MAX_IMAGE_BYTES:
+                raise HTTPException(413, f"photo {i} is larger than 5 MB")
+            if not _looks_like(img.media_type, raw):
+                raise HTTPException(415, f"photo {i} is not a valid {img.media_type}")
+
+        month = this_month()
+        if not quota.reserve(dev, month):
+            report = quota.report(dev, month)
+            raise HTTPException(402, {
+                "message": f"You've used all {report['limit']} free scans this month. "
+                           f"More scans unlock on {report['resets_on']}.",
+                "quota": report,
+            })
+
+        try:
+            system = render_prompt(load_prompt(settings.scan_prompt_path), req.context)
+            result = call_claude(make_client(), system, req.images, settings)
+        except ScanFailed as e:
+            quota.refund(dev, month)
+            raise HTTPException(e.status, {"message": e.message, "quota": quota.report(dev, month)}) from None
+        except Exception:
+            quota.refund(dev, month)
+            log.exception("scan failed unexpectedly")
+            raise HTTPException(500, {"message": "Something went wrong. Your free scan wasn't used.",
+                                      "quota": quota.report(dev, month)}) from None
+
+        log.info("[%s] scan: %s (%s confidence)%s", dev[:8], result.category, result.confidence,
+                 " SAFETY ALERT" if result.safety_alert else "")
+        return {"result": result.model_dump(), "quota": quota.report(dev, month)}
+
+    return router
