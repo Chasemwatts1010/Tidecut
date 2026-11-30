@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 from .config import Settings, load_beaches
 from .db import Database
 from .refresh import refresh_all, setup_logging
+from .scoring import load_scoring_config, score_low_tides
 
 log = logging.getLogger(__name__)
 SOURCES = ("tides", "marine", "weather")
@@ -60,10 +61,12 @@ def source_report(db: Database, beach_id: str, settings: Settings) -> dict:
     return report
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, scoring_config: dict | None = None) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
     beaches = load_beaches(settings.beaches_file)
+    beaches_by_id = {b.id: b for b in beaches}
+    scoring_cfg = scoring_config or load_scoring_config()
     db = Database(settings.db_path)
     db.sync_beaches(beaches)
 
@@ -152,6 +155,37 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "sun": db.sun(beach_id, start, end),
             "marine_hourly": marine,
             "weather_hourly": weather,
+        }
+
+    @app.get("/beaches/{beach_id}/scores")
+    def beach_scores(beach_id: str):
+        """A 1-10 metal detecting score, with reasons, for every upcoming low tide."""
+        b = db.get_beach(beach_id)
+        if not b:
+            raise HTTPException(404, f"unknown beach {beach_id!r}")
+        now = datetime.now(timezone.utc)
+        days = scoring_cfg["tide_rank"]["window_days"]
+        lookback = scoring_cfg["storm_surf"]["lookback_hours"]
+        pad = timedelta(hours=scoring_cfg["weather"]["window_hours"] + 1)
+        far = _fmt(now + timedelta(days=days) + pad)
+        override = beaches_by_id.get(beach_id)
+        scores = score_low_tides(
+            tides=db.tides(beach_id, _fmt(now), far),
+            # all stored waves: the lookback needs the past, the median uses everything
+            marine=db.marine(beach_id, "0000", "9999"),
+            weather=db.weather(beach_id, _fmt(now - pad), far),
+            sun=db.sun(beach_id, _fmt(now - timedelta(days=1)), far),
+            facing_deg=b["facing_deg"],
+            now=now,
+            cfg=scoring_cfg,
+            median_wave_ft=override.median_wave_ft if override else None,
+        )
+        return {
+            "beach": {"id": b["id"], "name": b["name"]},
+            "generated_at": _fmt(now),
+            "surf_lookback_hours": lookback,
+            "sources": source_report(db, beach_id, settings),
+            "low_tides": [s.as_dict() for s in scores],
         }
 
     @app.post("/refresh", status_code=202)

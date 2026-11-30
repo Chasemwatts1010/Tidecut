@@ -1,0 +1,60 @@
+# Tidecut low-tide detecting score: every threshold and point value.
+# Edit and restart the server (or set TIDECUT_SCORING to use another file).
+# Heights are in feet, angles in degrees, wind in mph. "over" means strictly
+# greater; "at least" means greater than or equal.
+
+[score]
+start = 5
+min = 1
+max = 10
+
+# How this low compares with the other upcoming low tides in the next N days.
+# Percentile ranks run 0 (lowest) to 1 (highest); tied heights share a rank.
+[tide_rank]
+window_days = 7
+min_tides = 4                 # with fewer lows than this, skip the rule
+lowest_quarter_points = 2     # rank at or below 0.25
+below_median_points = 1       # rank below 0.5
+top_quarter_points = -1       # rank at or above 0.75
+
+# Big surf in the hours before the low tide strips sand off the beach.
+# "Median" is the beach's median wave height across all stored data
+# (about 2-3 weeks), unless beaches.json sets "median_wave_ft".
+[storm_surf]
+lookback_hours = 72
+big_multiple_of_median = 2.0  # at least this many times the median ...
+big_over_ft = 6.0             # ... or over this height
+big_points = 2
+moderate_over_ft = 4.0        # over this height ...
+moderate_multiple_of_median = 1.3   # ... and at least this many times the median
+moderate_points = 1
+
+# Bonus when that stripping surf hit the beach at an angle (only applies
+# when one of the storm_surf rules above scored).
+[surf_angle]
+min_offset_deg = 25
+max_offset_deg = 50
+points = 1
+
+# Surf at the time of the low tide (nearest hourly reading).
+[surf_at_low]
+max_gap_hours = 1.5           # ignore readings further than this from the low
+heavy_over_ft = 6.5
+heavy_points = -2
+rough_over_ft = 4.5
+rough_points = -1
+
+# Weather checked over the hours either side of the low tide.
+[weather]
+window_hours = 2
+thunderstorm_codes = [95, 96, 99]   # WMO weather codes
+thunderstorm_points = -3
+rain_chance_at_least_pct = 60
+rain_points = -1
+wind_at_least_mph = 25
+wind_points = -1
+
+# Low tide more than this long before sunrise or after sunset.
+[daylight]
+grace_hours = 1
+points = -1

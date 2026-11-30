@@ -3,7 +3,7 @@
 A small service that collects beach conditions for metal detecting. For each beach it collects:
 
 - **High/low tide predictions** from NOAA Tides & Currents (from yesterday through the next 7 days)
-- **Hourly waves**: height, direction and period from the Open-Meteo Marine API (the past 3 days plus 7 days ahead)
+- **Hourly waves**: height, direction and period from the Open-Meteo Marine API (the past 3 days plus 8 days ahead)
 - **Hourly weather**: rain chance, wind speed/direction/gusts and WMO weather code, plus daily sunrise/sunset, from the Open-Meteo forecast API
 
 It refreshes on a timer (every 3 hours by default), saves everything in SQLite and serves it as JSON. All times are UTC.
@@ -44,10 +44,31 @@ Edit `beaches.json`:
 |---|---|---|
 | GET | `/beaches` | Every beach with the status of each data source |
 | GET | `/beaches/{id}?hours_back=72&hours_ahead=168` | Tides, sunrise/sunset, hourly waves and hourly weather for that window |
+| GET | `/beaches/{id}/scores` | A 1–10 detecting score with plain-English reasons for every low tide in the next 7 days |
 | GET | `/health` | `ok`, or `degraded` with a list of the failing or stale sources |
 | POST | `/refresh` | Starts a refresh now (returns 409 if one is already running) |
 
 Each hourly row also says how the wind or swell relates to the beach: `onshore`, `offshore` or `cross-shore`, based on the beach's `facing`.
+
+## Detecting scores
+
+`GET /beaches/{id}/scores` scores every low tide in the next 7 days. Each low tide starts at 5 and gets points added or taken away. All thresholds and points are in **`scoring.toml`**, so you can tune them there. Restart the server after editing it, or point `TIDECUT_SCORING` at a different file.
+
+| Rule | Points |
+|---|---|
+| How low this low tide is, compared with the other low tides this week: lowest 25% / below median / top 25% | +2 / +1 / −1 |
+| Peak surf in the prior 72 h is at least 2× the beach's median, or over 6 ft | +2 |
+| …otherwise, it's over 4 ft and at least 1.3× the median | +1 |
+| …and those waves came in 25–50° off the direction the beach faces | +1 |
+| Surf at low tide over 6.5 ft / over 4.5 ft | −2 / −1 |
+| Thunderstorm within 2 h of the low tide | −3 |
+| Rain chance 60%+ within 2 h | −1 |
+| Wind 25+ mph within 2 h | −1 |
+| Low tide more than 1 h before sunrise or after sunset | −1 |
+
+The final score is limited to the range 1–10. Each reason reads like `"+2: One of the lowest low tides this week (0.1 ft), exposing more beach."`. When data is missing, the reason says so and the rule adds no points.
+
+The beach's "median" wave height comes from the stored data, which covers about 2–3 weeks. Put `"median_wave_ft": 2.5` on a beach in `beaches.json` to use a fixed typical surf height instead.
 
 ## When an API is down
 
@@ -69,6 +90,7 @@ Each hourly row also says how the wind or swell relates to the beach: `onshore`,
 | `TIDECUT_HTTP_RETRIES` | `3` |
 | `TIDECUT_FORECAST_DAYS` | `7` |
 | `TIDECUT_LOG_LEVEL` | `INFO` |
+| `TIDECUT_SCORING` | `scoring.toml` |
 
 ## Tests
 

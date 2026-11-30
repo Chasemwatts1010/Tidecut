@@ -144,7 +144,7 @@ async def fetch_marine(client: httpx.AsyncClient, beach: Beach, settings: Settin
         "longitude": beach.longitude,
         "hourly": ",".join(fields),
         "past_days": settings.marine_past_days,
-        "forecast_days": settings.forecast_days,
+        "forecast_days": settings.forecast_days + 1,  # +1: cover the full tide window
         "timezone": "GMT",
     }
     data = await _get_json(client, MARINE_URL, params, source="Open-Meteo marine", settings=settings)
@@ -173,7 +173,7 @@ async def fetch_weather(client: httpx.AsyncClient, beach: Beach,
         "longitude": beach.longitude,
         "hourly": ",".join(hourly_fields),
         "daily": "sunrise,sunset",
-        "forecast_days": settings.forecast_days,
+        "forecast_days": settings.forecast_days + 1,  # +1: cover the full tide window
         "wind_speed_unit": "mph",
         "timezone": "GMT",
     }

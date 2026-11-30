@@ -38,6 +38,7 @@ class Beach:
     longitude: float
     noaa_station: str
     facing_deg: float  # compass bearing the beach faces, looking out to sea
+    median_wave_ft: float | None = None  # optional fixed "typical surf" for scoring
 
 
 def parse_facing(value: str | int | float) -> float:
@@ -78,7 +79,11 @@ def load_beaches(path: str | Path) -> list[Beach]:
                 longitude=lon,
                 noaa_station=str(item["noaa_station"]).strip(),
                 facing_deg=parse_facing(item["facing"]),
+                median_wave_ft=(float(item["median_wave_ft"])
+                                if item.get("median_wave_ft") is not None else None),
             )
+            if beach.median_wave_ft is not None and beach.median_wave_ft <= 0:
+                raise ValueError("median_wave_ft must be positive")
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"beach #{i} in {path} is invalid: {exc}") from exc
         if beach.id in seen:

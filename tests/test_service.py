@@ -233,3 +233,17 @@ def test_health_degraded_when_source_failing(settings):
 def test_health_degraded_before_first_refresh(settings):
     with TestClient(create_app(settings)) as client:
         assert client.get("/health").json()["status"] == "degraded"
+
+
+def test_scores_endpoint(settings):
+    with respx.mock as router:
+        mock_all(router)
+        run_refresh(settings)
+    with TestClient(create_app(settings)) as client:
+        body = client.get("/beaches/test-beach/scores").json()
+        assert client.get("/beaches/nowhere/scores").status_code == 404
+    assert body["beach"]["id"] == "test-beach"
+    lows = body["low_tides"]
+    assert len(lows) == 1 and lows[0]["height_ft"] == 0.2
+    assert 1 <= lows[0]["score"] <= 10
+    assert lows[0]["reasons"] and all(isinstance(r, str) for r in lows[0]["reasons"])
