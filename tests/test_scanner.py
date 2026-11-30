@@ -230,3 +230,26 @@ def test_invalid_context_rejected(make):
 def test_device_id_required(make):
     client, _ = make()
     assert client.post("/scan", json={"images": [{"media_type": "image/jpeg", "data": JPEG}]}).status_code == 400
+
+
+# ---- API key setting -----------------------------------------------------------
+
+@pytest.mark.parametrize("env, expected", [
+    ({"TIDECUT_ANTHROPIC_API_KEY": "sk-ant-tidecut", "ANTHROPIC_API_KEY": "sk-ant-generic"}, "sk-ant-tidecut"),
+    ({"ANTHROPIC_API_KEY": "sk-ant-generic"}, "sk-ant-generic"),
+    ({"TIDECUT_ANTHROPIC_API_KEY": "", "ANTHROPIC_API_KEY": "sk-ant-generic"}, "sk-ant-generic"),
+    ({}, None),
+])
+def test_scan_api_key_prefers_tidecut_name(monkeypatch, env, expected):
+    from tidecut.config import Settings
+    monkeypatch.delenv("TIDECUT_ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    assert Settings().scan_api_key == expected
+
+
+def test_scan_api_key_not_in_repr(monkeypatch):
+    from tidecut.config import Settings
+    monkeypatch.setenv("TIDECUT_ANTHROPIC_API_KEY", "sk-ant-secret-value")
+    assert "sk-ant-secret-value" not in repr(Settings())
