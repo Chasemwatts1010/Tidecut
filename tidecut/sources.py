@@ -1,0 +1,194 @@
+"""Clients for NOAA Tides & Currents and the two Open-Meteo APIs.
+
+Each fetch_* function returns parsed, normalized rows or raises SourceError.
+Transient problems (timeouts, connection errors, HTTP 429/5xx) are retried with
+exponential backoff; permanent ones (bad station ID, HTTP 400) fail at once.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import date, datetime, timedelta, timezone
+
+import httpx
+
+from .config import Beach, Settings
+
+log = logging.getLogger(__name__)
+
+NOAA_URL = "https://api.tidesandcurrents.noaa.gov/api/prod/datagetter"
+MARINE_URL = "https://marine-api.open-meteo.com/v1/marine"
+FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+
+RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+class SourceError(Exception):
+    """An upstream API could not give us usable data."""
+
+
+async def _get_json(client: httpx.AsyncClient, url: str, params: dict, *,
+                    source: str, settings: Settings) -> dict:
+    attempts = max(1, settings.http_retries)
+    last_exc: Exception | None = None
+    for attempt in range(1, attempts + 1):
+        try:
+            resp = await client.get(url, params=params, timeout=settings.http_timeout)
+            if resp.status_code in RETRY_STATUS:
+                raise httpx.HTTPStatusError(
+                    f"HTTP {resp.status_code}", request=resp.request, response=resp)
+            if resp.status_code >= 400:
+                # Open-Meteo puts the reason in {"error": true, "reason": "..."}
+                try:
+                    reason = resp.json().get("reason") or resp.text[:200]
+                except ValueError:
+                    reason = resp.text[:200]
+                raise SourceError(f"{source}: HTTP {resp.status_code}: {reason}")
+            try:
+                return resp.json()
+            except ValueError as exc:
+                raise SourceError(f"{source}: response was not JSON") from exc
+        except SourceError:
+            raise
+        except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+            last_exc = exc
+            if attempt < attempts:
+                delay = 2 ** (attempt - 1)
+                log.warning("%s request failed (attempt %d/%d): %s; retrying in %ds",
+                            source, attempt, attempts, _describe(exc), delay)
+                await asyncio.sleep(delay)
+    raise SourceError(f"{source}: unavailable after {attempts} attempts: {_describe(last_exc)}")
+
+
+def _describe(exc: Exception | None) -> str:
+    if isinstance(exc, httpx.HTTPStatusError):
+        return f"HTTP {exc.response.status_code}"
+    if isinstance(exc, httpx.TimeoutException):
+        return "timed out"
+    return f"{type(exc).__name__}: {exc}" if exc else "unknown error"
+
+
+def _iso_z(naive: str) -> str:
+    """'2026-11-30T05:00' or '2026-11-30 05:11' (UTC) -> '2026-11-30T05:00:00Z'."""
+    dt = datetime.fromisoformat(naive.replace(" ", "T"))
+    return dt.replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+def _num(v):
+    return None if v is None else float(v)
+
+
+# ---- NOAA tides -------------------------------------------------------------
+
+def tide_window(settings: Settings, today: date | None = None) -> tuple[date, date]:
+    today = today or datetime.now(timezone.utc).date()
+    return today - timedelta(days=1), today + timedelta(days=settings.forecast_days)
+
+
+async def fetch_tides(client: httpx.AsyncClient, beach: Beach, settings: Settings,
+                      today: date | None = None) -> tuple[list[dict], tuple[str, str]]:
+    start, end = tide_window(settings, today)
+    params = {
+        "product": "predictions",
+        "application": "tidecut",
+        "station": beach.noaa_station,
+        "begin_date": start.strftime("%Y%m%d"),
+        "end_date": end.strftime("%Y%m%d"),
+        "datum": "MLLW",
+        "interval": "hilo",
+        "units": "english",
+        "time_zone": "gmt",
+        "format": "json",
+    }
+    data = await _get_json(client, NOAA_URL, params, source="NOAA tides", settings=settings)
+    # NOAA answers HTTP 200 with {"error": {"message": ...}} for bad stations etc.
+    if "error" in data:
+        raise SourceError(f"NOAA tides: {data['error'].get('message', data['error'])}")
+    preds = data.get("predictions")
+    if not isinstance(preds, list):
+        raise SourceError("NOAA tides: response had no 'predictions' list")
+    rows = []
+    for p in preds:
+        try:
+            rows.append({
+                "time": _iso_z(p["t"]),
+                "type": {"H": "high", "L": "low"}[p["type"]],
+                "height_ft": float(p["v"]),
+            })
+        except (KeyError, ValueError) as exc:
+            log.warning("NOAA tides: skipping malformed prediction %r (%s)", p, exc)
+    if preds and not rows:
+        raise SourceError("NOAA tides: every prediction was malformed")
+    window = (f"{start.isoformat()}T00:00:00Z", f"{end.isoformat()}T23:59:59Z")
+    return rows, window
+
+
+# ---- Open-Meteo marine ------------------------------------------------------
+
+def _columns(data: dict, block: str, fields: list[str], source: str) -> list[dict]:
+    section = data.get(block)
+    if not isinstance(section, dict) or not isinstance(section.get("time"), list):
+        raise SourceError(f"{source}: response had no '{block}' data")
+    times = section["time"]
+    for f in fields:
+        if not isinstance(section.get(f), list) or len(section[f]) != len(times):
+            raise SourceError(f"{source}: '{block}.{f}' missing or wrong length")
+    return [{"time": t, **{f: section[f][i] for f in fields}} for i, t in enumerate(times)]
+
+
+async def fetch_marine(client: httpx.AsyncClient, beach: Beach, settings: Settings) -> list[dict]:
+    fields = ["wave_height", "wave_direction", "wave_period"]
+    params = {
+        "latitude": beach.latitude,
+        "longitude": beach.longitude,
+        "hourly": ",".join(fields),
+        "past_days": settings.marine_past_days,
+        "forecast_days": settings.forecast_days,
+        "timezone": "GMT",
+    }
+    data = await _get_json(client, MARINE_URL, params, source="Open-Meteo marine", settings=settings)
+    cols = _columns(data, "hourly", fields, "Open-Meteo marine")
+    rows = [{
+        "time": _iso_z(c["time"]),
+        "wave_height_m": _num(c["wave_height"]),
+        "wave_direction_deg": _num(c["wave_direction"]),
+        "wave_period_s": _num(c["wave_period"]),
+    } for c in cols]
+    if rows and all(r["wave_height_m"] is None for r in rows):
+        # Open-Meteo returns all-null waves for points it treats as land.
+        raise SourceError("Open-Meteo marine: no wave data at this point "
+                          "(coordinates may be on land; move them slightly offshore)")
+    return rows
+
+
+# ---- Open-Meteo forecast ----------------------------------------------------
+
+async def fetch_weather(client: httpx.AsyncClient, beach: Beach,
+                        settings: Settings) -> tuple[list[dict], list[dict]]:
+    hourly_fields = ["precipitation_probability", "wind_speed_10m", "wind_direction_10m",
+                     "wind_gusts_10m", "weather_code"]
+    params = {
+        "latitude": beach.latitude,
+        "longitude": beach.longitude,
+        "hourly": ",".join(hourly_fields),
+        "daily": "sunrise,sunset",
+        "forecast_days": settings.forecast_days,
+        "wind_speed_unit": "mph",
+        "timezone": "GMT",
+    }
+    data = await _get_json(client, FORECAST_URL, params, source="Open-Meteo forecast", settings=settings)
+    hourly = [{
+        "time": _iso_z(c["time"]),
+        "precip_probability_pct": _num(c["precipitation_probability"]),
+        "wind_speed_mph": _num(c["wind_speed_10m"]),
+        "wind_direction_deg": _num(c["wind_direction_10m"]),
+        "wind_gusts_mph": _num(c["wind_gusts_10m"]),
+        "weather_code": None if c["weather_code"] is None else int(c["weather_code"]),
+    } for c in _columns(data, "hourly", hourly_fields, "Open-Meteo forecast")]
+    daily = [{
+        "date": c["time"],
+        "sunrise": _iso_z(c["sunrise"]) if c["sunrise"] else None,
+        "sunset": _iso_z(c["sunset"]) if c["sunset"] else None,
+    } for c in _columns(data, "daily", ["sunrise", "sunset"], "Open-Meteo forecast")]
+    return hourly, daily

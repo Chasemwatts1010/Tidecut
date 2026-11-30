@@ -1,0 +1,88 @@
+"""Settings (from environment variables) and the beach list (from a JSON file)."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+COMPASS = {
+    "N": 0, "NNE": 22.5, "NE": 45, "ENE": 67.5,
+    "E": 90, "ESE": 112.5, "SE": 135, "SSE": 157.5,
+    "S": 180, "SSW": 202.5, "SW": 225, "WSW": 247.5,
+    "W": 270, "WNW": 292.5, "NW": 315, "NNW": 337.5,
+}
+
+
+@dataclass(frozen=True)
+class Settings:
+    db_path: str = os.environ.get("TIDECUT_DB", "tidecut.db")
+    beaches_file: str = os.environ.get("TIDECUT_BEACHES", "beaches.json")
+    refresh_hours: float = float(os.environ.get("TIDECUT_REFRESH_HOURS", "3"))
+    # Run a refresh as soon as the server starts (turn off for tests).
+    refresh_on_start: bool = os.environ.get("TIDECUT_REFRESH_ON_START", "1") == "1"
+    http_timeout: float = float(os.environ.get("TIDECUT_HTTP_TIMEOUT", "20"))
+    http_retries: int = int(os.environ.get("TIDECUT_HTTP_RETRIES", "3"))
+    forecast_days: int = int(os.environ.get("TIDECUT_FORECAST_DAYS", "7"))
+    marine_past_days: int = 3
+    log_level: str = os.environ.get("TIDECUT_LOG_LEVEL", "INFO")
+
+
+@dataclass(frozen=True)
+class Beach:
+    id: str
+    name: str
+    latitude: float
+    longitude: float
+    noaa_station: str
+    facing_deg: float  # compass bearing the beach faces, looking out to sea
+
+
+def parse_facing(value: str | int | float) -> float:
+    """Accept degrees (90, "90") or compass points ("E", "SE", "SSW")."""
+    if isinstance(value, (int, float)):
+        deg = float(value)
+    else:
+        text = value.strip().upper()
+        if text in COMPASS:
+            deg = COMPASS[text]
+        else:
+            try:
+                deg = float(text)
+            except ValueError:
+                raise ValueError(f"unrecognized facing direction: {value!r}") from None
+    if not 0 <= deg < 360:
+        raise ValueError(f"facing must be 0-359 degrees, got {deg}")
+    return deg
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+
+
+def load_beaches(path: str | Path) -> list[Beach]:
+    raw = json.loads(Path(path).read_text())
+    beaches: list[Beach] = []
+    seen: set[str] = set()
+    for i, item in enumerate(raw):
+        try:
+            lat, lon = float(item["latitude"]), float(item["longitude"])
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError("latitude/longitude out of range")
+            beach = Beach(
+                id=item.get("id") or _slug(item["name"]),
+                name=item["name"],
+                latitude=lat,
+                longitude=lon,
+                noaa_station=str(item["noaa_station"]).strip(),
+                facing_deg=parse_facing(item["facing"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"beach #{i} in {path} is invalid: {exc}") from exc
+        if beach.id in seen:
+            raise ValueError(f"duplicate beach id {beach.id!r} in {path}")
+        seen.add(beach.id)
+        beaches.append(beach)
+    return beaches

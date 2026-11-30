@@ -1,0 +1,213 @@
+"""SQLite storage. All timestamps are stored as UTC ISO-8601 strings ending in 'Z'."""
+
+from __future__ import annotations
+
+import sqlite3
+from contextlib import contextmanager
+from datetime import datetime, timezone
+from typing import Iterator
+
+from .config import Beach
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS beaches (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    noaa_station TEXT NOT NULL,
+    facing_deg REAL NOT NULL
+);
+
+-- One row per (beach, source): the latest attempt and the latest success.
+CREATE TABLE IF NOT EXISTS source_status (
+    beach_id TEXT NOT NULL,
+    source TEXT NOT NULL,              -- 'tides' | 'marine' | 'weather'
+    last_attempt TEXT,
+    last_success TEXT,
+    last_error TEXT,                   -- NULL when the latest attempt succeeded
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (beach_id, source)
+);
+
+CREATE TABLE IF NOT EXISTS tide_predictions (
+    beach_id TEXT NOT NULL,
+    time TEXT NOT NULL,
+    type TEXT NOT NULL,                -- 'high' | 'low'
+    height_ft REAL NOT NULL,           -- relative to MLLW
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (beach_id, time)
+);
+
+CREATE TABLE IF NOT EXISTS marine_hourly (
+    beach_id TEXT NOT NULL,
+    time TEXT NOT NULL,
+    wave_height_m REAL,
+    wave_direction_deg REAL,
+    wave_period_s REAL,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (beach_id, time)
+);
+
+CREATE TABLE IF NOT EXISTS weather_hourly (
+    beach_id TEXT NOT NULL,
+    time TEXT NOT NULL,
+    precip_probability_pct REAL,
+    wind_speed_mph REAL,
+    wind_direction_deg REAL,
+    wind_gusts_mph REAL,
+    weather_code INTEGER,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (beach_id, time)
+);
+
+CREATE TABLE IF NOT EXISTS daily_sun (
+    beach_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    sunrise TEXT,
+    sunset TEXT,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (beach_id, date)
+);
+"""
+
+
+def utcnow() -> str:
+    return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+
+
+class Database:
+    def __init__(self, path: str):
+        self.path = path
+        with self.connect() as conn:
+            conn.executescript(SCHEMA)
+
+    @contextmanager
+    def connect(self) -> Iterator[sqlite3.Connection]:
+        conn = sqlite3.connect(self.path, timeout=30)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL")
+        try:
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    # ---- writes -------------------------------------------------------------
+
+    def sync_beaches(self, beaches: list[Beach]) -> None:
+        with self.connect() as conn:
+            conn.executemany(
+                """INSERT INTO beaches (id, name, latitude, longitude, noaa_station, facing_deg)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET name=excluded.name, latitude=excluded.latitude,
+                     longitude=excluded.longitude, noaa_station=excluded.noaa_station,
+                     facing_deg=excluded.facing_deg""",
+                [(b.id, b.name, b.latitude, b.longitude, b.noaa_station, b.facing_deg) for b in beaches],
+            )
+
+    def record_success(self, beach_id: str, source: str, when: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                """INSERT INTO source_status (beach_id, source, last_attempt, last_success, last_error, consecutive_failures)
+                   VALUES (?, ?, ?, ?, NULL, 0)
+                   ON CONFLICT(beach_id, source) DO UPDATE SET last_attempt=excluded.last_attempt,
+                     last_success=excluded.last_success, last_error=NULL, consecutive_failures=0""",
+                (beach_id, source, when, when),
+            )
+
+    def record_failure(self, beach_id: str, source: str, when: str, error: str) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                """INSERT INTO source_status (beach_id, source, last_attempt, last_error, consecutive_failures)
+                   VALUES (?, ?, ?, ?, 1)
+                   ON CONFLICT(beach_id, source) DO UPDATE SET last_attempt=excluded.last_attempt,
+                     last_error=excluded.last_error,
+                     consecutive_failures=source_status.consecutive_failures + 1""",
+                (beach_id, source, when, error[:1000]),
+            )
+
+    def save_tides(self, beach_id: str, rows: list[dict], fetched_at: str, window: tuple[str, str]) -> None:
+        """Replace tide predictions inside the fetched window (NOAA can revise them)."""
+        with self.connect() as conn:
+            conn.execute(
+                "DELETE FROM tide_predictions WHERE beach_id=? AND time>=? AND time<=?",
+                (beach_id, *window),
+            )
+            conn.executemany(
+                "INSERT OR REPLACE INTO tide_predictions VALUES (?, ?, ?, ?, ?)",
+                [(beach_id, r["time"], r["type"], r["height_ft"], fetched_at) for r in rows],
+            )
+
+    def save_marine(self, beach_id: str, rows: list[dict], fetched_at: str) -> None:
+        with self.connect() as conn:
+            conn.executemany(
+                "INSERT OR REPLACE INTO marine_hourly VALUES (?, ?, ?, ?, ?, ?)",
+                [(beach_id, r["time"], r["wave_height_m"], r["wave_direction_deg"],
+                  r["wave_period_s"], fetched_at) for r in rows],
+            )
+
+    def save_weather(self, beach_id: str, hourly: list[dict], daily: list[dict], fetched_at: str) -> None:
+        with self.connect() as conn:
+            conn.executemany(
+                "INSERT OR REPLACE INTO weather_hourly VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [(beach_id, r["time"], r["precip_probability_pct"], r["wind_speed_mph"],
+                  r["wind_direction_deg"], r["wind_gusts_mph"], r["weather_code"], fetched_at)
+                 for r in hourly],
+            )
+            conn.executemany(
+                "INSERT OR REPLACE INTO daily_sun VALUES (?, ?, ?, ?, ?)",
+                [(beach_id, d["date"], d["sunrise"], d["sunset"], fetched_at) for d in daily],
+            )
+
+    def prune(self, older_than: str) -> None:
+        """Drop rows older than a cutoff so the database doesn't grow forever."""
+        with self.connect() as conn:
+            for table in ("tide_predictions", "marine_hourly", "weather_hourly"):
+                conn.execute(f"DELETE FROM {table} WHERE time < ?", (older_than,))
+            conn.execute("DELETE FROM daily_sun WHERE date < ?", (older_than[:10],))
+
+    # ---- reads --------------------------------------------------------------
+
+    def get_beach(self, beach_id: str) -> dict | None:
+        with self.connect() as conn:
+            row = conn.execute("SELECT * FROM beaches WHERE id=?", (beach_id,)).fetchone()
+            return dict(row) if row else None
+
+    def list_beaches(self) -> list[dict]:
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM beaches ORDER BY name")]
+
+    def statuses(self, beach_id: str) -> dict[str, dict]:
+        with self.connect() as conn:
+            rows = conn.execute("SELECT * FROM source_status WHERE beach_id=?", (beach_id,))
+            return {r["source"]: dict(r) for r in rows}
+
+    def _rows(self, sql: str, args: tuple) -> list[dict]:
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute(sql, args)]
+
+    def tides(self, beach_id: str, start: str, end: str) -> list[dict]:
+        return self._rows(
+            "SELECT time, type, height_ft FROM tide_predictions WHERE beach_id=? AND time BETWEEN ? AND ? ORDER BY time",
+            (beach_id, start, end))
+
+    def marine(self, beach_id: str, start: str, end: str) -> list[dict]:
+        return self._rows(
+            """SELECT time, wave_height_m, wave_direction_deg, wave_period_s FROM marine_hourly
+               WHERE beach_id=? AND time BETWEEN ? AND ? ORDER BY time""",
+            (beach_id, start, end))
+
+    def weather(self, beach_id: str, start: str, end: str) -> list[dict]:
+        return self._rows(
+            """SELECT time, precip_probability_pct, wind_speed_mph, wind_direction_deg, wind_gusts_mph, weather_code
+               FROM weather_hourly WHERE beach_id=? AND time BETWEEN ? AND ? ORDER BY time""",
+            (beach_id, start, end))
+
+    def sun(self, beach_id: str, start: str, end: str) -> list[dict]:
+        return self._rows(
+            "SELECT date, sunrise, sunset FROM daily_sun WHERE beach_id=? AND date BETWEEN ? AND ? ORDER BY date",
+            (beach_id, start[:10], end[:10]))
