@@ -1,0 +1,47 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type Units } from '../lib/forecast';
+import type { ScoredLow } from '../lib/types';
+import { Card, ScoreBadge, usePalette } from './ui';
+
+export function LowTideCard({ low, units, highlight }: { low: ScoredLow; units: Units; highlight?: boolean }) {
+  const p = usePalette();
+  const t = ms(low.time);
+  return (
+    <Card style={highlight ? { borderColor: p.accent, borderWidth: 2 } : undefined}>
+      <View style={styles.head}>
+        <ScoreBadge score={low.score} />
+        <View style={{ flex: 1 }}>
+          <Text style={[styles.title, { color: p.text }]}>
+            {formatDay(t)} · {formatTime(t)}
+          </Text>
+          <Text style={{ color: p.muted }}>
+            {scoreLabel(low.score)} · low tide {formatHeight(low.height_ft, units, 2)}
+            {highlight ? ' · best this week' : ''}
+          </Text>
+        </View>
+      </View>
+      <View style={styles.reasons}>
+        {low.reasons.map((r, i) => {
+          const { points, text } = splitReason(r);
+          const color = points === null ? p.muted : points > 0 ? '#1a9850' : '#d73027';
+          return (
+            <View key={i} style={styles.reason}>
+              <Text style={[styles.points, { color }]}>{points === null ? '•' : points > 0 ? `+${points}` : points}</Text>
+              <Text style={[styles.reasonText, { color: p.text }]}>{text}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  title: { fontSize: 16, fontWeight: '600' },
+  reasons: { marginTop: 10, gap: 6 },
+  reason: { flexDirection: 'row', gap: 8 },
+  points: { width: 26, fontWeight: '700', textAlign: 'right' },
+  reasonText: { flex: 1, fontSize: 14, lineHeight: 19 },
+});

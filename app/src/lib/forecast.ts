@@ -1,0 +1,189 @@
+// Pure helpers for the beach screen: no React, no network, easy to test.
+
+import type { ScoredLow, SourceName, SourceStatus, SunDay, TidePoint } from './types';
+
+export const M_TO_FT = 3.28084;
+export const HOUR = 3600_000;
+/** How long either side of a low tide counts as the detecting window. */
+export const WINDOW_HOURS = 2;
+
+export type Units = 'ft' | 'm';
+
+export const ms = (iso: string) => Date.parse(iso);
+
+// ---- daylight -------------------------------------------------------------
+
+export interface Span {
+  start: number;
+  end: number;
+}
+
+/** Pair each sunrise with the next sunset (robust to which UTC date they're filed under). */
+export function daylightSpans(sun: SunDay[]): Span[] {
+  const rises = sun.flatMap((d) => (d.sunrise ? [ms(d.sunrise)] : [])).sort((a, b) => a - b);
+  const sets = sun.flatMap((d) => (d.sunset ? [ms(d.sunset)] : [])).sort((a, b) => a - b);
+  const spans: Span[] = [];
+  for (const rise of rises) {
+    const set = sets.find((s) => s > rise);
+    if (set !== undefined && set - rise < 24 * HOUR) spans.push({ start: rise, end: set });
+  }
+  return spans;
+}
+
+/** true / false, or null when we have no sun data around that time. */
+export function isDaylight(t: number, spans: Span[]): boolean | null {
+  if (!spans.length || t < spans[0].start - 24 * HOUR || t > spans[spans.length - 1].end + 24 * HOUR) {
+    return null;
+  }
+  return spans.some((s) => t >= s.start && t <= s.end);
+}
+
+// ---- best window ----------------------------------------------------------
+
+export interface BestWindow {
+  low: ScoredLow;
+  start: number;
+  end: number;
+  daylight: boolean | null;
+}
+
+/**
+ * The best upcoming low tide to go detecting at. Highest score wins; on a tie a
+ * daylight low beats a night one, then the earliest wins. With `daylightOnly`,
+ * night lows are skipped entirely (unless there's nothing else).
+ */
+export function bestWindow(
+  lows: ScoredLow[],
+  spans: Span[],
+  now: number,
+  daylightOnly = false,
+): BestWindow | null {
+  const upcoming = lows
+    .filter((l) => ms(l.time) + WINDOW_HOURS * HOUR >= now) // window not over yet
+    .map((low) => ({ low, t: ms(low.time), daylight: isDaylight(ms(low.time), spans) }));
+  const pool = daylightOnly && upcoming.some((u) => u.daylight !== false)
+    ? upcoming.filter((u) => u.daylight !== false)
+    : upcoming;
+  if (!pool.length) return null;
+  const best = [...pool].sort(
+    (a, b) =>
+      b.low.score - a.low.score ||
+      Number(b.daylight === true) - Number(a.daylight === true) ||
+      a.t - b.t,
+  )[0];
+  return {
+    low: best.low,
+    start: best.t - WINDOW_HOURS * HOUR,
+    end: best.t + WINDOW_HOURS * HOUR,
+    daylight: best.daylight,
+  };
+}
+
+// ---- tide curve -----------------------------------------------------------
+
+/**
+ * Estimate the tide height at time t from high/low predictions using cosine
+ * interpolation between neighbouring extremes (the standard "rule of twelfths"
+ * shape). Returns null outside the predictions.
+ */
+export function tideHeightAt(t: number, tides: TidePoint[]): number | null {
+  for (let i = 0; i < tides.length - 1; i++) {
+    const a = tides[i];
+    const b = tides[i + 1];
+    const ta = ms(a.time);
+    const tb = ms(b.time);
+    if (t >= ta && t <= tb) {
+      const f = tb === ta ? 0 : (t - ta) / (tb - ta);
+      return a.height_ft + (b.height_ft - a.height_ft) * (1 - Math.cos(Math.PI * f)) / 2;
+    }
+  }
+  return null;
+}
+
+export function tideCurve(tides: TidePoint[], from: number, to: number, stepMinutes = 20) {
+  const pts: { t: number; ft: number }[] = [];
+  for (let t = from; t <= to; t += stepMinutes * 60_000) {
+    const ft = tideHeightAt(t, tides);
+    if (ft !== null) pts.push({ t, ft });
+  }
+  return pts;
+}
+
+// ---- sources / freshness --------------------------------------------------
+
+const SOURCE_LABEL: Record<SourceName, string> = {
+  tides: 'Tides',
+  marine: 'Waves',
+  weather: 'Weather',
+};
+
+/** Plain-English warnings when the backend couldn't refresh something. */
+export function sourceWarnings(sources: Record<SourceName, SourceStatus>): string[] {
+  return (Object.keys(SOURCE_LABEL) as SourceName[]).flatMap((k) => {
+    const s = sources[k];
+    if (!s) return [];
+    if (!s.last_success) return [`${SOURCE_LABEL[k]}: no data yet.`];
+    if (s.stale) return [`${SOURCE_LABEL[k]} data is out of date (last updated ${timeAgo(ms(s.last_success), Date.now())}).`];
+    return [];
+  });
+}
+
+/** The oldest successful update among the sources, i.e. how fresh the forecast really is. */
+export function forecastUpdatedAt(sources: Record<SourceName, SourceStatus>): number | null {
+  const times = Object.values(sources).map((s) => (s.last_success ? ms(s.last_success) : NaN));
+  if (!times.length || times.some(Number.isNaN)) return null;
+  return Math.min(...times);
+}
+
+// ---- formatting -----------------------------------------------------------
+
+export function timeAgo(then: number, now: number): string {
+  const mins = Math.round((now - then) / 60_000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 48) return `${hours} h ago`;
+  return `${Math.round(hours / 24)} days ago`;
+}
+
+export function formatHeight(ft: number, units: Units, digits = 1): string {
+  return units === 'ft' ? `${ft.toFixed(digits)} ft` : `${(ft / M_TO_FT).toFixed(digits)} m`;
+}
+
+export function waveHeight(m: number, units: Units): string {
+  return units === 'ft' ? `${(m * M_TO_FT).toFixed(1)} ft` : `${m.toFixed(1)} m`;
+}
+
+export function formatTime(t: number): string {
+  return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+export function formatDay(t: number): string {
+  return new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+export function formatDayTime(t: number): string {
+  return `${formatDay(t)}, ${formatTime(t)}`;
+}
+
+/** Split "+2: One of the lowest…" into its points and text. */
+export function splitReason(reason: string): { points: number | null; text: string } {
+  const m = /^([+-]\d+):\s*(.*)$/.exec(reason);
+  return m ? { points: Number(m[1]), text: m[2] } : { points: null, text: reason };
+}
+
+export function scoreColor(score: number): string {
+  if (score >= 8) return '#1a9850';
+  if (score >= 6) return '#66bd63';
+  if (score >= 5) return '#d9a520';
+  if (score >= 3) return '#f46d43';
+  return '#d73027';
+}
+
+export function scoreLabel(score: number): string {
+  if (score >= 8) return 'Excellent';
+  if (score >= 6) return 'Good';
+  if (score >= 5) return 'Average';
+  if (score >= 3) return 'Poor';
+  return 'Bad';
+}

@@ -1,5 +1,7 @@
 # Tidecut backend
 
+> The iPhone app is in [`app/`](app/README.md).
+
 A small service that collects beach conditions for metal detecting. For each beach it collects:
 
 - **High/low tide predictions** from NOAA Tides & Currents (from yesterday through the next 7 days)
