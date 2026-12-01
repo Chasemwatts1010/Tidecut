@@ -55,6 +55,14 @@ class Settings:
     # Contact for OpenStreetMap's usage policies (an email or URL). Sent in the User-Agent.
     osm_contact: str | None = os.environ.get("TIDECUT_OSM_CONTACT")
 
+    # Sign in with Apple. The bundle ID is the identity token's audience. The team ID, key ID
+    # and .p8 key file are optional; with them the server can revoke Apple sign-in when an
+    # account is deleted, as Apple asks.
+    apple_bundle_id: str = os.environ.get("TIDECUT_APPLE_BUNDLE_ID", "app.tidecut")
+    apple_team_id: str | None = os.environ.get("TIDECUT_APPLE_TEAM_ID")
+    apple_key_id: str | None = os.environ.get("TIDECUT_APPLE_KEY_ID")
+    apple_private_key_file: str | None = os.environ.get("TIDECUT_APPLE_PRIVATE_KEY_FILE")
+
     @property
     def user_agent(self) -> str:
         return f"Tidecut/0.1 ({self.osm_contact})" if self.osm_contact else "Tidecut/0.1"

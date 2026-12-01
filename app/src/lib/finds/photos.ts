@@ -5,7 +5,7 @@
 import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
-import { ApiError, normalizeBaseUrl } from '../api';
+import { ApiError, authHeaders, normalizeBaseUrl } from '../api';
 
 const MAX_SIDE = 1600;
 
@@ -41,7 +41,7 @@ export function deletePhoto(name: string): void {
   }
 }
 
-export async function uploadPhoto(baseUrl: string, deviceId: string, findId: string, name: string): Promise<void> {
+export async function uploadPhoto(baseUrl: string, token: string, findId: string, name: string): Promise<void> {
   const file = new File(folder(), name);
   if (!file.exists) throw new ApiError('Photo file is missing on this phone.');
   let res: { status: number; body: string };
@@ -50,7 +50,7 @@ export async function uploadPhoto(baseUrl: string, deviceId: string, findId: str
       httpMethod: 'PUT',
       uploadType: UploadType.BINARY_CONTENT,
       mimeType: 'image/jpeg',
-      headers: { 'X-Device-Id': deviceId, 'Content-Type': 'image/jpeg' },
+      headers: { ...authHeaders(token), 'Content-Type': 'image/jpeg' },
     });
   } catch {
     throw new ApiError("Can't reach the server to upload the photo.", true);
@@ -61,5 +61,28 @@ export async function uploadPhoto(baseUrl: string, deviceId: string, findId: str
       detail = JSON.parse(res.body).detail ?? '';
     } catch {}
     throw new ApiError(`Photo upload failed (${res.status})${detail ? `: ${detail}` : ''}`);
+  }
+}
+
+/** Download a find's photo from the account (e.g. after signing in on a new phone). Returns the file name. */
+export async function downloadPhoto(baseUrl: string, token: string, findId: string): Promise<string> {
+  const name = `${findId}.jpg`;
+  try {
+    await File.downloadFileAsync(`${normalizeBaseUrl(baseUrl)}/finds/${findId}/photo`, new File(folder(), name), {
+      headers: authHeaders(token),
+      idempotent: true,
+    });
+  } catch (e) {
+    throw new ApiError(`Couldn't download the photo: ${e instanceof Error ? e.message : String(e)}`, true);
+  }
+  return name;
+}
+
+/** Delete every find photo on this phone (signing out or deleting the account). */
+export function deleteAllPhotos(): void {
+  try {
+    folder().delete();
+  } catch (e) {
+    console.warn("Couldn't delete photos", e);
   }
 }

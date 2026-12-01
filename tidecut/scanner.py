@@ -5,7 +5,7 @@ touching code. Its {{name, ...}} placeholders are filled from the optional
 context the app sends (anything after the name inside the braces is just an
 example for the reader and is ignored).
 
-Free scans are limited per device per calendar month (UTC). A scan is reserved
+Free scans are limited per account per calendar month (UTC). A scan is reserved
 before calling Claude and refunded if the call fails, so failures never use up
 a free scan and two scans at once can't both slip past the limit.
 """
@@ -17,17 +17,19 @@ import json
 import logging
 import os
 import re
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Literal
 
 import anthropic
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
 
 from .config import Settings
-from .db import Database
-from .finds import DEVICE_RE, _looks_like
+from .db import Database, utcnow
+from .accounts import ScanIn, save_scan
+from .finds import _looks_like
 from .subscriptions import ProChecker
 
 log = logging.getLogger("tidecut.scanner")
@@ -36,15 +38,6 @@ DEFAULT_PROMPT = Path(__file__).resolve().parent.parent / "prompts" / "find_scan
 PLACEHOLDER_RE = re.compile(r"\{\{\s*(\w+)[^}]*\}\}")
 IMAGE_TYPES = ("image/jpeg", "image/png")
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # the API's per-image limit
-
-QUOTA_SCHEMA = """
-CREATE TABLE IF NOT EXISTS scan_usage (
-    device_id TEXT NOT NULL,
-    month TEXT NOT NULL,          -- 'YYYY-MM' (UTC)
-    used INTEGER NOT NULL DEFAULT 0,
-    PRIMARY KEY (device_id, month)
-);
-"""
 
 # ---- request / response shapes --------------------------------------------
 
@@ -69,6 +62,10 @@ class ScanContext(BaseModel):
 class ScanRequest(BaseModel):
     images: list[ScanImage] = Field(min_length=1, max_length=3)
     context: ScanContext = ScanContext()
+    # Saved in the account's scan history (optional; the phone picks the ID).
+    scan_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
+    find_id: str | None = Field(default=None, max_length=64)
+    thumb: str | None = Field(default=None, max_length=60_000, description="small data: URL of the first photo")
 
 
 class ScanResult(BaseModel):
@@ -138,28 +135,26 @@ def next_month_start(month: str) -> str:
 
 class Quota:
     def __init__(self, db: Database, limit: int):
-        self.db, self.limit = db, limit
-        with db.connect() as conn:
-            conn.executescript(QUOTA_SCHEMA)
+        self.db, self.limit = db, limit  # the scan_usage table is created in db.py
 
     def used(self, device: str, month: str) -> int:
         with self.db.connect() as conn:
-            row = conn.execute("SELECT used FROM scan_usage WHERE device_id=? AND month=?", (device, month)).fetchone()
+            row = conn.execute("SELECT used FROM scan_usage WHERE user_id=? AND month=?", (device, month)).fetchone()
             return row["used"] if row else 0
 
     def reserve(self, device: str, month: str, unlimited: bool = False) -> bool:
         """Atomically take one scan if any are left (Pro: always, but still counted)."""
         with self.db.connect() as conn:
-            conn.execute("INSERT OR IGNORE INTO scan_usage (device_id, month, used) VALUES (?, ?, 0)", (device, month))
+            conn.execute("INSERT OR IGNORE INTO scan_usage (user_id, month, used) VALUES (?, ?, 0)", (device, month))
             cur = conn.execute(
-                "UPDATE scan_usage SET used = used + 1 WHERE device_id=? AND month=? AND (? OR used < ?)",
+                "UPDATE scan_usage SET used = used + 1 WHERE user_id=? AND month=? AND (? OR used < ?)",
                 (device, month, unlimited, self.limit),
             )
             return cur.rowcount == 1
 
     def refund(self, device: str, month: str) -> None:
         with self.db.connect() as conn:
-            conn.execute("UPDATE scan_usage SET used = MAX(used - 1, 0) WHERE device_id=? AND month=?", (device, month))
+            conn.execute("UPDATE scan_usage SET used = MAX(used - 1, 0) WHERE user_id=? AND month=?", (device, month))
 
     def report(self, device: str, month: str, pro: bool = False) -> dict:
         """Pro devices have no limit: `limit` and `remaining` are null."""
@@ -254,7 +249,7 @@ def default_client() -> anthropic.Anthropic:
 
 # ---- HTTP --------------------------------------------------------------------
 
-def create_scanner_router(db: Database, settings: Settings,
+def create_scanner_router(db: Database, settings: Settings, require_user,
                           client_factory: Callable[[], anthropic.Anthropic] | None = None,
                           pro_checker: ProChecker | None = None) -> APIRouter:
     router = APIRouter(prefix="/scan", tags=["scanner"])
@@ -262,19 +257,16 @@ def create_scanner_router(db: Database, settings: Settings,
     pro = pro_checker or ProChecker(settings.revenuecat_secret_key, settings.pro_entitlement)
     make_client = client_factory or default_client
 
-    def device(x_device_id: str | None) -> str:
-        if not x_device_id or not DEVICE_RE.match(x_device_id):
-            raise HTTPException(400, "missing or invalid X-Device-Id header")
-        return x_device_id
+    current = Depends(require_user)
 
     @router.get("/quota")
-    def get_quota(x_device_id: str | None = Header(default=None)):
-        dev = device(x_device_id)
+    def get_quota(user: dict = current):
+        dev = user["id"]
         return quota.report(dev, this_month(), pro.is_pro(dev))
 
     @router.post("")
-    def scan(req: ScanRequest, x_device_id: str | None = Header(default=None)):
-        dev = device(x_device_id)
+    def scan(req: ScanRequest, user: dict = current):
+        dev = user["id"]
 
         # Check the photos before using up a scan.
         for i, img in enumerate(req.images, 1):
@@ -313,6 +305,9 @@ def create_scanner_router(db: Database, settings: Settings,
 
         log.info("[%s] scan: %s (%s confidence)%s", dev[:8], result.category, result.confidence,
                  " SAFETY ALERT" if result.safety_alert else "")
-        return {"result": result.model_dump(), "quota": quota.report(dev, month, is_pro)}
+        scan_id = (req.scan_id or str(uuid.uuid4())).lower()
+        save_scan(db, dev, scan_id, ScanIn(at=utcnow(), find_id=req.find_id, context=req.context.model_dump(),
+                                           result=result.model_dump(), thumb=req.thumb, photo_count=len(req.images)))
+        return {"result": result.model_dump(), "quota": quota.report(dev, month, is_pro), "scan_id": scan_id}
 
     return router

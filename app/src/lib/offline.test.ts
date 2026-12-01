@@ -109,18 +109,12 @@ describe('api', () => {
   });
 });
 
-describe('device ID', () => {
-  it('is made once, even when several screens ask at the same time on first launch', async () => {
+describe('device ID from before accounts', () => {
+  it('is read, but never made', async () => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { loadDeviceId, resetDeviceIdCache } = require('./storage');
-    resetDeviceIdCache();
-    let n = 0;
-    const make = () => `device-${++n}-abcdef`;
-    const ids = await Promise.all([loadDeviceId(make), loadDeviceId(make), loadDeviceId(make)]);
-    expect(new Set(ids).size).toBe(1);
-    expect(n).toBe(1);
-    resetDeviceIdCache();
-    expect(await loadDeviceId(make)).toBe(ids[0]); // read back from storage
-    expect(n).toBe(1);
+    const { readLegacyDeviceId } = require('./storage');
+    expect(await readLegacyDeviceId()).toBeNull();
+    await AsyncStorage.setItem('tidecut:device', JSON.stringify('device-aaaa-1111'));
+    expect(await readLegacyDeviceId()).toBe('device-aaaa-1111');
   });
 });

@@ -14,14 +14,21 @@ const respond = (status: number, body: unknown) =>
 
 afterEach(() => jest.restoreAllMocks());
 
-it('sends photos, context and device ID, and returns result + quota', async () => {
+it('sends photos and context as the signed-in account, and returns result + quota', async () => {
   const spy = respond(200, { result: RESULT, quota: QUOTA });
-  const out = await scanFind('http://x', 'dev-123456', IMG, { region: 'Vero Beach, FL' });
+  const out = await scanFind('http://x', 'tc_token', IMG, { region: 'Vero Beach, FL' });
   expect(out).toEqual({ result: RESULT, quota: QUOTA });
   const [url, init] = spy.mock.calls[0] as [string, RequestInit];
   expect(url).toBe('http://x/scan');
-  expect((init.headers as Record<string, string>)['X-Device-Id']).toBe('dev-123456');
+  expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tc_token');
   expect(JSON.parse(init.body as string)).toEqual({ images: IMG, context: { region: 'Vero Beach, FL' } });
+});
+
+it('sends the scan’s ID, find and thumbnail so it is saved in the account’s history', async () => {
+  const spy = respond(200, { result: RESULT, quota: QUOTA, scan_id: 'abc' });
+  await scanFind('http://x', 'tc_token', IMG, {}, { scan_id: 'abc', find_id: 'f1', thumb: 'data:image/jpeg;base64,AA' });
+  const body = JSON.parse((spy.mock.calls[0] as [string, RequestInit])[1].body as string);
+  expect(body).toMatchObject({ scan_id: 'abc', find_id: 'f1', thumb: 'data:image/jpeg;base64,AA' });
 });
 
 it('out of free scans: 402 with the server message and quota', async () => {

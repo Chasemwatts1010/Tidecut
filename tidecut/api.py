@@ -9,6 +9,8 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, HTTPException, Query
 
+from .accounts import Accounts, create_accounts_router
+from .apple_auth import AppleAuth
 from .beaches import SOURCES, ForecastCache, beach_summary, create_beaches_router
 from .coastline import CoastlineService
 from .config import Settings, beach_from_row, load_beaches
@@ -16,6 +18,7 @@ from .db import Database, utcnow
 from .finds import create_finds_router
 from .geocode import Geocoder
 from .stations import StationIndex
+from .subscriptions import ProChecker
 from .scanner import create_scanner_router
 from .refresh import refresh_all, setup_logging
 from .scoring import load_scoring_config, score_low_tides
@@ -66,9 +69,19 @@ def source_report(db: Database, beach_id: str, settings: Settings) -> dict:
     return report
 
 
+def _apple_auth(settings: Settings) -> AppleAuth:
+    key = None
+    if settings.apple_private_key_file:
+        try:
+            key = open(settings.apple_private_key_file).read()
+        except OSError as e:
+            log.error("can't read TIDECUT_APPLE_PRIVATE_KEY_FILE: %s", e)
+    return AppleAuth(settings.apple_bundle_id, settings.apple_team_id, settings.apple_key_id, key)
+
+
 def create_app(settings: Settings | None = None, scoring_config: dict | None = None,
                scan_client_factory=None, pro_checker=None, geocoder: Geocoder | None = None,
-               coastline: CoastlineService | None = None) -> FastAPI:
+               coastline: CoastlineService | None = None, apple_auth: AppleAuth | None = None) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
     beaches = load_beaches(settings.beaches_file)
@@ -119,10 +132,15 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app = FastAPI(title="Tidecut", version="0.1.0", lifespan=lifespan)
     app.state.db = db
     app.state.settings = settings
-    app.include_router(create_finds_router(db, settings))
-    app.include_router(create_scanner_router(db, settings, scan_client_factory, pro_checker))
+    pro = pro_checker or ProChecker(settings.revenuecat_secret_key, settings.pro_entitlement)
+    accounts = Accounts(db, settings, apple_auth or _apple_auth(settings), pro)
+    app.state.accounts = accounts
+    app.include_router(create_accounts_router(accounts))
+    app.include_router(create_finds_router(db, settings, accounts.require_user))
+    app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))
     # Before /beaches/{beach_id}, so /beaches/lookup isn't read as a beach id.
-    app.include_router(create_beaches_router(db, settings, stations, cache, geocoder, coastline))
+    app.include_router(create_beaches_router(db, settings, stations, cache, geocoder, coastline,
+                                             accounts.require_user))
 
     async def open_beach(beach_id: str) -> dict:
         """Look up a beach for a phone, and make sure its forecasts are fresh enough."""

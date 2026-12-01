@@ -19,13 +19,12 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import httpx
-from fastapi import APIRouter, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 
 from .coastline import CoastlineService, CoastlineUnavailable
 from .config import Settings, beach_from_row
 from .db import Database, utcnow
-from .finds import DEVICE_RE
 from .geo import compass, distance_mi
 from .geocode import ATTRIBUTION, Geocoder, GeocoderUnavailable
 from .refresh import refresh_beach
@@ -158,7 +157,7 @@ class NewBeach(BaseModel):
 
 
 def create_beaches_router(db: Database, settings: Settings, stations: StationIndex, cache: ForecastCache,
-                          geocoder: Geocoder, coastline: CoastlineService) -> APIRouter:
+                          geocoder: Geocoder, coastline: CoastlineService, require_user) -> APIRouter:
     router = APIRouter(tags=["beaches"])
 
     async def nearest_stations(lat: float, lon: float):
@@ -221,10 +220,9 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
         }
 
     @router.post("/beaches")
-    async def add_beach(body: NewBeach, x_device_id: str | None = Header(default=None)):
+    async def add_beach(body: NewBeach, user: dict = Depends(require_user)):
         """Add a beach. If one with the same tide station is already this close, return it instead."""
-        if not x_device_id or not DEVICE_RE.match(x_device_id):
-            raise HTTPException(400, "missing or invalid X-Device-Id header")
+        x_device_id = user["id"]  # the account adding it
         near = await nearest_stations(body.latitude, body.longitude)
         if body.noaa_station:
             st = stations.get(body.noaa_station)

@@ -19,6 +19,8 @@ from tidecut import coastline as coastline_mod
 from tidecut import geocode as geocode_mod
 from tidecut import sources
 from tidecut.api import create_app
+
+from .auth_helpers import auth_headers
 from tidecut.beaches import ForecastCache, make_beach_id
 from tidecut.coastline import CoastlineService, CoastlineUnavailable, FacingEstimate, estimate_facing
 from tidecut.config import Settings
@@ -289,7 +291,7 @@ def make(tmp_path):
 
 def add(client, **body):
     payload = {"name": "Cocoa Beach Pier", "latitude": LAT0, "longitude": LON0, "facing_deg": 90, **body}
-    return client.post("/beaches", json=payload, headers={"X-Device-Id": DEV})
+    return client.post("/beaches", json=payload, headers=auth_headers(client, DEV))
 
 
 def test_geocode_endpoint(make):
@@ -404,10 +406,10 @@ def test_add_beach_rejects_bad_input(make, body, status):
     assert add(client, **body).status_code == status
 
 
-def test_add_beach_needs_device_id(make):
+def test_add_beach_needs_sign_in(make):
     client, _ = make()
     r = client.post("/beaches", json={"name": "X", "latitude": LAT0, "longitude": LON0, "facing_deg": 90})
-    assert r.status_code == 400
+    assert r.status_code == 401
 
 
 def test_daily_limit_on_new_beaches(make):

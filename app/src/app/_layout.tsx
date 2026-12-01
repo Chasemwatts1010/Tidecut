@@ -2,6 +2,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useColorScheme } from 'react-native';
 
+import { AccountSync } from '../lib/account/AccountSync';
+import { AuthProvider } from '../lib/account/AuthContext';
 import { AppStateProvider } from '../lib/AppState';
 import { FindsProvider } from '../lib/finds/FindsContext';
 import { ProProvider } from '../lib/pro/ProContext';
@@ -11,22 +13,26 @@ export default function RootLayout() {
   return (
     <ThemeProvider value={dark ? DarkTheme : DefaultTheme}>
       <AppStateProvider>
-        <ProProvider>
-          <FindsProvider>
-            <StatusBar style="auto" />
-            <Stack>
-              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-              <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: 'Beaches' }} />
-              <Stack.Screen name="beach/new" options={{ title: 'Add a beach', presentation: 'modal' }} />
-              <Stack.Screen name="beach/facing" options={{ title: 'Beach direction', presentation: 'modal' }} />
-              <Stack.Screen name="finds/new" options={{ title: 'Log a find', presentation: 'modal' }} />
-              <Stack.Screen name="finds/[id]" options={{ title: '', headerBackTitle: 'Finds' }} />
-              <Stack.Screen name="scan/index" options={{ title: 'Identify a find', headerBackTitle: 'Back' }} />
-              <Stack.Screen name="scan/[id]" options={{ title: 'Scan result', headerBackTitle: 'Back' }} />
-              <Stack.Screen name="paywall" options={{ title: '', presentation: 'modal' }} />
-            </Stack>
-          </FindsProvider>
-        </ProProvider>
+        <AuthProvider>
+          <ProProvider>
+            <FindsProvider>
+              <StatusBar style="auto" />
+              <AccountSync />
+              <Stack>
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: 'Beaches' }} />
+                <Stack.Screen name="beach/new" options={{ title: 'Add a beach', presentation: 'modal' }} />
+                <Stack.Screen name="beach/facing" options={{ title: 'Beach direction', presentation: 'modal' }} />
+                <Stack.Screen name="finds/new" options={{ title: 'Log a find', presentation: 'modal' }} />
+                <Stack.Screen name="finds/[id]" options={{ title: '', headerBackTitle: 'Finds' }} />
+                <Stack.Screen name="scan/index" options={{ title: 'Identify a find', headerBackTitle: 'Back' }} />
+                <Stack.Screen name="scan/[id]" options={{ title: 'Scan result', headerBackTitle: 'Back' }} />
+                <Stack.Screen name="paywall" options={{ title: '', presentation: 'modal' }} />
+                <Stack.Screen name="account/delete" options={{ title: 'Delete account', presentation: 'modal' }} />
+              </Stack>
+            </FindsProvider>
+          </ProProvider>
+        </AuthProvider>
       </AppStateProvider>
     </ThemeProvider>
   );

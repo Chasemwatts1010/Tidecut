@@ -1,14 +1,15 @@
 // Tidecut Pro subscription state (RevenueCat + Apple in-app purchases), shared by every screen.
 //
-// RevenueCat's app user ID is this phone's device ID, the same X-Device-Id the backend sees,
-// so the backend can check Pro with RevenueCat before allowing unlimited find scans.
+// RevenueCat's app user ID is the Tidecut account ID (guest or Apple), the same account the
+// backend sees, so the backend can check Pro with RevenueCat before allowing unlimited
+// find scans, and Pro follows the account to a new phone.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
-import { randomUUID } from 'expo-crypto';
 import Purchases, { type CustomerInfo, type PurchasesError, type PurchasesPackage } from 'react-native-purchases';
 
-import { loadCachedPro, loadDeviceId, saveCachedPro, type CachedPro } from '../storage';
+import { useAuth } from '../account/AuthContext';
+import { loadCachedPro, saveCachedPro, type CachedPro } from '../storage';
 import { REVENUECAT_IOS_KEY } from './config';
 import { PRO_ENTITLEMENT } from './plan';
 
@@ -44,6 +45,8 @@ interface ProState {
   restore: () => Promise<{ restored: boolean; message?: string }>;
   refresh: () => Promise<void>;
   manageSubscription: () => Promise<void>;
+  /** After a guest's data merged into another account: move this phone's subscription to it. */
+  transferPurchases: () => Promise<void>;
 }
 
 const Ctx = createContext<ProState | null>(null);
@@ -77,6 +80,7 @@ function errorMessage(e: unknown): string {
 }
 
 export function ProProvider({ children }: { children: ReactNode }) {
+  const accountId = useAuth().user?.id ?? null;
   const [subscription, setSubscription] = useState<ProSubscription | null>(null);
   const [cached, setCached] = useState<CachedPro | null>(null);
   const [status, setStatus] = useState<StoreStatus>(UNAVAILABLE ? 'unavailable' : 'loading');
@@ -131,9 +135,16 @@ export function ProProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    loadCachedPro().then((c) => !cancelled && setCached((prev) => prev ?? c));
+    // The saved status belongs to the account: read it again when the account changes.
+    loadCachedPro().then((c) => !cancelled && setCached(c));
+    return () => {
+      cancelled = true;
+    };
+  }, [accountId]);
 
-    if (UNAVAILABLE) {
+  useEffect(() => {
+    let cancelled = false;
+    if (UNAVAILABLE || !accountId) {
       return () => {
         cancelled = true;
       };
@@ -142,11 +153,14 @@ export function ProProvider({ children }: { children: ReactNode }) {
     const listener = (info: CustomerInfo) => !cancelled && apply(info);
     (async () => {
       try {
-        const deviceId = await loadDeviceId(randomUUID);
         if (__DEV__) await Purchases.setLogLevel(Purchases.LOG_LEVEL.DEBUG);
         if (!configured.current) {
-          Purchases.configure({ apiKey: REVENUECAT_IOS_KEY, appUserID: deviceId });
+          Purchases.configure({ apiKey: REVENUECAT_IOS_KEY, appUserID: accountId });
           configured.current = true;
+        } else {
+          // Signed in to another account, signed out, or deleted the account.
+          setLive(false);
+          apply((await Purchases.logIn(accountId)).customerInfo);
         }
         Purchases.addCustomerInfoUpdateListener(listener);
         if (!cancelled) await refresh();
@@ -161,7 +175,17 @@ export function ProProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       Purchases.removeCustomerInfoUpdateListener(listener);
     };
-  }, [apply, refresh]);
+  }, [apply, refresh, accountId]);
+
+  const transferPurchases = useCallback(async () => {
+    if (!configured.current) return;
+    try {
+      await Purchases.syncPurchases(); // sends this phone's App Store receipt to the current account
+      await refresh();
+    } catch (e) {
+      console.warn('Couldn’t move the subscription to this account', e);
+    }
+  }, [refresh]);
 
   const purchase = useCallback(async (): Promise<{ outcome: PurchaseOutcome; message?: string }> => {
     if (!configured.current) return { outcome: 'failed', message: statusMessage ?? 'The App Store isn’t available.' };
@@ -206,7 +230,9 @@ export function ProProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<ProState>(() => ({
     isPro, subscription, status, statusMessage, annual, trialEligible, purchase, restore, refresh, manageSubscription,
-  }), [isPro, subscription, status, statusMessage, annual, trialEligible, purchase, restore, refresh, manageSubscription]);
+    transferPurchases,
+  }), [isPro, subscription, status, statusMessage, annual, trialEligible, purchase, restore, refresh, manageSubscription,
+    transferPurchases]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

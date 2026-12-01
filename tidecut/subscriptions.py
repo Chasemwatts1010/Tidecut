@@ -93,3 +93,26 @@ class ProChecker:
             else:
                 self._cache[device_id] = (time.monotonic() + POSITIVE_TTL_S, active)
         return active is not False
+
+    def delete_customer(self, app_user_id: str) -> bool | None:
+        """Delete this customer's data at RevenueCat (account deletion). None if not configured.
+
+        This removes RevenueCat's record only. An App Store subscription keeps renewing
+        until the user cancels it in their Apple ID settings.
+        """
+        if not self.secret_key:
+            return None
+        try:
+            res = self._client.delete(
+                f"{API_BASE}/subscribers/{quote(app_user_id, safe='')}",
+                headers={"Authorization": f"Bearer {self.secret_key}"},
+            )
+        except httpx.HTTPError as e:
+            log.error("RevenueCat delete failed for %s…: %s", app_user_id[:8], e)
+            return False
+        with self._lock:
+            self._cache.pop(app_user_id, None)
+        if res.status_code in (200, 404):  # 404: already gone
+            return True
+        log.error("RevenueCat delete for %s… answered HTTP %s", app_user_id[:8], res.status_code)
+        return False

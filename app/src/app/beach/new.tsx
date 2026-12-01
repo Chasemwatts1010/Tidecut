@@ -2,7 +2,6 @@
 // (with a warning past 15 miles), lets the user name the beach and set the direction it faces.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { randomUUID } from 'expo-crypto';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
@@ -17,7 +16,7 @@ import { useAppState } from '../../lib/AppState';
 import { openPaywall } from '../../lib/pro/openPaywall';
 import { canSaveAnother } from '../../lib/pro/plan';
 import { usePro } from '../../lib/pro/ProContext';
-import { loadDeviceId } from '../../lib/storage';
+import { useAuth } from '../../lib/account/AuthContext';
 import type { SpotLookup } from '../../lib/types';
 
 export default function NewBeachScreen() {
@@ -27,6 +26,7 @@ export default function NewBeachScreen() {
   const p = usePalette();
   const { settings, saved, toggleSaved, setFacing } = useAppState();
   const { isPro } = usePro();
+  const { token } = useAuth();
 
   const [spot, setSpot] = useState<SpotLookup | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -69,8 +69,8 @@ export default function NewBeachScreen() {
     setSaving(true);
     setSaveError(null);
     try {
-      const dev = await loadDeviceId(randomUUID);
-      const { beach } = await addBeachRemote(settings.backendUrl, dev, {
+      if (!token) throw new ApiError('Adding a beach needs a connection. Try again when you have signal.', true);
+      const { beach } = await addBeachRemote(settings.backendUrl, token, {
         name: name.trim(), latitude: lat, longitude: lon, noaa_station: station.id, facing_deg: Math.round(facing) % 360,
       });
       // Keep this user's own direction, even if the beach was already added by someone else.

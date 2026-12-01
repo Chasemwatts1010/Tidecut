@@ -1,4 +1,6 @@
-// The finds log: saved on the phone first, synced to the backend when there's signal.
+// The finds log: saved on the phone first, synced to the account when there's signal.
+// Each sync uploads this phone's changes, then downloads the account's finds (and their
+// photos), so a second phone, or a reinstall after signing in, gets them all.
 
 import { randomUUID } from 'expo-crypto';
 import { addNetworkStateListener } from 'expo-network';
@@ -7,10 +9,12 @@ import {
 } from 'react';
 import { AppState as RNAppState } from 'react-native';
 
-import { deleteFindRemote, putFindRemote } from '../api';
+import { deleteFindRemote, listFindsRemote, putFindRemote } from '../api';
+import { useAuth } from '../account/AuthContext';
+import { mergeFinds } from '../account/merge';
 import { useAppState } from '../AppState';
-import { loadDeviceId, loadFinds, saveFinds } from '../storage';
-import { deletePhoto, uploadPhoto } from './photos';
+import { loadFinds, saveFinds } from '../storage';
+import { deletePhoto, downloadPhoto, uploadPhoto } from './photos';
 import { applyUpdate, pendingCount, syncFinds, type Update } from './sync';
 import type { Find, NewFind } from './types';
 
@@ -37,10 +41,11 @@ const nowIso = () => new Date().toISOString();
 
 export function FindsProvider({ children }: { children: ReactNode }) {
   const { settings, ready: settingsReady } = useAppState();
+  const auth = useAuth();
   const [all, setAll] = useState<Find[]>([]);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<SyncStatus>({ state: 'idle', at: null });
-  const deviceId = useRef<string | null>(null);
+  const token = useRef<string | null>(null);
   const allRef = useRef<Find[]>([]);
   const running = useRef(false);
   const again = useRef(false);
@@ -60,19 +65,30 @@ export function FindsProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  // Download the account's finds and merge them in (this phone's unsent changes win).
+  const pull = useCallback(async (tok: string, url: string) => {
+    const remote = await listFindsRemote(url, tok);
+    const { download } = mergeFinds(allRef.current, remote);
+    commit((list) => mergeFinds(list, remote).list);
+    for (const id of download) {
+      try {
+        const name = await downloadPhoto(url, tok, id);
+        commit((list) => list.map((f) => (f.id === id ? { ...f, photoFile: name } : f)));
+      } catch {
+        // No photo this time; it's still in the account and downloads on a later sync.
+      }
+    }
+  }, [commit]);
+
   const runSync = useCallback(async () => {
-    if (!deviceId.current) return;
+    if (!token.current) return;
     if (running.current) {
       again.current = true; // something changed mid-run; go again afterwards
       return;
     }
-    if (pendingCount(allRef.current) === 0) {
-      setStatus({ state: 'idle', at: nowIso() });
-      return;
-    }
     running.current = true;
     setStatus({ state: 'syncing' });
-    const dev = deviceId.current;
+    const dev = token.current;
     const url = backendUrl.current;
     try {
       do {
@@ -96,29 +112,48 @@ export function FindsProvider({ children }: { children: ReactNode }) {
           return;
         }
       } while (again.current);
+      try {
+        await pull(dev, url);
+      } catch {
+        // Uploads went through; downloading can wait for the next sync.
+      }
       setStatus({ state: 'idle', at: nowIso() });
     } finally {
       running.current = false;
     }
-  }, [commit]);
+  }, [commit, pull]);
 
-  // Load from the phone, then sync.
+  // Load from the phone, then sync. Again whenever the account changes.
   useEffect(() => {
     if (!settingsReady) return;
     let cancelled = false;
     (async () => {
-      const [list, dev] = await Promise.all([loadFinds(), loadDeviceId(randomUUID)]);
+      const list = await loadFinds();
       if (cancelled) return;
-      deviceId.current = dev;
       allRef.current = list;
       setAll(list);
       setReady(true);
-      runSync();
     })();
     return () => {
       cancelled = true;
     };
-  }, [settingsReady, runSync]);
+  }, [settingsReady, auth.epoch]);
+
+  useEffect(() => {
+    token.current = auth.token;
+    if (ready && auth.token) runSync();
+  }, [ready, auth.token, auth.epoch, runSync]);
+
+  // Before the account changes, upload what's waiting. True if nothing is left.
+  useEffect(() => auth.registerFlusher(async () => {
+    if (!token.current) return pendingCount(allRef.current) === 0;
+    if (running.current) {
+      // Wait for the sync in progress.
+      for (let i = 0; i < 100 && running.current; i++) await new Promise((r) => setTimeout(r, 100));
+    }
+    await runSync();
+    return pendingCount(allRef.current) === 0;
+  }), [auth, runSync]);
 
   // Sync again when signal comes back, when the app returns to the foreground,
   // and when the backend address changes.

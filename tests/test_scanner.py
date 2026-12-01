@@ -10,6 +10,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tidecut.api import create_app
+
+from .auth_helpers import auth_headers
 from tidecut.config import Settings
 from tidecut.scanner import RESULT_SCHEMA, ScanContext, load_prompt, next_month_start, render_prompt
 
@@ -80,7 +82,7 @@ def scan(client, images=None, context=None, dev=DEV):
     body = {"images": images or [{"media_type": "image/jpeg", "data": JPEG}]}
     if context is not None:
         body["context"] = context
-    return client.post("/scan", json=body, headers={"X-Device-Id": dev})
+    return client.post("/scan", json=body, headers=auth_headers(client, dev))
 
 
 def status_error(cls, code):
@@ -172,7 +174,7 @@ def test_limit_is_per_device(make):
 def test_quota_endpoint(make):
     client, _ = make()
     scan(client)
-    q = client.get("/scan/quota", headers={"X-Device-Id": DEV}).json()
+    q = client.get("/scan/quota", headers=auth_headers(client, DEV)).json()
     assert q["used"] == 1 and q["limit"] == 3 and q["remaining"] == 2
     assert q["resets_on"] == next_month_start(q["month"])
 
@@ -228,10 +230,10 @@ def test_bad_replies_are_refunded(make, client_kwargs, status, text):
 ])
 def test_bad_photos_rejected_without_using_a_scan(make, images, status):
     client, fake = make()
-    r = client.post("/scan", json={"images": images}, headers={"X-Device-Id": DEV})
+    r = client.post("/scan", json={"images": images}, headers=auth_headers(client, DEV))
     assert r.status_code == status
     assert fake["client"].calls == []
-    assert client.get("/scan/quota", headers={"X-Device-Id": DEV}).json()["used"] == 0
+    assert client.get("/scan/quota", headers=auth_headers(client, DEV)).json()["used"] == 0
 
 
 def test_invalid_context_rejected(make):
@@ -239,9 +241,9 @@ def test_invalid_context_rejected(make):
     assert scan(client, context={"location_type": "moon"}).status_code == 422
 
 
-def test_device_id_required(make):
+def test_sign_in_required(make):
     client, _ = make()
-    assert client.post("/scan", json={"images": [{"media_type": "image/jpeg", "data": JPEG}]}).status_code == 400
+    assert client.post("/scan", json={"images": [{"media_type": "image/jpeg", "data": JPEG}]}).status_code == 401
 
 
 def test_default_client_reads_tidecut_key(monkeypatch):
@@ -279,9 +281,9 @@ def test_pro_device_has_unlimited_scans(make):
 
 def test_quota_endpoint_reports_pro(make):
     client, _ = make(pro_devices={DEV})
-    q = client.get("/scan/quota", headers={"X-Device-Id": DEV}).json()
+    q = client.get("/scan/quota", headers=auth_headers(client, DEV)).json()
     assert q["pro"] is True and q["limit"] is None
-    q = client.get("/scan/quota", headers={"X-Device-Id": "device-bbbb-2222"}).json()
+    q = client.get("/scan/quota", headers=auth_headers(client, "device-bbbb-2222")).json()
     assert q["pro"] is False and q["limit"] == 3 and q["remaining"] == 3
 
 

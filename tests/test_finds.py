@@ -5,6 +5,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tidecut.api import create_app
+
+from .auth_helpers import auth_headers
 from tidecut.config import Settings
 
 DEV = "device-aaaa-1111"
@@ -34,14 +36,14 @@ def find(**over):
 
 
 def put(client, fid, body, dev=DEV):
-    return client.put(f"/finds/{fid}", json=body, headers={"X-Device-Id": dev})
+    return client.put(f"/finds/{fid}", json=body, headers=auth_headers(client, dev))
 
 
 def test_put_and_list(client):
     fid = str(uuid.uuid4())
     r = put(client, fid, find())
     assert r.status_code == 200 and r.json()["has_photo"] is False
-    listed = client.get("/finds", headers={"X-Device-Id": DEV}).json()
+    listed = client.get("/finds", headers=auth_headers(client, DEV)).json()
     assert [f["id"] for f in listed] == [fid]
     assert listed[0]["detector_reading"] == "VDI 78"
 
@@ -50,7 +52,7 @@ def test_retried_upload_does_not_duplicate(client):
     fid = str(uuid.uuid4())
     put(client, fid, find())
     put(client, fid, find())
-    assert len(client.get("/finds", headers={"X-Device-Id": DEV}).json()) == 1
+    assert len(client.get("/finds", headers=auth_headers(client, DEV)).json()) == 1
 
 
 def test_older_update_never_overwrites_newer(client):
@@ -71,14 +73,15 @@ def test_spot_needs_only_location(client):
     assert put(client, str(uuid.uuid4()), body).status_code == 200
 
 
-def test_finds_are_private_to_each_device(client):
+def test_finds_are_private_to_each_account(client):
     put(client, str(uuid.uuid4()), find())
-    assert client.get("/finds", headers={"X-Device-Id": OTHER}).json() == []
+    assert client.get("/finds", headers=auth_headers(client, OTHER)).json() == []
 
 
-@pytest.mark.parametrize("headers", [{}, {"X-Device-Id": "short"}, {"X-Device-Id": "bad id with spaces!"}])
-def test_device_id_required(client, headers):
-    assert client.get("/finds", headers=headers).status_code == 400
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer nope"}, {"Authorization": "tc_no_bearer"},
+                                     {"X-Device-Id": "device-aaaa-1111"}])  # device IDs no longer sign you in
+def test_sign_in_required(client, headers):
+    assert client.get("/finds", headers=headers).status_code == 401
 
 
 @pytest.mark.parametrize("over", [
@@ -97,26 +100,26 @@ def test_find_id_must_be_uuid(client):
 def test_photo_upload_and_download(client):
     fid = str(uuid.uuid4())
     put(client, fid, find())
-    r = client.put(f"/finds/{fid}/photo", content=JPEG, headers={"X-Device-Id": DEV, "Content-Type": "image/jpeg"})
+    r = client.put(f"/finds/{fid}/photo", content=JPEG, headers={**auth_headers(client, DEV), "Content-Type": "image/jpeg"})
     assert r.status_code == 200 and r.json()["bytes"] == len(JPEG)
-    assert client.get("/finds", headers={"X-Device-Id": DEV}).json()[0]["has_photo"] is True
-    got = client.get(f"/finds/{fid}/photo", headers={"X-Device-Id": DEV})
+    assert client.get("/finds", headers=auth_headers(client, DEV)).json()[0]["has_photo"] is True
+    got = client.get(f"/finds/{fid}/photo", headers=auth_headers(client, DEV))
     assert got.content == JPEG and got.headers["content-type"] == "image/jpeg"
     # other devices can't fetch it
-    assert client.get(f"/finds/{fid}/photo", headers={"X-Device-Id": OTHER}).status_code == 404
+    assert client.get(f"/finds/{fid}/photo", headers=auth_headers(client, OTHER)).status_code == 404
 
 
 def test_replacing_photo_with_other_type_removes_old_file(client):
     fid = str(uuid.uuid4())
     put(client, fid, find())
-    client.put(f"/finds/{fid}/photo", content=JPEG, headers={"X-Device-Id": DEV, "Content-Type": "image/jpeg"})
-    client.put(f"/finds/{fid}/photo", content=PNG, headers={"X-Device-Id": DEV, "Content-Type": "image/png"})
+    client.put(f"/finds/{fid}/photo", content=JPEG, headers={**auth_headers(client, DEV), "Content-Type": "image/jpeg"})
+    client.put(f"/finds/{fid}/photo", content=PNG, headers={**auth_headers(client, DEV), "Content-Type": "image/png"})
     assert sorted(p.name for p in (client.photos / DEV).iterdir()) == [f"{fid}.png"]
 
 
 def test_photo_before_find_is_404(client):
     r = client.put(f"/finds/{uuid.uuid4()}/photo", content=JPEG,
-                   headers={"X-Device-Id": DEV, "Content-Type": "image/jpeg"})
+                   headers={**auth_headers(client, DEV), "Content-Type": "image/jpeg"})
     assert r.status_code == 404
 
 
@@ -129,7 +132,7 @@ def test_photo_before_find_is_404(client):
 def test_bad_photos_rejected(client, ctype, data, status):
     fid = str(uuid.uuid4())
     put(client, fid, find())
-    r = client.put(f"/finds/{fid}/photo", content=data, headers={"X-Device-Id": DEV, "Content-Type": ctype})
+    r = client.put(f"/finds/{fid}/photo", content=data, headers={**auth_headers(client, DEV), "Content-Type": ctype})
     assert r.status_code == status
     assert not (client.photos / DEV).exists() or not any((client.photos / DEV).iterdir())
 
@@ -137,15 +140,15 @@ def test_bad_photos_rejected(client, ctype, data, status):
 def test_delete_removes_find_and_photo_and_is_idempotent(client):
     fid = str(uuid.uuid4())
     put(client, fid, find())
-    client.put(f"/finds/{fid}/photo", content=JPEG, headers={"X-Device-Id": DEV, "Content-Type": "image/jpeg"})
-    assert client.delete(f"/finds/{fid}", headers={"X-Device-Id": DEV}).status_code == 204
-    assert client.get("/finds", headers={"X-Device-Id": DEV}).json() == []
+    client.put(f"/finds/{fid}/photo", content=JPEG, headers={**auth_headers(client, DEV), "Content-Type": "image/jpeg"})
+    assert client.delete(f"/finds/{fid}", headers=auth_headers(client, DEV)).status_code == 204
+    assert client.get("/finds", headers=auth_headers(client, DEV)).json() == []
     assert not any((client.photos / DEV).iterdir())
-    assert client.delete(f"/finds/{fid}", headers={"X-Device-Id": DEV}).status_code == 204
+    assert client.delete(f"/finds/{fid}", headers=auth_headers(client, DEV)).status_code == 204
 
 
-def test_other_device_cannot_delete(client):
+def test_other_account_cannot_delete(client):
     fid = str(uuid.uuid4())
     put(client, fid, find())
-    client.delete(f"/finds/{fid}", headers={"X-Device-Id": OTHER})
-    assert len(client.get("/finds", headers={"X-Device-Id": DEV}).json()) == 1
+    client.delete(f"/finds/{fid}", headers=auth_headers(client, OTHER))
+    assert len(client.get("/finds", headers=auth_headers(client, DEV)).json()) == 1

@@ -38,16 +38,16 @@ describe('adding beaches: API', () => {
     expect(calls[0].url).toBe('http://x/beaches/lookup?lat=28.12346&lon=-80.60000');
   });
 
-  it('adds a beach as this device', async () => {
+  it('adds a beach as the signed-in account', async () => {
     const calls = recordFetch({ created: true, beach: { id: 'cocoa-beach-pier-abc123' } });
-    const r = await addBeachRemote('http://x', 'device-1234-abcd', {
+    const r = await addBeachRemote('http://x', 'tc_token', {
       name: 'Cocoa Beach Pier', latitude: 28.32, longitude: -80.6, noaa_station: '8721649', facing_deg: 92,
     });
     expect(r.beach.id).toBe('cocoa-beach-pier-abc123');
     const { url, init } = calls[0];
     expect(url).toBe('http://x/beaches');
     expect(init?.method).toBe('POST');
-    expect((init?.headers as Record<string, string>)['X-Device-Id']).toBe('device-1234-abcd');
+    expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer tc_token');
     expect(JSON.parse(String(init?.body))).toMatchObject({ noaa_station: '8721649', facing_deg: 92 });
   });
 

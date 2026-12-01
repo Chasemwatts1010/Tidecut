@@ -6,6 +6,18 @@ import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary, PlaceResult
 
 const TIMEOUT_MS = 15_000;
 
+/** Headers that sign a request in as the current account. */
+export function authHeaders(token: string): Record<string, string> {
+  return { Authorization: `Bearer ${token}` };
+}
+
+// Called when the server says a sign-in is no longer valid (expired, or the account was
+// deleted on another phone). The account code registers itself here.
+let onUnauthorized: (() => void) | null = null;
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  onUnauthorized = fn;
+}
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -100,12 +112,12 @@ export interface NewBeachRequest {
 
 /** Adds the beach, or returns the one already added at the same spot ("created": false). */
 export async function addBeachRemote(
-  baseUrl: string, deviceId: string, body: NewBeachRequest,
+  baseUrl: string, token: string, body: NewBeachRequest,
 ): Promise<{ created: boolean; beach: Omit<BeachSummary, 'sources'> }> {
   // The first forecast download happens before the server answers, so allow extra time.
   const res = await send(baseUrl, '/beaches', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId },
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
     body: JSON.stringify(body),
   }, 60_000);
   return (await res.json()) as { created: boolean; beach: Omit<BeachSummary, 'sources'> };
@@ -120,7 +132,9 @@ export async function checkServer(baseUrl: string): Promise<string> {
 
 // ---- finds log --------------------------------------------------------------
 
-async function send(baseUrl: string, path: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
+async function send(
+  baseUrl: string, path: string, init: RequestInit, timeoutMs = TIMEOUT_MS, ignore401 = false,
+): Promise<Response> {
   const base = normalizeBaseUrl(baseUrl);
   if (!base) throw new ApiError('Set your backend address in Settings.', true);
   const controller = new AbortController();
@@ -142,15 +156,17 @@ async function send(baseUrl: string, path: string, init: RequestInit, timeoutMs 
       body = await res.json();
     } catch {}
     const detail = detailMessage(body);
+    const authorized = !!(init.headers as Record<string, string> | undefined)?.Authorization;
+    if (res.status === 401 && authorized && !ignore401) onUnauthorized?.();
     throw new ApiError(`Server error ${res.status}${detail ? `: ${detail}` : ''}`, false, res.status, body);
   }
   return res;
 }
 
-export async function putFindRemote(baseUrl: string, deviceId: string, f: Find): Promise<void> {
+export async function putFindRemote(baseUrl: string, token: string, f: Find): Promise<void> {
   await send(baseUrl, `/finds/${f.id}`, {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId },
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
     body: JSON.stringify({
       kind: f.kind,
       found_at: f.foundAt,
@@ -166,8 +182,29 @@ export async function putFindRemote(baseUrl: string, deviceId: string, f: Find):
   });
 }
 
-export async function deleteFindRemote(baseUrl: string, deviceId: string, id: string): Promise<void> {
-  await send(baseUrl, `/finds/${id}`, { method: 'DELETE', headers: { 'X-Device-Id': deviceId } });
+export async function deleteFindRemote(baseUrl: string, token: string, id: string): Promise<void> {
+  await send(baseUrl, `/finds/${id}`, { method: 'DELETE', headers: authHeaders(token) });
+}
+
+/** A find as the server stores it. */
+export interface RemoteFind {
+  id: string;
+  kind: 'find' | 'spot';
+  found_at: string;
+  latitude: number;
+  longitude: number;
+  accuracy_m: number | null;
+  beach_id: string | null;
+  depth_in: number | null;
+  detector_reading: string | null;
+  notes: string | null;
+  updated_at: string;
+  has_photo: boolean;
+}
+
+export async function listFindsRemote(baseUrl: string, token: string): Promise<RemoteFind[]> {
+  const res = await send(baseUrl, '/finds', { headers: authHeaders(token) });
+  return (await res.json()) as RemoteFind[];
 }
 
 // ---- find scanner -------------------------------------------------------------
@@ -181,14 +218,16 @@ export class ScanError extends ApiError {
   }
 }
 
-export async function fetchScanQuota(baseUrl: string, deviceId: string): Promise<ScanQuota> {
-  const res = await send(baseUrl, '/scan/quota', { headers: { 'X-Device-Id': deviceId } });
+export async function fetchScanQuota(baseUrl: string, token: string): Promise<ScanQuota> {
+  const res = await send(baseUrl, '/scan/quota', { headers: authHeaders(token) });
   return (await res.json()) as ScanQuota;
 }
 
+/** `extra`: saved with the result in the account's scan history. */
 export async function scanFind(
-  baseUrl: string, deviceId: string, images: ScanImage[], context: ScanContext,
-): Promise<{ result: ScanResult; quota: ScanQuota }> {
+  baseUrl: string, token: string, images: ScanImage[], context: ScanContext,
+  extra: { scan_id?: string; find_id?: string | null; thumb?: string | null } = {},
+): Promise<{ result: ScanResult; quota: ScanQuota; scan_id?: string }> {
   const base = normalizeBaseUrl(baseUrl);
   if (!base) throw new ScanError('Set your backend address in Settings.', true, null, null);
   const controller = new AbortController();
@@ -197,8 +236,8 @@ export async function scanFind(
   try {
     res = await fetch(`${base}/scan`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId },
-      body: JSON.stringify({ images, context }),
+      headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+      body: JSON.stringify({ images, context, ...extra }),
       signal: controller.signal,
     });
   } catch {
@@ -218,7 +257,112 @@ export async function scanFind(
   if (!res.ok) {
     const d = (body as { detail?: { quota?: ScanQuota } } | null)?.detail;
     const quota = d && typeof d === 'object' && 'quota' in d ? (d.quota ?? null) : null;
+    if (res.status === 401) onUnauthorized?.();
     throw new ScanError(detailMessage(body) || `Server error ${res.status}`, false, res.status, quota);
   }
-  return body as { result: ScanResult; quota: ScanQuota };
+  return body as { result: ScanResult; quota: ScanQuota; scan_id?: string };
+}
+
+// ---- accounts ----------------------------------------------------------------------
+
+export interface AccountUser {
+  id: string;
+  kind: 'guest' | 'apple';
+  email: string | null;
+  created_at: string;
+}
+
+export interface SessionReply {
+  token: string;
+  user: AccountUser;
+  /** Sign in with Apple only: this phone's guest data was merged into an existing account. */
+  merged_guest?: boolean;
+  guest_was_pro?: boolean;
+}
+
+/** Start as a guest. `legacyDeviceId`: this phone's ID from before accounts, to keep its data. */
+export async function createGuest(baseUrl: string, legacyDeviceId: string | null): Promise<SessionReply> {
+  const res = await send(baseUrl, '/auth/guest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(legacyDeviceId ? { legacy_device_id: legacyDeviceId } : {}),
+  });
+  return (await res.json()) as SessionReply;
+}
+
+/** Sign in with Apple. Pass the guest's token so its data is kept. */
+export async function signInWithAppleRemote(
+  baseUrl: string, guestToken: string | null,
+  body: { identity_token: string; authorization_code?: string | null; email?: string | null },
+): Promise<SessionReply> {
+  const res = await send(baseUrl, '/auth/apple', {
+    method: 'POST',
+    // The guest token may be gone already (e.g. account deleted elsewhere); that's fine here.
+    headers: { 'Content-Type': 'application/json', ...(guestToken ? authHeaders(guestToken) : {}) },
+    body: JSON.stringify(body),
+  }, 30_000, true); // a 401 here means Apple's token was refused, not that the session expired
+  return (await res.json()) as SessionReply;
+}
+
+export async function signOutRemote(baseUrl: string, token: string): Promise<void> {
+  await send(baseUrl, '/auth/signout', { method: 'POST', headers: authHeaders(token) });
+}
+
+export async function deleteAccountRemote(baseUrl: string, token: string): Promise<{ deleted: boolean }> {
+  const res = await send(baseUrl, '/me', { method: 'DELETE', headers: authHeaders(token) }, 30_000);
+  return (await res.json()) as { deleted: boolean };
+}
+
+export interface RemoteSavedBeach {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  facing_deg: number | null;
+}
+
+export interface RemoteSavedBeaches {
+  beaches: RemoteSavedBeach[];
+  updated_at: string | null;
+  accepted?: boolean;
+}
+
+export async function getSavedBeachesRemote(baseUrl: string, token: string): Promise<RemoteSavedBeaches> {
+  const res = await send(baseUrl, '/me/beaches', { headers: authHeaders(token) });
+  return (await res.json()) as RemoteSavedBeaches;
+}
+
+export async function putSavedBeachesRemote(
+  baseUrl: string, token: string, beaches: RemoteSavedBeach[], updatedAt: string,
+): Promise<RemoteSavedBeaches> {
+  const res = await send(baseUrl, '/me/beaches', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify({ beaches, updated_at: updatedAt }),
+  });
+  return (await res.json()) as RemoteSavedBeaches;
+}
+
+export interface RemoteScan {
+  id: string;
+  at: string;
+  find_id: string | null;
+  context: ScanContext;
+  result: ScanResult;
+  thumb: string | null;
+  photo_count: number;
+}
+
+export async function listScansRemote(baseUrl: string, token: string): Promise<RemoteScan[]> {
+  const res = await send(baseUrl, '/me/scans', { headers: authHeaders(token) });
+  return (await res.json()) as RemoteScan[];
+}
+
+export async function putScanRemote(baseUrl: string, token: string, s: RemoteScan): Promise<void> {
+  const { id, ...body } = s;
+  await send(baseUrl, `/me/scans/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(body),
+  });
 }

@@ -20,7 +20,8 @@ import { makeThumb, prepareScanImage } from '../../lib/scanner/images';
 import { LOCATION_TYPES, type LocationType, type SavedScan, type ScanQuota } from '../../lib/scanner/types';
 import { openPaywall } from '../../lib/pro/openPaywall';
 import { usePro } from '../../lib/pro/ProContext';
-import { addScan, loadDeviceId, loadScans } from '../../lib/storage';
+import { useAuth } from '../../lib/account/AuthContext';
+import { addScan, loadScans } from '../../lib/storage';
 import { useKnownBeaches } from '../../lib/useOfflineData';
 
 const MAX_PHOTOS = 3;
@@ -49,6 +50,7 @@ export default function ScanScreen() {
   const p = usePalette();
   const { settings, saved } = useAppState();
   const { isPro } = usePro();
+  const { token } = useAuth();
   const { get } = useFinds();
   const beaches = useKnownBeaches();
   const find = findId ? get(findId) : undefined;
@@ -74,15 +76,15 @@ export default function ScanScreen() {
   const regionValue = region ?? beachName(find?.beachId) ?? savedNames[0] ?? '';
 
   const loadQuota = useCallback((isCancelled: () => boolean = () => false) => {
-    loadDeviceId(randomUUID)
-      .then((dev) => fetchScanQuota(settings.backendUrl, dev))
+    if (!token) return;
+    fetchScanQuota(settings.backendUrl, token)
       .then((q) => {
         if (isCancelled()) return;
         setQuota(q);
         setQuotaError(null);
       })
       .catch((e) => !isCancelled() && setQuotaError(e?.offline ? 'Scanning needs a connection.' : 'Couldn’t check your free scans.'));
-  }, [settings.backendUrl]);
+  }, [settings.backendUrl, token]);
 
   useEffect(() => {
     let cancelled = false;
@@ -136,16 +138,20 @@ export default function ScanScreen() {
         target_id: reading.trim() || null,
         user_notes: notes.trim() || null,
       };
-      const dev = await loadDeviceId(randomUUID);
-      const { result, quota: q } = await scanFind(settings.backendUrl, dev, images, context);
+      if (!token) throw new ScanError('Scanning needs a connection. Try again when you have signal.', true, null, null);
+      const id = randomUUID();
+      const thumb = await makeThumb(photos[0].uri);
+      // The result is also saved in the account's scan history, so it follows the user.
+      const { result, quota: q } = await scanFind(settings.backendUrl, token, images, context,
+        { scan_id: id, find_id: findId ?? null, thumb });
       setQuota(q);
       const savedScan: SavedScan = {
-        id: randomUUID(),
+        id,
         at: new Date().toISOString(),
         findId: findId ?? null,
         context,
         result,
-        thumb: await makeThumb(photos[0].uri),
+        thumb,
         photoCount: photos.length,
       };
       await addScan(savedScan);

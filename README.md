@@ -54,16 +54,26 @@ To add a featured beach, edit `beaches.json`:
 | GET | `/beaches/{id}/scores?facing=` | A 1–10 detecting score with plain-English reasons for every low tide in the next 7 days |
 | GET | `/geocode?q=` | Search US places and beaches by name |
 | GET | `/beaches/lookup?lat=&lon=` | Preview adding a beach there: the 3 nearest NOAA tide stations with distances, the estimated facing, any beach already added close by |
-| POST | `/beaches` | Add a beach (JSON: `name`, `latitude`, `longitude`, optional `noaa_station` and `facing_deg`; needs `X-Device-Id`) |
+| POST | `/beaches` | Add a beach (JSON: `name`, `latitude`, `longitude`, optional `noaa_station` and `facing_deg`; signed in) |
 | GET | `/health` | `ok`, or `degraded` with a list of the failing or stale sources |
 | POST | `/refresh` | Starts a refresh now (returns 409 if one is already running) |
 | PUT | `/finds/{uuid}` | Create or update a find or marked spot (JSON) |
 | PUT | `/finds/{uuid}/photo` | Upload its photo as the raw body (`image/jpeg`, `image/png` or `image/heic`, 10 MB max) |
-| GET | `/finds` | This device's finds, newest first |
+| GET | `/finds` | The account's finds, newest first |
 | GET | `/finds/{uuid}/photo` | Download a find's photo |
 | DELETE | `/finds/{uuid}` | Delete a find and its photo |
 | POST | `/scan` | Identify a find from 1–3 photos (JSON: base64 JPEG/PNG plus optional context) |
-| GET | `/scan/quota` | This device's free scans used and left this month |
+| GET | `/scan/quota` | The account's free scans used and left this month |
+| POST | `/auth/guest` | Start a guest account; returns a session token (JSON: optional `legacy_device_id`) |
+| POST | `/auth/apple` | Sign in with Apple (JSON: `identity_token`, optional `authorization_code`, `email`). Send the guest's token to keep its data |
+| POST | `/auth/signout` | End this session |
+| GET | `/me` | The signed-in account |
+| DELETE | `/me` | Delete the account and everything it owns |
+| GET, PUT | `/me/beaches` | The account's saved beaches (PUT: the whole list plus when it changed; an older list never replaces a newer one) |
+| GET | `/me/scans` | The account's find scan history (newest first, up to 200) |
+| PUT, DELETE | `/me/scans/{uuid}` | Upload a scan kept on the phone (safe to repeat), or delete one |
+
+Every endpoint about a user's own data (finds, scans, saved beaches, adding a beach) needs `Authorization: Bearer <token>` from `/auth/guest` or `/auth/apple`, and answers 401 without it.
 
 Each hourly row also says how the wind or swell relates to the beach: `onshore`, `offshore` or `cross-shore`, based on the beach's `facing`. Pass `facing=` (degrees) to use the user's own direction instead of the beach's. The scores use it too.
 
@@ -75,7 +85,7 @@ The app adds a beach where the user taps the map or from a name search. The serv
 - **Facing:** estimated from OpenStreetMap coastline data, using the [Overpass API](https://overpass-api.de) (`TIDECUT_OVERPASS_URL`). OpenStreetMap draws coastlines with the water on the right, so the coast's direction turned 90° points out to sea. The server averages the coastline segments near the closest one, weighting nearer and longer segments more, which smooths out wiggles and picks the nearer side of a barrier island. If Overpass is down, or there's no coastline within about 3 km, the app asks the user to set the arrow. The user's own direction is kept on their phone and sent as `facing=`.
 - **Search:** OpenStreetMap's Nominatim, US results only (`TIDECUT_GEOCODER_URL`). Searches go through this server, at most 1 per second, and are cached for a day, as [Nominatim's usage policy](https://operations.osmfoundation.org/policies/nominatim/) requires. Set `TIDECUT_OSM_CONTACT` to an email or URL so OpenStreetMap can reach you. For heavy use, point `TIDECUT_GEOCODER_URL` at your own Nominatim or a commercial Nominatim-compatible service. Show "© OpenStreetMap contributors" wherever results appear; the app does.
 - **No duplicates:** adding a beach within 0.5 miles (`TIDECUT_SAME_BEACH_MILES`) of one that already exists with the same tide station returns the existing beach. Everyone who adds that spot shares one forecast.
-- **Limit:** each device can add 20 new beaches a day (`TIDECUT_NEW_BEACHES_PER_DAY`). Saved-beach limits (Free 1, Pro unlimited) are enforced in the app.
+- **Limit:** each account can add 20 new beaches a day (`TIDECUT_NEW_BEACHES_PER_DAY`). Saved-beach limits (Free 1, Pro unlimited) are enforced in the app.
 
 ### Forecast cache
 
@@ -90,7 +100,7 @@ Each beach's tides, waves and weather are stored once and shared by every phone 
 
 The app saves finds and marked spots on the phone first, then uploads them here when it has signal.
 
-- **No accounts yet.** Every request needs an `X-Device-Id` header: a random ID the phone makes once. Each phone only sees its own finds. Anyone who knows a device ID can read that phone's finds, so add real accounts before hosting this publicly.
+- **Finds belong to the signed-in account** (see [Accounts](#accounts)), so they follow the user to a new phone. Each account only ever sees its own.
 - **Uploads are safe to retry.** The phone picks each find's UUID, so a retried upload overwrites the same record instead of creating a duplicate. An older copy never overwrites a newer one; the comparison uses the phone's `updated_at`.
 - **Photos are checked.** They must be JPEG, PNG or HEIC, and the file contents must match the declared type. They are saved under `TIDECUT_PHOTOS` (default `photos/`) and written atomically, so a half-finished upload is never served.
 
@@ -101,20 +111,31 @@ The app saves finds and marked spots on the phone first, then uploads them here 
 - **The prompt lives in [`prompts/find_scanner.md`](prompts/find_scanner.md).** Edit it there; the next scan uses the new version, with no restart needed. Placeholders such as `{{region, e.g. "Treasure Coast, Florida"}}` are filled in from the app's optional fields: `location_type`, `region`, `depth`, `target_id` and `user_notes`. Anything after the name is just an example, and empty fields are left blank.
 - **The reply always matches the JSON shape at the bottom of the prompt.** It's sent to the API as a structured-output schema (`RESULT_SCHEMA` in `tidecut/scanner.py`) and checked again on the server. If you change the shape in the prompt, update the schema, `ScanResult`, and the app's `ScanResultView` too.
 - **Model:** `claude-opus-5-5` at `medium` effort. You can change both with `TIDECUT_SCAN_MODEL` and `TIDECUT_SCAN_EFFORT`. If Claude declines to answer, the API automatically retries on Anthropic's recommended fallback model.
-- **Free limit:** 3 scans per device per calendar month (UTC), set by `TIDECUT_FREE_SCANS`. A scan is counted before Claude is called and refunded if anything fails, so errors never use up a free scan. Once the limit is reached, the server answers `402` with the date the scans reset. Reinstalling the app resets the device ID, so this limit stays loose until accounts exist.
+- **Free limit:** 3 scans per account per calendar month (UTC), set by `TIDECUT_FREE_SCANS`. A scan is counted before Claude is called and refunded if anything fails, so errors never use up a free scan. Once the limit is reached, the server answers `402` with the date the scans reset. It belongs to the account, so signing in again on another phone doesn't reset it. A guest who reinstalls without signing in gets a new guest account and a fresh limit; at most 10 guest accounts an hour can be made from one network.
+- **History:** every successful scan is saved in the account (`GET /me/scans`), with the thumbnail and find ID the app sends.
 - **Tidecut Pro: unlimited scans.** See [Tidecut Pro](#tidecut-pro) below. Pro scans are still counted, but never refused.
 - **API key:** the server reads `TIDECUT_ANTHROPIC_API_KEY` and passes it to the Anthropic client explicitly (`ANTHROPIC_API_KEY` is not used). Without it, scans fail with "The scanner isn't set up yet", and no scan is used up.
 - **Privacy:** photos are passed to Claude but not stored by Tidecut. Only the result category and confidence are logged.
 
 ## Tidecut Pro
 
-Tidecut Pro is an annual subscription sold through Apple in-app purchases and managed with [RevenueCat](https://www.revenuecat.com). The app handles the purchase. The server's only job is to give Pro devices unlimited find scans, because each scan costs a Claude API call.
+Tidecut Pro is an annual subscription sold through Apple in-app purchases and managed with [RevenueCat](https://www.revenuecat.com). The app handles the purchase. The server's only job is to give Pro accounts unlimited find scans, because each scan costs a Claude API call.
 
-- **The server checks with RevenueCat itself.** The app sets RevenueCat's app user ID to its device ID, the same `X-Device-Id` it sends here. Before each scan, and for `GET /scan/quota`, the server looks the device up with `GET https://api.revenuecat.com/v1/subscribers/{device_id}`. The device is Pro if the `pro` entitlement (`TIDECUT_PRO_ENTITLEMENT`) hasn't expired, or is in a billing grace period. The app's own "Pro" flag is never trusted.
-- **Secret key:** set `TIDECUT_REVENUECAT_SECRET_KEY` to a RevenueCat secret API key (in the RevenueCat dashboard: Project settings → API keys). Without it, every device gets the free limit, and the server logs a warning on startup.
-- **Caching:** a "Pro" answer is kept for 10 minutes. A "not Pro" answer is never cached, so a new subscriber's next scan counts as Pro right away. If RevenueCat can't be reached, a device that was Pro stays Pro until its subscription period ends; other devices get the free limit.
-- **Quota responses** include `"pro": true|false`. For Pro devices, `limit` and `remaining` are `null`.
+- **The server checks with RevenueCat itself.** The app sets RevenueCat's app user ID to the Tidecut account ID, so Pro belongs to the account and follows it to any phone it signs in on. Before each scan, and for `GET /scan/quota`, the server looks the account up with `GET https://api.revenuecat.com/v1/subscribers/{account_id}`. The account is Pro if the `pro` entitlement (`TIDECUT_PRO_ENTITLEMENT`) hasn't expired, or is in a billing grace period. The app's own "Pro" flag is never trusted.
+- **Secret key:** set `TIDECUT_REVENUECAT_SECRET_KEY` to a RevenueCat secret API key (in the RevenueCat dashboard: Project settings → API keys). Without it, every account gets the free limit, and the server logs a warning on startup.
+- **Caching:** a "Pro" answer is kept for 10 minutes. A "not Pro" answer is never cached, so a new subscriber's next scan counts as Pro right away. If RevenueCat can't be reached, an account that was Pro stays Pro until its subscription period ends; others get the free limit.
+- **Quota responses** include `"pro": true|false`. For Pro accounts, `limit` and `remaining` are `null`.
 - **Beach scores** for more than one saved beach are a Pro feature, but only the app enforces that. The scores endpoints stay open, because the app caches forecasts for offline use.
+
+## Accounts
+
+- **Guests:** on first launch the app calls `POST /auth/guest` and gets a session token, with no sign-in screen. A phone that used Tidecut before accounts existed sends its old device ID, and the guest account takes that ID, so its finds, scan count and Pro subscription carry over unchanged.
+- **Sign in with Apple:** the app sends Apple's identity token to `POST /auth/apple`. The server checks it against Apple's public keys (`https://appleid.apple.com/auth/keys`): RS256, issued by `https://appleid.apple.com`, for the bundle ID in `TIDECUT_APPLE_BUNDLE_ID`, and not expired. Apple's `sub` claim identifies the person.
+  - If the request comes from a guest and that Apple ID is new, the guest account **becomes** the Apple account: same ID, so nothing moves.
+  - If that Apple ID already has an account (the user signed in on another phone first), the guest's finds and photos, saved beaches and scans are **merged into it**, scans used this month are added together, and the guest account is deleted. The answer says `merged_guest: true`, and `guest_was_pro` if the guest had Pro, so the app can move the subscription.
+- **Sessions:** tokens are random (`tc_…`). Only a SHA-256 hash is stored, and they don't expire. Signing out deletes that session.
+- **Deleting an account** (`DELETE /me`) removes its finds and photo files, scans, saved beaches, scan count and sessions. Beaches it added stay, with the link to it removed. It also asks RevenueCat to delete the customer (`DELETE /v1/subscribers/{id}`, needs the secret key), and revokes Sign in with Apple, as Apple asks apps to. Revoking needs a Sign in with Apple key: set `TIDECUT_APPLE_TEAM_ID`, `TIDECUT_APPLE_KEY_ID` and `TIDECUT_APPLE_PRIVATE_KEY_FILE` (the `.p8` file from Apple Developer → Keys). With those set, the server exchanges the one-time authorization code at sign-in for a refresh token, and revokes it on deletion. Without them, sign-in works and revocation is skipped. Deleting the account doesn't cancel an App Store subscription; the app tells the user how.
+- **Old databases** are upgraded on startup: the `device_id` columns of finds and scan counts become `user_id`.
 
 ## Detecting scores
 
@@ -162,15 +183,17 @@ The beach's "median" wave height comes from the stored data, which covers about 
 | `TIDECUT_ANTHROPIC_API_KEY` | none (required for the find scanner) |
 | `TIDECUT_SCAN_MODEL` | `claude-opus-5-5` |
 | `TIDECUT_SCAN_EFFORT` | `medium` (`low`, `medium`, `high`, `xhigh` or `max`) |
-| `TIDECUT_FREE_SCANS` | `3` (per device per month) |
+| `TIDECUT_FREE_SCANS` | `3` (per account per month) |
 | `TIDECUT_SCAN_PROMPT` | `prompts/find_scanner.md` |
-| `TIDECUT_REVENUECAT_SECRET_KEY` | none (without it, no device gets Tidecut Pro's unlimited scans) |
+| `TIDECUT_REVENUECAT_SECRET_KEY` | none (without it, no account gets Tidecut Pro's unlimited scans, and deleting an account can't delete its RevenueCat record) |
 | `TIDECUT_PRO_ENTITLEMENT` | `pro` (the RevenueCat entitlement ID) |
 | `TIDECUT_STATION_WARN_MILES` | `15` (warn when the tide station is farther than this) |
 | `TIDECUT_STATION_MAX_MILES` | `100` (no beach without a station this close) |
 | `TIDECUT_SAME_BEACH_MILES` | `0.5` (closer than this, with the same station, reuses a beach) |
 | `TIDECUT_KEEP_WARM_DAYS` | `7` |
-| `TIDECUT_NEW_BEACHES_PER_DAY` | `20` (per device) |
+| `TIDECUT_NEW_BEACHES_PER_DAY` | `20` (per account) |
+| `TIDECUT_APPLE_BUNDLE_ID` | `app.tidecut` (Sign in with Apple tokens must be for this app) |
+| `TIDECUT_APPLE_TEAM_ID`, `TIDECUT_APPLE_KEY_ID`, `TIDECUT_APPLE_PRIVATE_KEY_FILE` | none (optional; needed to revoke Sign in with Apple when an account is deleted) |
 | `TIDECUT_FETCH_ON_DEMAND` | `1` (download a stale beach when a phone opens it) |
 | `TIDECUT_GEOCODER_URL` | `https://nominatim.openstreetmap.org/search` |
 | `TIDECUT_OVERPASS_URL` | `https://overpass-api.de/api/interpreter` |

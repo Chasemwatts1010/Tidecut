@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS daily_sun (
 -- Finds and marked spots, uploaded from phones. The phone makes the id, so a
 -- retried upload overwrites the same row instead of creating a duplicate.
 CREATE TABLE IF NOT EXISTS finds (
-    device_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
     id TEXT NOT NULL,
     kind TEXT NOT NULL,                -- 'find' | 'spot'
     found_at TEXT NOT NULL,
@@ -104,7 +104,65 @@ CREATE TABLE IF NOT EXISTS finds (
     photo_type TEXT,
     updated_at TEXT NOT NULL,          -- phone's last edit time (last write wins)
     received_at TEXT NOT NULL,
-    PRIMARY KEY (device_id, id)
+    PRIMARY KEY (user_id, id)
+);
+
+-- Accounts (see accounts.py). A guest account has no Apple ID yet.
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,                -- 'guest' | 'apple'
+    apple_sub TEXT UNIQUE,             -- Apple's stable user ID
+    email TEXT,
+    apple_refresh_token TEXT,          -- kept only to revoke Sign in with Apple on account deletion
+    created_at TEXT NOT NULL,
+    last_seen_at TEXT
+);
+
+-- Sign-in sessions. Only a SHA-256 hash of each token is stored.
+CREATE TABLE IF NOT EXISTS sessions (
+    token_hash TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    last_used_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sessions_user ON sessions (user_id);
+
+CREATE TABLE IF NOT EXISTS saved_beaches (
+    user_id TEXT NOT NULL,
+    beach_id TEXT NOT NULL,
+    position INTEGER NOT NULL,         -- save order; the first is the free plan's beach
+    name TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    facing_deg REAL,                   -- the user's own direction, if they changed it
+    PRIMARY KEY (user_id, beach_id)
+);
+
+-- When each user's saved-beach list last changed (the phone's clock).
+CREATE TABLE IF NOT EXISTS saved_beaches_version (
+    user_id TEXT PRIMARY KEY,
+    updated_at TEXT NOT NULL
+);
+
+-- Find scanner results, so they follow the account to a new phone.
+CREATE TABLE IF NOT EXISTS scans (
+    user_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    find_id TEXT,
+    context TEXT NOT NULL,             -- JSON
+    result TEXT NOT NULL,              -- JSON
+    thumb TEXT,                        -- small data: URL made on the phone
+    photo_count INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (user_id, id)
+);
+
+-- Find scans used per user per month (see scanner.py).
+CREATE TABLE IF NOT EXISTS scan_usage (
+    user_id TEXT NOT NULL,
+    month TEXT NOT NULL,               -- 'YYYY-MM' (UTC)
+    used INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, month)
 );
 """
 
@@ -134,6 +192,12 @@ class Database:
 
     @staticmethod
     def _migrate(conn: sqlite3.Connection) -> None:
+        # Before accounts, finds and scan counts belonged to a device ID. Each such device ID
+        # becomes the ID of a guest account when that phone first signs in (see accounts.py).
+        for table in ("finds", "scan_usage"):
+            cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
+            if "device_id" in cols and "user_id" not in cols:
+                conn.execute(f"ALTER TABLE {table} RENAME COLUMN device_id TO user_id")
         have = {r["name"] for r in conn.execute("PRAGMA table_info(beaches)")}
         for col, ddl in BEACH_COLUMNS.items():
             if col not in have:

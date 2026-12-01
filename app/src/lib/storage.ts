@@ -125,31 +125,8 @@ export async function loadFinds(): Promise<Find[]> {
 }
 export const saveFinds = (finds: Find[]) => write(FINDS_KEY, finds);
 
-let deviceIdPromise: Promise<string> | null = null;
-
-/**
- * A random ID for this phone, made once. The backend uses it to keep each phone's finds
- * separate, and it is also the RevenueCat app user ID, so the backend can check Tidecut Pro.
- * Calls made at the same time share one read, so first launch can't make two different IDs.
- */
-export function loadDeviceId(make: () => string): Promise<string> {
-  deviceIdPromise ??= (async () => {
-    const existing = await read<string>(DEVICE_KEY);
-    if (typeof existing === 'string' && existing.length >= 8) return existing;
-    const id = make();
-    await write(DEVICE_KEY, id);
-    return id;
-  })().catch((e) => {
-    deviceIdPromise = null;
-    throw e;
-  });
-  return deviceIdPromise;
-}
-
-/** For tests: forget the in-memory device ID. */
-export function resetDeviceIdCache(): void {
-  deviceIdPromise = null;
-}
+// Before accounts, the phone made a random device ID (stored under DEVICE_KEY) and the
+// server kept its data under it. See readLegacyDeviceId below.
 
 // ---- find scanner -------------------------------------------------------------
 
@@ -184,3 +161,34 @@ export async function loadCachedPro(): Promise<CachedPro | null> {
   return c && typeof c.active === 'boolean' && typeof c.checkedAt === 'string' ? c : null;
 }
 export const saveCachedPro = (c: CachedPro) => write(PRO_KEY, c);
+
+// ---- accounts -----------------------------------------------------------------------
+
+/** This phone's device ID from before accounts, if it ever made one (never creates one). */
+export async function readLegacyDeviceId(): Promise<string | null> {
+  const id = await read<string>(DEVICE_KEY);
+  return typeof id === 'string' && id.length >= 8 ? id : null;
+}
+
+const SAVED_UPDATED_KEY = 'tidecut:savedUpdatedAt';
+
+/** When the saved-beach list last changed on this phone (for syncing with the account). */
+export async function loadSavedUpdatedAt(): Promise<string | null> {
+  const v = await read<string>(SAVED_UPDATED_KEY);
+  return typeof v === 'string' ? v : null;
+}
+export const saveSavedUpdatedAt = (at: string | null) =>
+  at ? write(SAVED_UPDATED_KEY, at) : AsyncStorage.removeItem(SAVED_UPDATED_KEY).catch(() => {});
+
+export const replaceScans = (list: SavedScan[]) => write(SCANS_KEY, list.slice(0, MAX_SAVED_SCANS));
+
+/**
+ * Forget everything that belongs to the signed-in account (after signing out or deleting
+ * it), so the next account starts clean. Settings and downloaded forecasts are kept.
+ */
+export async function clearAccountData(): Promise<void> {
+  await AsyncStorage.multiRemove([
+    FINDS_KEY, SCANS_KEY, KEYS.saved, 'tidecut:savedInfo', 'tidecut:facing', SAVED_UPDATED_KEY,
+    'tidecut:pro', DEVICE_KEY,
+  ]).catch(() => {});
+}

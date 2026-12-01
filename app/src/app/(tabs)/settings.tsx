@@ -4,6 +4,7 @@ import Constants from 'expo-constants';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
+import { AccountCard } from '../../components/AccountCard';
 import { Card, usePalette } from '../../components/ui';
 import { checkServer, normalizeBaseUrl } from '../../lib/api';
 import { useAppState } from '../../lib/AppState';
@@ -72,6 +73,9 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Text style={[styles.section, { color: p.muted }]}>ACCOUNT</Text>
+      <AccountCard />
+
       <Text style={[styles.section, { color: p.muted }]}>TIDECUT PRO</Text>
       <Card style={{ gap: 10 }}>
         <View style={styles.row}>

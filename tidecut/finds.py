@@ -1,9 +1,7 @@
 """Finds log: finds and marked spots uploaded from phones.
 
-There are no user accounts yet. Each phone sends a random device ID in the
-X-Device-Id header and only ever sees its own finds. Anyone who learns a
-device ID can read that phone's finds, so add real accounts before going
-public.
+Finds belong to the signed-in account (guest or Apple; see accounts.py), so
+they follow the user to a new phone. Each account only ever sees its own.
 
 Uploads are idempotent: the phone picks each find's UUID, so if a sync is
 interrupted and retried, it overwrites the same row instead of duplicating it.
@@ -19,7 +17,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Header, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
@@ -78,15 +76,12 @@ def _row_out(r: dict) -> dict:
     return out
 
 
-def create_finds_router(db: Database, settings: Settings) -> APIRouter:
+def create_finds_router(db: Database, settings: Settings, require_user) -> APIRouter:
     router = APIRouter(prefix="/finds", tags=["finds"])
     photos_root = Path(settings.photos_dir)
     max_bytes = int(settings.max_photo_mb * 1024 * 1024)
 
-    def device(x_device_id: str | None) -> str:
-        if not x_device_id or not DEVICE_RE.match(x_device_id):
-            raise HTTPException(400, "missing or invalid X-Device-Id header")
-        return x_device_id
+    current = Depends(require_user)
 
     def check_id(find_id: str) -> str:
         if not UUID_RE.match(find_id):
@@ -95,26 +90,26 @@ def create_finds_router(db: Database, settings: Settings) -> APIRouter:
 
     def get_row(dev: str, find_id: str) -> dict | None:
         with db.connect() as conn:
-            row = conn.execute("SELECT * FROM finds WHERE device_id=? AND id=?", (dev, find_id)).fetchone()
+            row = conn.execute("SELECT * FROM finds WHERE user_id=? AND id=?", (dev, find_id)).fetchone()
             return dict(row) if row else None
 
     def photo_path(dev: str, name: str) -> Path:
         return photos_root / dev / name
 
     @router.put("/{find_id}")
-    def put_find(find_id: str, find: FindIn, x_device_id: str | None = Header(default=None)):
+    def put_find(find_id: str, find: FindIn, user: dict = current):
         """Create or update a find. An older copy never overwrites a newer one."""
-        dev, fid = device(x_device_id), check_id(find_id)
+        dev, fid = user["id"], check_id(find_id)
         existing = get_row(dev, fid)
         if existing and _when(existing["updated_at"]) > _when(find.updated_at):
             log.info("[%s] find %s: ignored older update", dev[:8], fid)
             return _row_out(existing)
         with db.connect() as conn:
             conn.execute(
-                """INSERT INTO finds (device_id, id, kind, found_at, latitude, longitude, accuracy_m, beach_id,
+                """INSERT INTO finds (user_id, id, kind, found_at, latitude, longitude, accuracy_m, beach_id,
                                       depth_in, detector_reading, notes, updated_at, received_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                   ON CONFLICT(device_id, id) DO UPDATE SET kind=excluded.kind, found_at=excluded.found_at,
+                   ON CONFLICT(user_id, id) DO UPDATE SET kind=excluded.kind, found_at=excluded.found_at,
                      latitude=excluded.latitude, longitude=excluded.longitude, accuracy_m=excluded.accuracy_m,
                      beach_id=excluded.beach_id, depth_in=excluded.depth_in,
                      detector_reading=excluded.detector_reading, notes=excluded.notes,
@@ -126,9 +121,9 @@ def create_finds_router(db: Database, settings: Settings) -> APIRouter:
         return _row_out(get_row(dev, fid))
 
     @router.put("/{find_id}/photo")
-    async def put_photo(find_id: str, request: Request, x_device_id: str | None = Header(default=None)):
+    async def put_photo(find_id: str, request: Request, user: dict = current):
         """Upload the photo as the raw request body (Content-Type image/jpeg, image/png or image/heic)."""
-        dev, fid = device(x_device_id), check_id(find_id)
+        dev, fid = user["id"], check_id(find_id)
         ctype = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
         if ctype not in PHOTO_TYPES:
             raise HTTPException(415, f"photo must be one of: {', '.join(PHOTO_TYPES)}")
@@ -163,36 +158,36 @@ def create_finds_router(db: Database, settings: Settings) -> APIRouter:
         if old and old != name:
             photo_path(dev, old).unlink(missing_ok=True)
         with db.connect() as conn:
-            conn.execute("UPDATE finds SET photo_file=?, photo_type=? WHERE device_id=? AND id=?",
+            conn.execute("UPDATE finds SET photo_file=?, photo_type=? WHERE user_id=? AND id=?",
                          (name, ctype, dev, fid))
         log.info("[%s] photo for %s saved (%d KB)", dev[:8], fid, size // 1024)
         return {"id": fid, "has_photo": True, "bytes": size}
 
     @router.get("")
-    def list_finds(x_device_id: str | None = Header(default=None)):
-        dev = device(x_device_id)
+    def list_finds(user: dict = current):
+        dev = user["id"]
         with db.connect() as conn:
-            rows = conn.execute("SELECT * FROM finds WHERE device_id=? ORDER BY found_at DESC", (dev,))
+            rows = conn.execute("SELECT * FROM finds WHERE user_id=? ORDER BY found_at DESC", (dev,))
             return [_row_out(dict(r)) for r in rows]
 
     @router.get("/{find_id}/photo")
-    def get_photo(find_id: str, x_device_id: str | None = Header(default=None)):
-        dev, fid = device(x_device_id), check_id(find_id)
+    def get_photo(find_id: str, user: dict = current):
+        dev, fid = user["id"], check_id(find_id)
         row = get_row(dev, fid)
         if not row or not row["photo_file"] or not photo_path(dev, row["photo_file"]).exists():
             raise HTTPException(404, "no photo for this find")
         return FileResponse(photo_path(dev, row["photo_file"]), media_type=row["photo_type"])
 
     @router.delete("/{find_id}", status_code=204)
-    def delete_find(find_id: str, x_device_id: str | None = Header(default=None)):
+    def delete_find(find_id: str, user: dict = current):
         """Delete a find and its photo. Deleting one that's already gone is fine."""
-        dev, fid = device(x_device_id), check_id(find_id)
+        dev, fid = user["id"], check_id(find_id)
         row = get_row(dev, fid)
         if row:
             if row["photo_file"]:
                 photo_path(dev, row["photo_file"]).unlink(missing_ok=True)
             with db.connect() as conn:
-                conn.execute("DELETE FROM finds WHERE device_id=? AND id=?", (dev, fid))
+                conn.execute("DELETE FROM finds WHERE user_id=? AND id=?", (dev, fid))
             log.info("[%s] find %s deleted", dev[:8], fid)
         return Response(status_code=204)
 

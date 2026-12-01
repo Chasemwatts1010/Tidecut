@@ -14,7 +14,8 @@
           "NSAllowsArbitraryLoads": true,
           "NSAllowsLocalNetworking": true
         }
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -42,7 +43,9 @@
           "photosPermission": "Tidecut lets you attach photos of your finds.",
           "cameraPermission": "Tidecut lets you take photos of your finds."
         }
-      ]
+      ],
+      "expo-secure-store",
+      "expo-apple-authentication"
     ],
     "scheme": "tidecut",
     "experiments": {
