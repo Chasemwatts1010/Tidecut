@@ -55,6 +55,7 @@ To add a featured beach, edit `beaches.json`:
 | GET | `/geocode?q=` | Search US places and beaches by name |
 | GET | `/beaches/lookup?lat=&lon=` | Preview adding a beach there: the 3 nearest NOAA tide stations with distances, the estimated facing, any beach already added close by |
 | POST | `/beaches` | Add a beach (JSON: `name`, `latitude`, `longitude`, optional `noaa_station` and `facing_deg`; signed in) |
+| GET | `/privacy`, `/terms` | The Privacy Policy and Terms of Use as public web pages (text in `legal/`) |
 | GET | `/health` | `ok`, or `degraded` with a list of the failing or stale sources |
 | POST | `/refresh` | Starts a refresh now (returns 409 if one is already running) |
 | PUT | `/finds/{uuid}` | Create or update a find or marked spot (JSON) |

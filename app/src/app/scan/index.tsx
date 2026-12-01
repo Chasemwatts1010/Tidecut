@@ -277,7 +277,7 @@ export default function ScanScreen() {
             <Text style={styles.scanText}>{photos.length ? 'Identify' : 'Add a photo to start'}</Text>
           </Pressable>
           <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
-            Photos are sent to the Tidecut server and Anthropic’s Claude to identify the find.
+            Photos are sent through the Tidecut server to Anthropic’s Claude to identify the find. Tidecut keeps the result and a small thumbnail in your scan history, not the photos.
           </Text>
 
           {recent.length ? (

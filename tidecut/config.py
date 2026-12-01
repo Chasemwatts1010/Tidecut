@@ -79,6 +79,12 @@ class Settings:
     storm_alerts: bool = os.environ.get("TIDECUT_STORM_ALERTS", "1") == "1"
     expo_access_token: str | None = field(default=os.environ.get("TIDECUT_EXPO_ACCESS_TOKEN"), repr=False)
 
+    # The privacy policy and terms (GET /privacy, /terms): who runs Tidecut and how to reach them.
+    legal_operator: str = os.environ.get("TIDECUT_LEGAL_NAME") or "Tidecut"
+    legal_contact: str | None = os.environ.get("TIDECUT_LEGAL_CONTACT") or None
+    legal_effective_date: str = os.environ.get("TIDECUT_LEGAL_EFFECTIVE_DATE") or "December 1, 2026"
+    legal_governing_law: str | None = os.environ.get("TIDECUT_LEGAL_GOVERNING_LAW") or None  # e.g. "the State of Indiana"
+
     @property
     def database_location(self) -> str:
         return self.database_url or self.db_path

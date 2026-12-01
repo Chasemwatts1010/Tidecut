@@ -7,6 +7,7 @@ import type { Find } from './finds/types';
 import type { SavedScan } from './scanner/types';
 import type { BeachSnapshot, BeachSummary } from './types';
 import type { Units } from './forecast';
+import { DEFAULT_SERVER_URL, DEV_SERVER_URL } from './server';
 
 const KEYS = {
   settings: 'tidecut:settings',
@@ -21,15 +22,7 @@ export interface Settings {
   daylightOnly: boolean; // best window ignores night-time lows
 }
 
-/** The old built-in address, for development (works in the iOS Simulator only). */
-export const DEV_SERVER_URL = 'http://localhost:8000';
-
-/**
- * The server this build talks to unless the user changes it in Settings: the hosted API
- * (e.g. https://tidecut-api.onrender.com), set at build time with EXPO_PUBLIC_API_URL
- * (app/.env.local or the EAS build profile). Without it, the local development server.
- */
-export const DEFAULT_SERVER_URL = (process.env.EXPO_PUBLIC_API_URL || DEV_SERVER_URL).trim().replace(/\/+$/, '');
+export { DEFAULT_SERVER_URL, DEV_SERVER_URL };
 
 export const DEFAULT_SETTINGS: Settings = {
   backendUrl: DEFAULT_SERVER_URL,

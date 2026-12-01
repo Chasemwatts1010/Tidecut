@@ -43,6 +43,13 @@ services:
         sync: false
       - key: TIDECUT_OSM_CONTACT    # an email or URL for OpenStreetMap's usage policy
         sync: false
+      # Shown in the privacy policy and terms (/privacy, /terms)
+      - key: TIDECUT_LEGAL_NAME     # who operates Tidecut: your name or company
+        sync: false
+      - key: TIDECUT_LEGAL_CONTACT  # email for privacy and support questions
+        sync: false
+      - key: TIDECUT_LEGAL_GOVERNING_LAW  # optional, e.g. "the State of Indiana"; leave empty to omit
+        sync: false
 
   # Refreshes forecasts every 3 hours (UTC), then sends any storm alerts that are due.
   - type: cron

@@ -1,3 +1,5 @@
+import { DEFAULT_SERVER_URL } from '../server';
+
 // Tidecut Pro settings that differ per build. Set them as EXPO_PUBLIC_ variables in app/.env.local
 // (git-ignored) or in your EAS build profile. See app/README.md, "Tidecut Pro".
 
@@ -8,9 +10,11 @@
  */
 export const REVENUECAT_IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
 
-/** Terms of Use. Apple's standard licence agreement unless you have your own. */
-export const TERMS_URL =
-  process.env.EXPO_PUBLIC_TERMS_URL || 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
-
-/** Privacy policy. App Review requires one for apps with subscriptions; there is no default. */
-export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL ?? '';
+/**
+ * Terms of Use and Privacy Policy: public pages on this build's server (GET /terms, /privacy;
+ * the text is in legal/ at the repo root). Override with EXPO_PUBLIC_TERMS_URL /
+ * EXPO_PUBLIC_PRIVACY_URL to host them elsewhere. The terms also point App Store users to
+ * Apple's standard EULA.
+ */
+export const TERMS_URL = process.env.EXPO_PUBLIC_TERMS_URL || `${DEFAULT_SERVER_URL}/terms`;
+export const PRIVACY_URL = process.env.EXPO_PUBLIC_PRIVACY_URL || `${DEFAULT_SERVER_URL}/privacy`;

@@ -1,5 +1,6 @@
 // Screen 3: settings.
 
+import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
@@ -179,19 +180,23 @@ export default function SettingsScreen() {
         </Pressable>
       </Card>
 
+      <Text style={[styles.section, { color: p.muted }]}>ABOUT</Text>
+      <Card style={{ gap: 0, paddingVertical: 4 }}>
+        {[['Privacy Policy', PRIVACY_URL], ['Terms of Use', TERMS_URL]].map(([label, url], i) => (
+          <Pressable key={label} onPress={() => Linking.openURL(url)} accessibilityRole="link"
+            style={[styles.aboutRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: p.border }]}>
+            <Text style={[styles.label, { color: p.text, flex: 1 }]}>{label}</Text>
+            <Ionicons name="open-outline" size={18} color={p.muted} />
+          </Pressable>
+        ))}
+        <Text style={{ color: p.muted, fontSize: 12, paddingVertical: 10 }}>
+          Scores and identifications are estimates and can’t promise finds. Always follow local detecting rules.
+        </Text>
+      </Card>
+
       <Text style={[styles.footer, { color: p.muted }]}>
         Tidecut {Constants.expoConfig?.version ?? ''} · Tide predictions: NOAA · Waves & weather: Open-Meteo
       </Text>
-      <View style={styles.links}>
-        <Pressable onPress={() => Linking.openURL(TERMS_URL)} accessibilityRole="link">
-          <Text style={[styles.link, { color: p.muted }]}>Terms of Use</Text>
-        </Pressable>
-        {PRIVACY_URL ? (
-          <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
-            <Text style={[styles.link, { color: p.muted }]}>Privacy Policy</Text>
-          </Pressable>
-        ) : null}
-      </View>
     </ScrollView>
   );
 }
@@ -207,6 +212,5 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', borderWidth: 1.5, borderRadius: 8, overflow: 'hidden' },
   segmentItem: { paddingHorizontal: 14, paddingVertical: 6 },
   footer: { fontSize: 12, textAlign: 'center', marginTop: 20 },
-  links: { flexDirection: 'row', justifyContent: 'center', gap: 20 },
-  link: { fontSize: 12, textDecorationLine: 'underline' },
+  aboutRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12 },
 });

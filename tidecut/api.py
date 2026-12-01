@@ -21,6 +21,7 @@ from .finds import create_finds_router
 from .geocode import Geocoder
 from .photos import PhotoStore, make_photo_store
 from .jobs import run_cycle
+from .legal import create_legal_router
 from .stations import StationIndex
 from .subscriptions import ProChecker
 from .scanner import create_scanner_router
@@ -144,6 +145,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
         db, scoring_cfg, pro, push or ExpoPush(settings.expo_access_token),
         {b.id: b.median_wave_ft for b in beaches if b.median_wave_ft is not None})
     app.include_router(create_accounts_router(accounts))
+    app.include_router(create_legal_router(settings))
     app.include_router(create_finds_router(db, settings, accounts.require_user, photos))
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))
     # Before /beaches/{beach_id}, so /beaches/lookup isn't read as a beach id.

@@ -169,11 +169,9 @@ export default function PaywallScreen() {
           <Pressable onPress={() => Linking.openURL(TERMS_URL)} accessibilityRole="link">
             <Text style={[styles.link, { color: p.muted }]}>Terms of Use</Text>
           </Pressable>
-          {PRIVACY_URL ? (
-            <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
-              <Text style={[styles.link, { color: p.muted }]}>Privacy Policy</Text>
-            </Pressable>
-          ) : null}
+          <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
+            <Text style={[styles.link, { color: p.muted }]}>Privacy Policy</Text>
+          </Pressable>
         </View>
       </ScrollView>
     </>

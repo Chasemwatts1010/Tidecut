@@ -60,9 +60,8 @@ Code: `src/lib/pro/` (limits in `plan.ts`, RevenueCat in `ProContext.tsx`) and `
 3. **Keys.** The app reads these at build time. For local builds, put them in `app/.env.local`, which git ignores. For EAS builds, put them in the build profile's `env`.
    ```
    EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_...      # RevenueCat public Apple key (Test Store key in Expo Go)
-   EXPO_PUBLIC_PRIVACY_URL=https://...           # your privacy policy (App Review requires one)
-   EXPO_PUBLIC_TERMS_URL=https://...             # optional; defaults to Apple's standard licence agreement
    ```
+   The Privacy Policy and Terms of Use links (paywall, and **Settings → About**) point at the server's `/privacy` and `/terms` pages, at `EXPO_PUBLIC_API_URL`. To host them somewhere else, set `EXPO_PUBLIC_PRIVACY_URL` and `EXPO_PUBLIC_TERMS_URL`.
    The public key is meant to ship in the app. The **secret** key goes only on the backend, as `TIDECUT_REVENUECAT_SECRET_KEY`.
 4. **Development build** for real (sandbox) purchases:
    ```bash

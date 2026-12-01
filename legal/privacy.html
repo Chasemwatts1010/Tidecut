@@ -1,0 +1,105 @@
+<h1>Tidecut Privacy Policy</h1>
+<p class="meta">Effective {{EFFECTIVE}}</p>
+
+<p>This policy explains what the Tidecut app and its server collect, why, who else receives it, and how to delete it. Tidecut is operated by {{OPERATOR}} ("we"). Questions: <a href="mailto:{{CONTACT}}">{{CONTACT}}</a>.</p>
+
+<p class="summary"><strong>In short:</strong> we keep what you put into Tidecut (your finds, their photos and locations, saved beaches, scan results) so it's there on any iPhone you sign in on. We use it only to run the app. We don't sell it, show ads, or track you across other apps and websites. You can delete your account and all of its data in the app at any time.</p>
+
+<h2>What we collect</h2>
+
+<h3>Your account</h3>
+<ul>
+  <li><strong>A random account ID</strong>, made when you first open the app (a "guest" account). No name or email is needed to use Tidecut.</li>
+  <li><strong>If you Sign in with Apple:</strong> Apple's ID for you in our app, and the email address Apple shares. That can be a private relay address if you choose "Hide My Email". To support revoking Sign in with Apple when you delete your account, we may also keep a token Apple issues.</li>
+  <li><strong>Sign-in sessions:</strong> a session key, stored on your phone in the iOS Keychain. We keep only a scrambled (hashed) copy, and when your account was created and last used.</li>
+</ul>
+
+<h3>Your finds and marked spots</h3>
+<ul>
+  <li>When you log a find or mark a spot: <strong>its precise location</strong> (from your phone's GPS, with its accuracy), the date and time, the beach, and anything you enter: depth, detector reading, notes.</li>
+  <li><strong>Photos you attach to finds.</strong> The app shrinks them (to at most 1600 pixels) before uploading.</li>
+  <li>Tidecut asks for location access only <em>while you're using the app</em>, and uses it only to record where a find or spot is and to suggest the nearest beach. It doesn't track your location in the background.</li>
+</ul>
+
+<h3>Find scans (identifying a find from photos)</h3>
+<ul>
+  <li>The photos you choose (up to three), and any details you add: where you found it, region, depth, detector reading, notes. These go through our server to Anthropic, which identifies the find (see "Who else receives data").</li>
+  <li><strong>We don't keep the scan photos.</strong> We keep the result, the details you entered, a <strong>small thumbnail of the first photo</strong> (for your scan history), and how many scans you've used this month.</li>
+</ul>
+
+<h3>Beaches and alerts</h3>
+<ul>
+  <li>Beaches you save, the direction you set for each beach, and which ones have storm alerts on.</li>
+  <li><strong>Beaches you add</strong>: the name you give them and their location. These are shared: if someone else adds a beach at the same spot, they may see the name you chose. Don't put personal information in a beach name.</li>
+  <li>For storm alerts (Tidecut Pro): your phone's <strong>push notification token</strong> and <strong>time zone</strong>, and a record of the alerts we've sent you.</li>
+</ul>
+
+<h3>Purchases</h3>
+<ul>
+  <li>Tidecut Pro is sold through Apple. We never see your payment details. We learn from RevenueCat whether your account has an active subscription.</li>
+</ul>
+
+<h3>Technical data</h3>
+<ul>
+  <li>Like most servers, ours and our hosting provider's keep <strong>request logs</strong>: IP address, time, the address requested, and the result. Our own logs also record short parts of account IDs and find IDs, to find and fix problems.</li>
+  <li>We use your IP address briefly to limit how many guest accounts can be made from one network.</li>
+  <li>The app keeps copies of your data, settings and downloaded forecasts on your phone, so it works without signal.</li>
+</ul>
+
+<p>We don't use advertising, analytics or tracking tools.</p>
+
+<h2>How we use it</h2>
+<ul>
+  <li>To run the app: show your finds, saved beaches and scans on any phone you sign in on, keep them in sync, and identify finds.</li>
+  <li>To calculate beach scores and send storm alerts for your saved beaches.</li>
+  <li>To provide Tidecut Pro: check your subscription and apply free limits.</li>
+  <li>To keep the service working and secure: prevent abuse, fix problems.</li>
+</ul>
+<p>We don't sell or rent your personal information. We don't use it for advertising or to build profiles of you.</p>
+
+<h2>Who else receives data</h2>
+<p>We use these services to run Tidecut. Each gets only what it needs.</p>
+<table>
+  <thead><tr><th>Service</th><th>What it receives</th><th>Why</th></tr></thead>
+  <tbody>
+    <tr><td><a href="https://www.anthropic.com/legal/privacy">Anthropic</a> (Claude)</td><td>Scan photos and the details you add to a scan, sent by our server. Not your name, email or account ID.</td><td>Identifying finds. Anthropic handles this data under its commercial terms for API customers.</td></tr>
+    <tr><td><a href="https://www.revenuecat.com/privacy/">RevenueCat</a></td><td>Your Tidecut account ID, your App Store purchase and subscription information, and basic information about your device and app version. Sent from the app; our server also checks it.</td><td>Managing Tidecut Pro subscriptions.</td></tr>
+    <tr><td><a href="https://www.apple.com/legal/privacy/">Apple</a></td><td>Sign in with Apple, App Store purchases, and push notifications (delivered through Apple's service).</td><td>Signing in, payments, notifications.</td></tr>
+    <tr><td><a href="https://expo.dev/privacy">Expo</a> (push service)</td><td>Your push notification token and the text of storm alerts.</td><td>Delivering storm alert notifications.</td></tr>
+    <tr><td><a href="https://render.com/privacy">Render</a></td><td>Everything stored on our server and its database, and request logs.</td><td>Hosting our server and database.</td></tr>
+    <tr><td><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> (R2 storage)</td><td>Photos attached to your finds.</td><td>Storing find photos.</td></tr>
+    <tr><td><a href="https://osmfoundation.org/wiki/Privacy_Policy">OpenStreetMap</a> services (Nominatim search, and the Overpass API at overpass-api.de)</td><td>What you type when searching for a place, and the coordinates of a spot you tap to add a beach. Sent by our server, not your phone, so they don't receive your IP address or account.</td><td>Finding places by name, and working out which way a beach faces.</td></tr>
+    <tr><td><a href="https://tidesandcurrents.noaa.gov">NOAA</a> Tides &amp; Currents and <a href="https://open-meteo.com/en/terms">Open-Meteo</a></td><td>The locations of beaches and tide stations, sent by our server. No information about you.</td><td>Tide predictions, waves and weather.</td></tr>
+  </tbody>
+</table>
+<p>We may also disclose information if the law requires it, to protect people's safety, or as part of a sale or reorganization of the service. If that happens, we'll tell you if the new owner's practices differ.</p>
+
+<h2>How long we keep it</h2>
+<ul>
+  <li>Your account data stays until you delete it, or until you delete your account.</li>
+  <li><strong>Deleting a find</strong> in the app deletes it and its photo from our server.</li>
+  <li><strong>Deleting your account</strong> (Settings → Delete my account) deletes everything listed above from our server and photo storage right away. It also asks RevenueCat to delete its record of your account, and revokes Sign in with Apple where we can. Database backups kept by our hosting provider are removed as those backups expire. Beaches you added stay for other users, without any link to you.</li>
+  <li>Request logs are kept for a limited time by our hosting provider and then deleted.</li>
+  <li>A guest account that's never signed in can't be recovered if you remove the app. We may delete guest accounts that haven't been used for a long time.</li>
+</ul>
+<p>Deleting your account doesn't cancel a Tidecut Pro subscription: Apple bills it. Cancel it in your Apple ID's subscription settings.</p>
+
+<h2>Your choices and rights</h2>
+<ul>
+  <li><strong>See and change</strong> your data in the app: finds, notes, saved beaches, beach directions, storm alerts.</li>
+  <li><strong>Delete</strong> any find or scan, or your whole account, in the app.</li>
+  <li><strong>Location, camera, photos and notifications</strong> are each optional. Turn them off at any time in iOS Settings → Tidecut.</li>
+  <li><strong>Get a copy</strong> of your data, or ask us anything about it: email <a href="mailto:{{CONTACT}}">{{CONTACT}}</a>. Depending on where you live (for example California or the European Economic Area), you may have more rights, such as objecting to some uses of your data. We'll honor them as the law requires, and we won't treat you differently for using them.</li>
+</ul>
+
+<h2>Security</h2>
+<p>Data travels to our server over encrypted connections (HTTPS). Sign-in keys are stored in the iOS Keychain on your phone, and only in hashed form on our server. Each account can only reach its own data. No system is perfectly secure, so please don't store anything in Tidecut you couldn't bear to have exposed.</p>
+
+<h2>Children</h2>
+<p>Tidecut isn't directed to children under 13, and we don't knowingly collect personal information from them. If you believe a child under 13 has given us personal information, contact us and we'll delete it.</p>
+
+<h2>Changes</h2>
+<p>If we change this policy, we'll update the date at the top. If a change is significant, we'll also tell you in the app before it takes effect.</p>
+
+<h2>Contact</h2>
+<p>{{OPERATOR}} · <a href="mailto:{{CONTACT}}">{{CONTACT}}</a></p>

@@ -29,7 +29,25 @@ Push notifications for storm alerts go through **Expo's push service**. Nothing 
 
 The first deploy creates the database tables. Migrations run automatically whenever the server or cron job starts, and are recorded in `schema_migrations`. Check `https://tidecut-api.onrender.com/health`: `"database": true` means the API is up. The status says `degraded` until the cron job's first run has downloaded forecasts. To fill them in right away, open `tidecut-refresh` and click **Trigger Run**.
 
-### 3. Point the app at the server
+### 3. Privacy Policy and Terms of Use
+
+The server publishes them at `https://tidecut-api.onrender.com/privacy` and `/terms`. The text is in `legal/privacy.html` and `legal/terms.html`; your name, contact email and the date come from the `TIDECUT_LEGAL_*` variables. The app links to both from Settings → About and from the paywall. In App Store Connect:
+
+- Put the `/privacy` URL in **App Privacy → Privacy Policy URL**.
+- Keep Apple's **Standard EULA** as the license agreement. The Terms of Use say it applies, and supplement it.
+- For **App Privacy** ("nutrition label"), here is what the app collects, all linked to the user's account, none used for tracking:
+  - Precise location (finds and spots)
+  - Photos (attached to finds; scan thumbnails)
+  - User ID
+  - Email address (only with Sign in with Apple)
+  - Purchases (through RevenueCat)
+  - Other user content (notes, beach names, scan details)
+
+  All of it is used for app functionality.
+
+Both documents are a starting point written from what the code does. Have them reviewed by a lawyer before launch.
+
+### 4. Point the app at the server
 
 Build the app with the API's URL:
 
@@ -55,6 +73,10 @@ For EAS builds, set the same variable in the build profile's `env` in `eas.json`
 | `TIDECUT_APPLE_PRIVATE_KEY_FILE` | path to a secret file | ✓ | | you, optional | `/etc/secrets/AuthKey.p8`. The `.p8` file itself is the secret (Secret Files) |
 | `TIDECUT_S3_ENDPOINT` | no | ✓ | | you | `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
 | `TIDECUT_OSM_CONTACT` | no | ✓ | | you | An email or URL, sent to OpenStreetMap's search and coastline services as their usage policy asks |
+| `TIDECUT_LEGAL_NAME` | no | ✓ | | you | Who operates Tidecut (your name or company), shown in the Privacy Policy and Terms of Use |
+| `TIDECUT_LEGAL_CONTACT` | no | ✓ | | you | Email address for privacy and support questions, shown in both documents |
+| `TIDECUT_LEGAL_GOVERNING_LAW` | no | ✓ | | you, optional | e.g. `the State of Indiana`. Leave empty to leave the governing-law sentence out of the terms |
+| `TIDECUT_LEGAL_EFFECTIVE_DATE` | no | ✓ | | optional | The date shown on both documents (default December 1, 2026). Update it when you change them |
 | `TIDECUT_APPLE_TEAM_ID`, `TIDECUT_APPLE_KEY_ID` | no | ✓ | | you, optional | With the `.p8` file: revokes Sign in with Apple on account deletion |
 | `TIDECUT_S3_BUCKET` | no | ✓ | ✓ | Blueprint | `tidecut-photos`. Without it, photos go to a local folder (development only) |
 | `TIDECUT_S3_REGION` | no | ✓ | ✓ | Blueprint | `auto` for R2 |
