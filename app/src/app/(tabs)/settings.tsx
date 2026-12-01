@@ -9,7 +9,7 @@ import { StormAlertsCard } from '../../components/StormAlertsCard';
 import { Card, usePalette } from '../../components/ui';
 import { checkServer, normalizeBaseUrl } from '../../lib/api';
 import { useAppState } from '../../lib/AppState';
-import { clearDownloads } from '../../lib/storage';
+import { DEFAULT_SERVER_URL, clearDownloads } from '../../lib/storage';
 import { PRIVACY_URL, TERMS_URL } from '../../lib/pro/config';
 import { openPaywall } from '../../lib/pro/openPaywall';
 import { usePro } from '../../lib/pro/ProContext';
@@ -111,14 +111,14 @@ export default function SettingsScreen() {
 
       <Text style={[styles.section, { color: p.muted }]}>SERVER</Text>
       <Card style={{ gap: 10 }}>
-        <Text style={[styles.label, { color: p.text }]}>Backend address</Text>
+        <Text style={[styles.label, { color: p.text }]}>Server address</Text>
         <TextInput
           value={url}
           onChangeText={setUrl}
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
-          placeholder="http://192.168.1.20:8000"
+          placeholder={DEFAULT_SERVER_URL}
           placeholderTextColor={p.muted}
           style={[styles.input, { color: p.text, borderColor: p.border }]}
           onSubmitEditing={saveAndTest}
@@ -129,8 +129,18 @@ export default function SettingsScreen() {
           <Text style={styles.buttonText}>{checking ? 'Checking…' : dirty ? 'Save & test connection' : 'Test connection'}</Text>
         </Pressable>
         {check ? <Text style={{ color: check.ok ? '#1a9850' : p.errText }}>{check.text}</Text> : null}
+        {settings.backendUrl !== DEFAULT_SERVER_URL ? (
+          <Pressable onPress={() => {
+            setUrl(DEFAULT_SERVER_URL);
+            updateSettings({ backendUrl: DEFAULT_SERVER_URL });
+            setCheck(null);
+          }} accessibilityRole="button">
+            <Text style={{ color: p.accent, fontWeight: '600' }}>Use this app’s server ({DEFAULT_SERVER_URL})</Text>
+          </Pressable>
+        ) : null}
         <Text style={{ color: p.muted, fontSize: 12 }}>
-          On a phone, use your computer’s network address (not localhost) and keep both on the same Wi-Fi.
+          Normally leave this as it is. To use a server on your own computer instead, enter its network address
+          (e.g. http://192.168.1.20:8000, not localhost) and keep both on the same Wi-Fi.
         </Text>
       </Card>
 

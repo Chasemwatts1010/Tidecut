@@ -21,9 +21,18 @@ export interface Settings {
   daylightOnly: boolean; // best window ignores night-time lows
 }
 
+/** The old built-in address, for development (works in the iOS Simulator only). */
+export const DEV_SERVER_URL = 'http://localhost:8000';
+
+/**
+ * The server this build talks to unless the user changes it in Settings: the hosted API
+ * (e.g. https://tidecut-api.onrender.com), set at build time with EXPO_PUBLIC_API_URL
+ * (app/.env.local or the EAS build profile). Without it, the local development server.
+ */
+export const DEFAULT_SERVER_URL = (process.env.EXPO_PUBLIC_API_URL || DEV_SERVER_URL).trim().replace(/\/+$/, '');
+
 export const DEFAULT_SETTINGS: Settings = {
-  // Works in the iOS simulator; on a phone use your computer's network address.
-  backendUrl: 'http://localhost:8000',
+  backendUrl: DEFAULT_SERVER_URL,
   units: 'ft',
   daylightOnly: true,
 };
@@ -46,7 +55,10 @@ async function write(key: string, value: unknown): Promise<void> {
 }
 
 export async function loadSettings(): Promise<Settings> {
-  return { ...DEFAULT_SETTINGS, ...(await read<Partial<Settings>>(KEYS.settings)) };
+  const saved = { ...DEFAULT_SETTINGS, ...(await read<Partial<Settings>>(KEYS.settings)) };
+  // A phone that only ever had the old development default moves to this build's server.
+  if (saved.backendUrl === DEV_SERVER_URL) saved.backendUrl = DEFAULT_SERVER_URL;
+  return saved;
 }
 export const saveSettings = (s: Settings) => write(KEYS.settings, s);
 

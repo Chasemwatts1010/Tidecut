@@ -1,0 +1,90 @@
+# Tidecut backend on Render: the API, a Postgres database, and a cron job that
+# refreshes forecasts and sends storm alerts. Setup steps and every environment
+# variable are in DEPLOY.md.
+#
+# Secrets use `sync: false`: Render asks for them once, when you create the
+# Blueprint, and never stores them in this file. (Render doesn't allow `sync: false`
+# inside an environment group, so the two services each list the secrets they need.)
+
+services:
+  # The API the iPhone app talks to.
+  - type: web
+    name: tidecut-api
+    runtime: python
+    region: virginia
+    plan: 0.5c-512mb          # "free" also works, but sleeps after 15 idle minutes (about a minute to wake)
+    branch: main
+    autoDeployTrigger: commit
+    buildCommand: pip install -r requirements.txt
+    # Database migrations run automatically when the server starts.
+    startCommand: uvicorn tidecut.api:create_app --factory --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: tidecut-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tidecut-db
+          property: connectionString
+      - key: TIDECUT_SCHEDULER      # the cron job refreshes forecasts, not the web service
+        value: "0"
+      - key: TIDECUT_REFRESH_ON_START
+        value: "0"
+      # Secrets
+      - key: TIDECUT_ANTHROPIC_API_KEY
+        sync: false
+      - key: TIDECUT_REVENUECAT_SECRET_KEY
+        sync: false
+      - key: TIDECUT_S3_ACCESS_KEY_ID
+        sync: false
+      - key: TIDECUT_S3_SECRET_ACCESS_KEY
+        sync: false
+      # Not secret, but yours to fill in
+      - key: TIDECUT_S3_ENDPOINT    # https://<account id>.r2.cloudflarestorage.com
+        sync: false
+      - key: TIDECUT_OSM_CONTACT    # an email or URL for OpenStreetMap's usage policy
+        sync: false
+
+  # Refreshes forecasts every 3 hours (UTC), then sends any storm alerts that are due.
+  - type: cron
+    name: tidecut-refresh
+    runtime: python
+    region: virginia
+    plan: 0.5c-512mb          # the smallest cron plan (cron jobs have no free plan)
+    branch: main
+    schedule: "7 */3 * * *"
+    buildCommand: pip install -r requirements.txt
+    startCommand: python -m tidecut.jobs
+    envVars:
+      - fromGroup: tidecut-settings
+      - key: DATABASE_URL
+        fromDatabase:
+          name: tidecut-db
+          property: connectionString
+      # Secrets
+      - key: TIDECUT_REVENUECAT_SECRET_KEY    # storm alerts are for Pro accounts only
+        sync: false
+      - key: TIDECUT_EXPO_ACCESS_TOKEN        # only if enhanced push security is on at expo.dev; else leave empty
+        sync: false
+
+databases:
+  - name: tidecut-db
+    databaseName: tidecut
+    region: virginia
+    plan: 0.1c-256mb          # "free" expires after 30 days and has no backups
+
+# Settings shared by both services (no secrets here).
+envVarGroups:
+  - name: tidecut-settings
+    envVars:
+      - key: TIDECUT_LOG_LEVEL
+        value: INFO
+      - key: TIDECUT_REFRESH_HOURS
+        value: "3"
+      - key: TIDECUT_STORM_ALERTS
+        value: "1"
+      - key: TIDECUT_APPLE_BUNDLE_ID
+        value: app.tidecut
+      - key: TIDECUT_S3_BUCKET
+        value: tidecut-photos
+      - key: TIDECUT_S3_REGION
+        value: auto

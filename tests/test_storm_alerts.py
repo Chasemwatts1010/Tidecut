@@ -245,7 +245,7 @@ def test_alerts_can_be_turned_off_per_beach(make):
     assert client.get("/me/beaches", headers=h).json()["beaches"][0]["storm_alerts"] is False
 
 
-def test_no_storm_no_alert(make):
+def test_job_sends_nothing_without_a_storm(make):
     client = make()
     subscribe(client)
     set_forecast(client, waves(storm_ft=2.5))

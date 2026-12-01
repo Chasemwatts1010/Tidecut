@@ -1,6 +1,6 @@
 # Tidecut backend
 
-> The iPhone app is in [`app/`](app/README.md).
+> The iPhone app is in [`app/`](app/README.md). To host the backend, see [DEPLOY.md](DEPLOY.md) (Render, Postgres, Cloudflare R2).
 
 A small service that collects beach conditions for metal detecting. For each beach it collects:
 
@@ -8,7 +8,7 @@ A small service that collects beach conditions for metal detecting. For each bea
 - **Hourly waves**: height, direction and period from the Open-Meteo Marine API (the past 3 days plus 8 days ahead)
 - **Hourly weather**: rain chance, wind speed/direction/gusts and WMO weather code, plus daily sunrise/sunset, from the Open-Meteo forecast API
 
-It refreshes on a timer (every 3 hours by default), saves everything in SQLite and serves it as JSON. All times are UTC.
+It refreshes on a timer (every 3 hours by default; on Render, a cron job does it), saves everything in Postgres (or SQLite locally) and serves it as JSON. All times are UTC.
 
 ## Run it
 
@@ -21,7 +21,7 @@ python3 -m venv .venv
 A refresh runs as soon as the server starts and then repeats every `TIDECUT_REFRESH_HOURS` hours. To refresh once without the server (e.g. from cron):
 
 ```bash
-.venv/bin/python -m tidecut.refresh
+.venv/bin/python -m tidecut.jobs
 ```
 
 It exits with status 1 only if every source failed for every beach.
@@ -103,7 +103,7 @@ The app saves finds and marked spots on the phone first, then uploads them here 
 
 - **Finds belong to the signed-in account** (see [Accounts](#accounts)), so they follow the user to a new phone. Each account only ever sees its own.
 - **Uploads are safe to retry.** The phone picks each find's UUID, so a retried upload overwrites the same record instead of creating a duplicate. An older copy never overwrites a newer one; the comparison uses the phone's `updated_at`.
-- **Photos are checked.** They must be JPEG, PNG or HEIC, and the file contents must match the declared type. They are saved under `TIDECUT_PHOTOS` (default `photos/`) and written atomically, so a half-finished upload is never served.
+- **Photos are checked.** They must be JPEG, PNG or HEIC, and the file contents must match the declared type. They are saved in the S3-compatible bucket set by `TIDECUT_S3_BUCKET` (Cloudflare R2 on Render; see [DEPLOY.md](DEPLOY.md)), or locally under `TIDECUT_PHOTOS` (default `photos/`, written atomically). If storage can't be reached, uploads answer 503 and the phone retries later.
 
 ## Find scanner
 
@@ -182,7 +182,10 @@ The beach's "median" wave height comes from the stored data, which covers about 
 
 | Variable | Default |
 |---|---|
-| `TIDECUT_DB` | `tidecut.db` |
+| `DATABASE_URL` | none (Postgres; without it, the SQLite file below) |
+| `TIDECUT_DB` | `tidecut.db` (SQLite file, local development) |
+| `TIDECUT_SCHEDULER` | `1` (`0`: the cron job refreshes instead, as on Render) |
+| `TIDECUT_S3_BUCKET`, `TIDECUT_S3_ENDPOINT`, `TIDECUT_S3_REGION`, `TIDECUT_S3_ACCESS_KEY_ID`, `TIDECUT_S3_SECRET_ACCESS_KEY` | none (find photos in an S3-compatible bucket such as Cloudflare R2; without them, the `TIDECUT_PHOTOS` folder) |
 | `TIDECUT_BEACHES` | `beaches.json` |
 | `TIDECUT_REFRESH_HOURS` | `3` |
 | `TIDECUT_REFRESH_ON_START` | `1` |

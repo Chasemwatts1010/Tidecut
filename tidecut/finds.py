@@ -10,19 +10,16 @@ interrupted and retried, it overwrites the same row instead of duplicating it.
 from __future__ import annotations
 
 import logging
-import os
 import re
-import tempfile
 from datetime import datetime
-from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .config import Settings
 from .db import Database, utcnow
+from .photos import PhotoStore
 
 log = logging.getLogger("tidecut.finds")
 
@@ -76,9 +73,8 @@ def _row_out(r: dict) -> dict:
     return out
 
 
-def create_finds_router(db: Database, settings: Settings, require_user) -> APIRouter:
+def create_finds_router(db: Database, settings: Settings, require_user, photos: PhotoStore) -> APIRouter:
     router = APIRouter(prefix="/finds", tags=["finds"])
-    photos_root = Path(settings.photos_dir)
     max_bytes = int(settings.max_photo_mb * 1024 * 1024)
 
     current = Depends(require_user)
@@ -92,9 +88,6 @@ def create_finds_router(db: Database, settings: Settings, require_user) -> APIRo
         with db.connect() as conn:
             row = conn.execute("SELECT * FROM finds WHERE user_id=? AND id=?", (dev, find_id)).fetchone()
             return dict(row) if row else None
-
-    def photo_path(dev: str, name: str) -> Path:
-        return photos_root / dev / name
 
     @router.put("/{find_id}")
     def put_find(find_id: str, find: FindIn, user: dict = current):
@@ -145,18 +138,16 @@ def create_finds_router(db: Database, settings: Settings, require_user) -> APIRo
         if not _looks_like(ctype, data):
             raise HTTPException(415, f"file content is not a valid {ctype}")
 
-        folder = photos_root / dev
-        folder.mkdir(parents=True, exist_ok=True)
         name = f"{fid}.{PHOTO_TYPES[ctype]}"
-        # Write to a temp file and rename, so a half-written photo is never served.
-        fd, tmp = tempfile.mkstemp(dir=folder, suffix=".part")
-        with os.fdopen(fd, "wb") as f:
-            f.write(data)
-        os.replace(tmp, folder / name)
+        try:
+            photos.put(dev, name, data, ctype)
+        except Exception as e:  # storage down or misconfigured: the phone keeps the photo and retries
+            log.error("[%s] couldn't store photo for %s: %s", dev[:8], fid, e)
+            raise HTTPException(503, "Photo storage isn't available right now. The photo will upload later.") from None
 
         old = get_row(dev, fid)["photo_file"]
         if old and old != name:
-            photo_path(dev, old).unlink(missing_ok=True)
+            photos.delete(dev, old)
         with db.connect() as conn:
             conn.execute("UPDATE finds SET photo_file=?, photo_type=? WHERE user_id=? AND id=?",
                          (name, ctype, dev, fid))
@@ -174,9 +165,14 @@ def create_finds_router(db: Database, settings: Settings, require_user) -> APIRo
     def get_photo(find_id: str, user: dict = current):
         dev, fid = user["id"], check_id(find_id)
         row = get_row(dev, fid)
-        if not row or not row["photo_file"] or not photo_path(dev, row["photo_file"]).exists():
+        try:
+            data = photos.get(dev, row["photo_file"]) if row and row["photo_file"] else None
+        except Exception as e:
+            log.error("[%s] couldn't read photo for %s: %s", dev[:8], fid, e)
+            raise HTTPException(503, "Photo storage isn't available right now. Try again shortly.") from None
+        if data is None:
             raise HTTPException(404, "no photo for this find")
-        return FileResponse(photo_path(dev, row["photo_file"]), media_type=row["photo_type"])
+        return Response(content=data, media_type=row["photo_type"], headers={"Cache-Control": "private, max-age=86400"})
 
     @router.delete("/{find_id}", status_code=204)
     def delete_find(find_id: str, user: dict = current):
@@ -185,7 +181,7 @@ def create_finds_router(db: Database, settings: Settings, require_user) -> APIRo
         row = get_row(dev, fid)
         if row:
             if row["photo_file"]:
-                photo_path(dev, row["photo_file"]).unlink(missing_ok=True)
+                photos.delete(dev, row["photo_file"])
             with db.connect() as conn:
                 conn.execute("DELETE FROM finds WHERE user_id=? AND id=?", (dev, fid))
             log.info("[%s] find %s deleted", dev[:8], fid)

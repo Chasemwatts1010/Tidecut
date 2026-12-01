@@ -145,7 +145,8 @@ class Quota:
     def reserve(self, device: str, month: str, unlimited: bool = False) -> bool:
         """Atomically take one scan if any are left (Pro: always, but still counted)."""
         with self.db.connect() as conn:
-            conn.execute("INSERT OR IGNORE INTO scan_usage (user_id, month, used) VALUES (?, ?, 0)", (device, month))
+            conn.execute("INSERT INTO scan_usage (user_id, month, used) VALUES (?, ?, 0) "
+                         "ON CONFLICT (user_id, month) DO NOTHING", (device, month))
             cur = conn.execute(
                 "UPDATE scan_usage SET used = used + 1 WHERE user_id=? AND month=? AND (? OR used < ?)",
                 (device, month, unlimited, self.limit),
@@ -154,7 +155,8 @@ class Quota:
 
     def refund(self, device: str, month: str) -> None:
         with self.db.connect() as conn:
-            conn.execute("UPDATE scan_usage SET used = MAX(used - 1, 0) WHERE user_id=? AND month=?", (device, month))
+            conn.execute("UPDATE scan_usage SET used = CASE WHEN used > 0 THEN used - 1 ELSE 0 END "
+                         "WHERE user_id=? AND month=?", (device, month))
 
     def report(self, device: str, month: str, pro: bool = False) -> dict:
         """Pro devices have no limit: `limit` and `remaining` are null."""

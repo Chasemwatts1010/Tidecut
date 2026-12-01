@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 import httpx
 
 from . import sources
-from .config import Beach, Settings, load_beaches
+from .config import Beach, Settings
 from .db import Database, utcnow
 
 log = logging.getLogger("tidecut.refresh")
@@ -100,14 +100,9 @@ def setup_logging(level: str) -> None:
 
 
 def main() -> None:
-    settings = Settings()
-    setup_logging(settings.log_level)
-    beaches = load_beaches(settings.beaches_file)
-    db = Database(settings.db_path)
-    db.sync_beaches(beaches)
-    results = asyncio.run(refresh_all(db, beaches, settings))
-    if not any(ok for r in results.values() for ok in r.values()):
-        raise SystemExit(1)
+    # Kept so `python -m tidecut.refresh` still works: it runs the full cycle in jobs.py.
+    from .jobs import main as run
+    run()
 
 
 if __name__ == "__main__":

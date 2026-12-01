@@ -17,7 +17,6 @@ from fastapi.testclient import TestClient
 
 from tidecut import coastline as coastline_mod
 from tidecut import geocode as geocode_mod
-from tidecut import sources
 from tidecut.api import create_app
 
 from .auth_helpers import auth_headers
@@ -442,7 +441,7 @@ def test_stale_beach_is_served_then_refreshed_in_background(make, tmp_path):
         mock_all(router)
         bid = add(client).json()["beach"]["id"]
         old = (datetime.now(timezone.utc) - timedelta(hours=10)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        with sqlite3.connect(tmp_path / "t.db") as conn:
+        with client.app.state.accounts.db.connect() as conn:
             conn.execute("UPDATE source_status SET last_success=?, last_attempt=?", (old, old))
         with client:  # keep the event loop alive for the background task
             assert client.get(f"/beaches/{bid}/scores").status_code == 200
@@ -481,6 +480,7 @@ def test_scheduler_keeps_featured_and_recently_opened_beaches_warm(tmp_path):
     assert cache.due_for_scheduled_refresh(db.warm_beaches(since)) == []
 
 
+@pytest.mark.sqlite_only
 def test_old_database_gets_new_columns(tmp_path):
     path = tmp_path / "old.db"
     with sqlite3.connect(path) as conn:

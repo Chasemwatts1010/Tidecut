@@ -119,8 +119,8 @@ def scan(client, token, **extra):
 
 
 def rows(client, sql, *args):
-    with sqlite3.connect(client.db_path) as conn:
-        return conn.execute(sql, args).fetchall()
+    with client.app.state.accounts.db.connect() as conn:
+        return [tuple(r.values()) for r in conn.execute(sql, args).fetchall()]
 
 
 # ---- guests ----------------------------------------------------------------------------
@@ -137,7 +137,7 @@ def test_guest_account_works_right_away(make):
 
 def test_phone_with_old_device_id_keeps_its_data(make):
     client = make()
-    with sqlite3.connect(client.db_path) as conn:  # a find uploaded before accounts existed
+    with client.app.state.accounts.db.connect() as conn:  # a find uploaded before accounts existed
         conn.execute("INSERT INTO finds (user_id, id, kind, found_at, latitude, longitude, updated_at, received_at) "
                      "VALUES ('device-aaaa-1111', 'f1', 'find', '2026-11-01T00:00:00Z', 1, 2, "
                      "'2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')")
@@ -310,7 +310,7 @@ def test_delete_account_removes_everything(make):
     add_find(client, t, photo=True)
     save_beaches(client, t, ["vero"])
     scan(client, t)
-    with sqlite3.connect(client.db_path) as conn:  # a beach this account added stays for others
+    with client.app.state.accounts.db.connect() as conn:  # a beach this account added stays for others
         conn.execute("UPDATE beaches SET created_by=? WHERE id='vero'", (uid,))
     other = guest(client)["token"]
     other_find = add_find(client, other)
@@ -369,6 +369,7 @@ def test_account_is_deleted_even_if_apple_revocation_fails(make, apple_keys):
 
 # ---- old databases -------------------------------------------------------------------------------
 
+@pytest.mark.sqlite_only
 def test_old_database_columns_are_renamed(tmp_path):
     path = tmp_path / "old.db"
     with sqlite3.connect(path) as conn:

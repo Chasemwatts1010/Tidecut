@@ -22,12 +22,10 @@ import json
 import logging
 import re
 import secrets
-import shutil
 import time
 import uuid
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
@@ -35,7 +33,8 @@ from pydantic import BaseModel, Field, field_validator
 
 from .apple_auth import AppleAuth, AppleAuthError, AppleUnavailable
 from .config import Settings
-from .db import Database, utcnow
+from .db import Database, upsert, utcnow
+from .photos import PhotoStore
 from .subscriptions import ProChecker
 
 log = logging.getLogger("tidecut.accounts")
@@ -139,9 +138,8 @@ class ScanIn(BaseModel):
 # ---- the account store --------------------------------------------------------------
 
 class Accounts:
-    def __init__(self, db: Database, settings: Settings, apple: AppleAuth, pro: ProChecker):
-        self.db, self.settings, self.apple, self.pro = db, settings, apple, pro
-        self.photos_root = Path(settings.photos_dir)
+    def __init__(self, db: Database, settings: Settings, apple: AppleAuth, pro: ProChecker, photos: PhotoStore):
+        self.db, self.settings, self.apple, self.pro, self.photos = db, settings, apple, pro, photos
         self._guest_ips: dict[str, deque] = defaultdict(deque)
 
     # sessions
@@ -204,20 +202,23 @@ class Accounts:
     def merge_guest_into(self, guest_id: str, target_id: str) -> None:
         """Move a guest's data into another account, then delete the guest."""
         with self.db.connect() as conn:
-            moved = [r["id"] for r in conn.execute(
-                "SELECT id FROM finds WHERE user_id=? AND id NOT IN (SELECT id FROM finds WHERE user_id=?)",
+            moved = [(r["id"], r["photo_file"]) for r in conn.execute(
+                "SELECT id, photo_file FROM finds WHERE user_id=? AND id NOT IN (SELECT id FROM finds WHERE user_id=?)",
                 (guest_id, target_id))]
-            conn.execute("UPDATE OR IGNORE finds SET user_id=? WHERE user_id=?", (target_id, guest_id))
-            conn.execute("UPDATE OR IGNORE scans SET user_id=? WHERE user_id=?", (target_id, guest_id))
+            # Move rows the account doesn't already have (the same ID on both is very unlikely).
+            for table in ("finds", "scans"):
+                conn.execute(f"UPDATE {table} SET user_id=? WHERE user_id=? "
+                             f"AND id NOT IN (SELECT id FROM {table} WHERE user_id=?)", (target_id, guest_id, target_id))
             # Saved beaches: the account's own first, then the guest's that it didn't have.
             start = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM saved_beaches WHERE user_id=?",
                                  (target_id,)).fetchone()[0]
             conn.execute(
-                """INSERT OR IGNORE INTO saved_beaches
+                """INSERT INTO saved_beaches
                      (user_id, beach_id, position, name, latitude, longitude, facing_deg, storm_alerts)
                    SELECT ?, beach_id, position + ?, name, latitude, longitude, facing_deg, storm_alerts
-                   FROM saved_beaches WHERE user_id=?""", (target_id, start, guest_id))
-            conn.execute("INSERT OR REPLACE INTO saved_beaches_version VALUES (?, ?)", (target_id, utcnow()))
+                   FROM saved_beaches WHERE user_id=? AND 1=1
+                   ON CONFLICT (user_id, beach_id) DO NOTHING""", (target_id, start, guest_id))
+            conn.execute(upsert("saved_beaches_version", ["user_id", "updated_at"], ["user_id"]), (target_id, utcnow()))
             # Scans used this month count against the merged account too.
             conn.execute(
                 """INSERT INTO scan_usage (user_id, month, used) SELECT ?, month, used FROM scan_usage WHERE user_id=?
@@ -228,12 +229,7 @@ class Accounts:
             conn.execute("UPDATE push_tokens SET user_id=? WHERE user_id=?", (target_id, guest_id))
             conn.execute("UPDATE storm_alerts SET user_id=? WHERE user_id=?", (target_id, guest_id))
         # Photos of the finds that moved.
-        src, dst = self.photos_root / guest_id, self.photos_root / target_id
-        if src.is_dir():
-            dst.mkdir(parents=True, exist_ok=True)
-            for f in src.iterdir():
-                if f.stem in moved and not (dst / f.name).exists():
-                    shutil.move(str(f), dst / f.name)
+        self.photos.move(guest_id, target_id, [photo for _, photo in moved if photo])
         self._delete_local_data(guest_id)
         log.info("guest %s… merged into %s…", guest_id[:8], target_id[:8])
 
@@ -244,7 +240,7 @@ class Accounts:
                 conn.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,))
             conn.execute("UPDATE beaches SET created_by=NULL WHERE created_by=?", (user_id,))
             conn.execute("DELETE FROM users WHERE id=?", (user_id,))
-        shutil.rmtree(self.photos_root / user_id, ignore_errors=True)
+        self.photos.delete_owner(user_id)
 
     def delete_account(self, user: dict) -> dict:
         """Delete everything this account owns. Returns what happened with Apple and RevenueCat."""
@@ -384,12 +380,12 @@ def create_accounts_router(accounts: Accounts) -> APIRouter:
         with db.connect() as conn:
             conn.execute("DELETE FROM saved_beaches WHERE user_id=?", (user["id"],))
             conn.executemany(
-                """INSERT OR IGNORE INTO saved_beaches
+                """INSERT INTO saved_beaches
                      (user_id, beach_id, position, name, latitude, longitude, facing_deg, storm_alerts)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (user_id, beach_id) DO NOTHING""",
                 [(user["id"], b.id, i, b.name, b.latitude, b.longitude, b.facing_deg, int(b.storm_alerts))
                  for i, b in enumerate(body.beaches)])
-            conn.execute("INSERT OR REPLACE INTO saved_beaches_version VALUES (?, ?)", (user["id"], body.updated_at))
+            conn.execute(upsert("saved_beaches_version", ["user_id", "updated_at"], ["user_id"]), (user["id"], body.updated_at))
         return {**get_beaches(user), "accepted": True}
 
     @router.put("/me/push-token")

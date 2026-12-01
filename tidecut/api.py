@@ -8,20 +8,23 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import JSONResponse
 
 from .accounts import Accounts, create_accounts_router
 from .alerts import ExpoPush, StormAlerter
 from .apple_auth import AppleAuth
 from .beaches import SOURCES, ForecastCache, beach_summary, create_beaches_router
 from .coastline import CoastlineService
-from .config import Settings, beach_from_row, load_beaches
+from .config import Settings, load_beaches
 from .db import Database, utcnow
 from .finds import create_finds_router
 from .geocode import Geocoder
+from .photos import PhotoStore, make_photo_store
+from .jobs import run_cycle
 from .stations import StationIndex
 from .subscriptions import ProChecker
 from .scanner import create_scanner_router
-from .refresh import refresh_all, setup_logging
+from .refresh import setup_logging
 from .scoring import load_scoring_config, score_beach
 
 log = logging.getLogger(__name__)
@@ -83,13 +86,13 @@ def _apple_auth(settings: Settings) -> AppleAuth:
 def create_app(settings: Settings | None = None, scoring_config: dict | None = None,
                scan_client_factory=None, pro_checker=None, geocoder: Geocoder | None = None,
                coastline: CoastlineService | None = None, apple_auth: AppleAuth | None = None,
-               push: ExpoPush | None = None) -> FastAPI:
+               push: ExpoPush | None = None, photo_store: PhotoStore | None = None) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
     beaches = load_beaches(settings.beaches_file)
     beaches_by_id = {b.id: b for b in beaches}
     scoring_cfg = scoring_config or load_scoring_config()
-    db = Database(settings.db_path)
+    db = Database(settings.database_location)
     db.sync_beaches(beaches)
     stations = StationIndex(db)
     cache = ForecastCache(db, settings, median_for=lambda i: getattr(beaches_by_id.get(i), "median_wave_ft", None))
@@ -99,29 +102,15 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     lock = asyncio.Lock()
 
     async def locked_refresh():
-        """Featured beaches, plus user beaches opened in the last week, unless already fresh."""
+        """One refresh cycle (see jobs.py), never two at once."""
         async with lock:
-            since = (datetime.now(timezone.utc) - timedelta(days=settings.keep_warm_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-            due = cache.due_for_scheduled_refresh(db.warm_beaches(since))
-            await refresh_all(db, [beach_from_row(r, getattr(beaches_by_id.get(r["id"]), "median_wave_ft", None))
-                                   for r in due], settings)
-        if settings.storm_alerts:
-            try:
-                sent = await asyncio.to_thread(app.state.alerter.run)
-                if sent:
-                    log.info("storm alerts: %d sent", len(sent))
-            except Exception:
-                log.exception("storm alert check failed; will try again after the next refresh")
+            await run_cycle(db, settings, beaches, stations, cache, app.state.alerter)
 
     async def scheduler():
         interval = settings.refresh_hours * 3600
         first = True
         while True:
             if not first or settings.refresh_on_start:
-                try:
-                    await stations.ensure()
-                except Exception as e:
-                    log.warning("NOAA station list not loaded: %s", e)
                 try:
                     await locked_refresh()
                 except Exception:
@@ -131,24 +120,31 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        log.info("loaded %d beaches; refreshing every %g h", len(beaches), settings.refresh_hours)
-        task = asyncio.create_task(scheduler())
+        task = None
+        if settings.scheduler:
+            log.info("loaded %d beaches; refreshing every %g h", len(beaches), settings.refresh_hours)
+            task = asyncio.create_task(scheduler())
+        else:
+            log.info("loaded %d beaches; refreshes come from the cron job (TIDECUT_SCHEDULER=0)", len(beaches))
         try:
             yield
         finally:
-            task.cancel()
+            if task:
+                task.cancel()
+            db.close()
 
     app = FastAPI(title="Tidecut", version="0.1.0", lifespan=lifespan)
     app.state.db = db
     app.state.settings = settings
     pro = pro_checker or ProChecker(settings.revenuecat_secret_key, settings.pro_entitlement)
-    accounts = Accounts(db, settings, apple_auth or _apple_auth(settings), pro)
+    photos = photo_store or make_photo_store(settings)
+    accounts = Accounts(db, settings, apple_auth or _apple_auth(settings), pro, photos)
     app.state.accounts = accounts
     app.state.alerter = StormAlerter(
         db, scoring_cfg, pro, push or ExpoPush(settings.expo_access_token),
         {b.id: b.median_wave_ft for b in beaches if b.median_wave_ft is not None})
     app.include_router(create_accounts_router(accounts))
-    app.include_router(create_finds_router(db, settings, accounts.require_user))
+    app.include_router(create_finds_router(db, settings, accounts.require_user, photos))
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))
     # Before /beaches/{beach_id}, so /beaches/lookup isn't read as a beach id.
     app.include_router(create_beaches_router(db, settings, stations, cache, geocoder, coastline,
@@ -173,14 +169,21 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
 
     @app.get("/health")
     def health():
-        """'ok' if every source has succeeded recently for every beach, else 'degraded'."""
+        """For uptime checks (Render's health check uses it).
+
+        503 if the database can't be reached (the service is broken). Otherwise 200, with
+        status 'ok' if every source has succeeded recently for every featured beach, or
+        'degraded' (forecasts are stale or a source is failing, but the API works).
+        """
+        if not db.ping():
+            return JSONResponse(status_code=503, content={"status": "down", "database": False, "problems": []})
         problems = []
         for b in db.list_beaches():
             for name, s in source_report(db, b["id"], settings).items():
                 if s["stale"] or not s["ok"]:
                     problems.append({"beach": b["id"], "source": name,
                                      "stale": s["stale"], "last_error": s["last_error"]})
-        return {"status": "degraded" if problems else "ok", "problems": problems}
+        return {"status": "degraded" if problems else "ok", "database": True, "problems": problems}
 
     @app.get("/beaches")
     def list_beaches():

@@ -18,17 +18,28 @@ COMPASS = {
 
 @dataclass(frozen=True)
 class Settings:
-    db_path: str = os.environ.get("TIDECUT_DB", "tidecut.db")
+    db_path: str = os.environ.get("TIDECUT_DB", "tidecut.db")  # SQLite file, when there's no DATABASE_URL
+    # Postgres in production, e.g. postgresql://user:password@host:5432/tidecut (contains a password).
+    database_url: str | None = field(default=os.environ.get("DATABASE_URL") or None, repr=False)
     beaches_file: str = os.environ.get("TIDECUT_BEACHES", "beaches.json")
     refresh_hours: float = float(os.environ.get("TIDECUT_REFRESH_HOURS", "3"))
     # Run a refresh as soon as the server starts (turn off for tests).
     refresh_on_start: bool = os.environ.get("TIDECUT_REFRESH_ON_START", "1") == "1"
+    # The web service refreshes on its own timer unless a cron job does it (Render: TIDECUT_SCHEDULER=0).
+    scheduler: bool = os.environ.get("TIDECUT_SCHEDULER", "1") == "1"
     http_timeout: float = float(os.environ.get("TIDECUT_HTTP_TIMEOUT", "20"))
     http_retries: int = int(os.environ.get("TIDECUT_HTTP_RETRIES", "3"))
     forecast_days: int = int(os.environ.get("TIDECUT_FORECAST_DAYS", "7"))
     marine_past_days: int = 3
     log_level: str = os.environ.get("TIDECUT_LOG_LEVEL", "INFO")
     photos_dir: str = os.environ.get("TIDECUT_PHOTOS", "photos")
+    # Find photos: an S3-compatible bucket (Cloudflare R2 recommended) when TIDECUT_S3_BUCKET
+    # is set; otherwise the photos_dir folder (development only: Render's disk is wiped on deploy).
+    s3_bucket: str | None = os.environ.get("TIDECUT_S3_BUCKET") or None
+    s3_endpoint: str | None = os.environ.get("TIDECUT_S3_ENDPOINT") or None  # R2: https://<account id>.r2.cloudflarestorage.com
+    s3_region: str = os.environ.get("TIDECUT_S3_REGION", "auto")
+    s3_access_key_id: str | None = field(default=os.environ.get("TIDECUT_S3_ACCESS_KEY_ID"), repr=False)
+    s3_secret_access_key: str | None = field(default=os.environ.get("TIDECUT_S3_SECRET_ACCESS_KEY"), repr=False)
     max_photo_mb: float = float(os.environ.get("TIDECUT_MAX_PHOTO_MB", "10"))
     # Find scanner (Claude API). The API key comes from TIDECUT_ANTHROPIC_API_KEY.
     scan_model: str = os.environ.get("TIDECUT_SCAN_MODEL", "claude-opus-5-5")
@@ -67,6 +78,10 @@ class Settings:
     # needed if "enhanced push security" is turned on for the project at expo.dev.
     storm_alerts: bool = os.environ.get("TIDECUT_STORM_ALERTS", "1") == "1"
     expo_access_token: str | None = field(default=os.environ.get("TIDECUT_EXPO_ACCESS_TOKEN"), repr=False)
+
+    @property
+    def database_location(self) -> str:
+        return self.database_url or self.db_path
 
     @property
     def user_agent(self) -> str:
