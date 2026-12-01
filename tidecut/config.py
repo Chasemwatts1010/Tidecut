@@ -40,6 +40,24 @@ class Settings:
     revenuecat_secret_key: str | None = field(
         default=os.environ.get("TIDECUT_REVENUECAT_SECRET_KEY"), repr=False)
     pro_entitlement: str = os.environ.get("TIDECUT_PRO_ENTITLEMENT", "pro")
+    # Adding beaches anywhere in the US.
+    station_warn_miles: float = float(os.environ.get("TIDECUT_STATION_WARN_MILES", "15"))
+    station_max_miles: float = float(os.environ.get("TIDECUT_STATION_MAX_MILES", "100"))
+    # A new beach this close to an existing one (same tide station) reuses it and its forecasts.
+    same_beach_miles: float = float(os.environ.get("TIDECUT_SAME_BEACH_MILES", "0.5"))
+    # User-added beaches stay refreshed on schedule while someone opened them in this many days.
+    keep_warm_days: float = float(os.environ.get("TIDECUT_KEEP_WARM_DAYS", "7"))
+    # Download a beach's forecast when a phone opens it and it's stale (turn off for tests).
+    fetch_on_demand: bool = os.environ.get("TIDECUT_FETCH_ON_DEMAND", "1") == "1"
+    new_beaches_per_day: int = int(os.environ.get("TIDECUT_NEW_BEACHES_PER_DAY", "20"))
+    geocoder_url: str = os.environ.get("TIDECUT_GEOCODER_URL", "https://nominatim.openstreetmap.org/search")
+    overpass_url: str = os.environ.get("TIDECUT_OVERPASS_URL", "https://overpass-api.de/api/interpreter")
+    # Contact for OpenStreetMap's usage policies (an email or URL). Sent in the User-Agent.
+    osm_contact: str | None = os.environ.get("TIDECUT_OSM_CONTACT")
+
+    @property
+    def user_agent(self) -> str:
+        return f"Tidecut/0.1 ({self.osm_contact})" if self.osm_contact else "Tidecut/0.1"
 
 
 @dataclass(frozen=True)
@@ -51,6 +69,11 @@ class Beach:
     noaa_station: str
     facing_deg: float  # compass bearing the beach faces, looking out to sea
     median_wave_ft: float | None = None  # optional fixed "typical surf" for scoring
+
+
+def beach_from_row(row: dict, median_wave_ft: float | None = None) -> "Beach":
+    return Beach(id=row["id"], name=row["name"], latitude=row["latitude"], longitude=row["longitude"],
+                 noaa_station=row["noaa_station"], facing_deg=row["facing_deg"], median_wave_ft=median_wave_ft)
 
 
 def parse_facing(value: str | int | float) -> float:

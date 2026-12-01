@@ -3,8 +3,9 @@
 An Expo (React Native) app for the Tidecut backend in the parent folder.
 
 **Screens**
-1. **Beaches:** a map of every beach your backend tracks. Tap a pin, then **Save**; saved beaches are listed below the map.
-2. **Beach:** the best detecting window this week, a 7-day tide and surf chart with the score of each low tide, and every low tide with its score and reasons. Tap a score dot on the chart to jump to that low tide.
+1. **Beaches:** a map of the backend's featured beaches and the beaches you've added. Tap a pin, then **Save**. To add any US beach, tap the coast on the map (an orange pin drops, then **Add beach here**) or search by name. Saved beaches are listed below the map in the order you saved them, so the free plan's beach is first.
+   - **Add a beach:** shows the 3 nearest NOAA tide stations with distances, with a warning if the chosen one is more than 15 miles away (tides may be less accurate). It also shows an arrow for the direction the beach faces, estimated from coastline data. Drag the arrow, or use **−5°** and **+5°**, so it points straight out to sea; on iPhone a small map of the spot sits under it. Free users can save 1 beach; Pro, unlimited.
+2. **Beach:** the tide station and its distance (with the 15-mile warning), the direction the beach faces with a **Change** button, the best detecting window this week, a 7-day tide and surf chart with the score of each low tide, and every low tide with its score and reasons. Tap a score dot on the chart to jump to that low tide.
 3. **Finds:** **Log a find** saves a photo (camera or library), GPS position, date, beach (the nearest one is picked for you), depth, detector reading and notes. **Mark spot** saves your current location in one tap. A map shows past finds (orange) and spots (blue), with the full history below. Open any find to see its photo and details, edit notes, get directions in Apple Maps, or delete it.
 4. **Identify a find:** take or choose 1–3 photos, optionally add where it was found, the region (filled in from your saved beach), depth, detector reading and notes, and Claude identifies it. Any **safety alert is shown first, in red**, with a Call 911 button. Then comes the identification and confidence, followed by age, material, value, other possibilities, cleaning advice, a legal note and tips for a better photo. Free users get 3 scans a month. Results are saved on the phone so they're never lost. Open it from the Finds tab, or from any logged find with **Identify this find**, which fills in its photo and details.
 5. **Tidecut Pro (paywall):** what Pro adds, the price and free trial from the App Store, **Subscribe**, **Restore purchases**, the renewal terms, and links to the Terms of Use and Privacy Policy. It opens when a free user tries to save a second beach, opens scores for a beach that isn't their free one, or taps **Get unlimited scans**, and from Settings.
@@ -67,7 +68,7 @@ Without `EXPO_PUBLIC_REVENUECAT_IOS_KEY`, the app runs as the free plan, and the
 ## Development
 
 ```bash
-npm test             # unit tests (best window, tide curve, daylight, offline cache, API errors, finds sync, Pro limits and price wording)
+npm test             # unit tests (best window, tide curve, daylight, offline cache, API errors, finds sync, Pro limits and price wording, adding beaches, facing arrow)
 npx tsc --noEmit     # typecheck
 npx expo lint        # lint
 npx expo start --web # web preview: same screens, but a list replaces the map

@@ -14,14 +14,14 @@ import { formatDayTime, ms } from '../../lib/forecast';
 import { useFinds } from '../../lib/finds/FindsContext';
 import { formatAccuracy, formatDepth } from '../../lib/finds/geo';
 import { photoUri } from '../../lib/finds/photos';
-import { useBeachList } from '../../lib/useOfflineData';
+import { useKnownBeaches } from '../../lib/useOfflineData';
 
 export default function FindDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = usePalette();
   const { settings } = useAppState();
   const { get, update, remove, syncNow } = useFinds();
-  const beaches = useBeachList().data ?? [];
+  const beaches = useKnownBeaches();
   const find = get(id);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');

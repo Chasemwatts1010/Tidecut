@@ -17,7 +17,7 @@ import { newFindId, useFinds } from '../../lib/finds/FindsContext';
 import { distanceKm, formatAccuracy, nearestBeach, parseDepth } from '../../lib/finds/geo';
 import { getPosition, type Position } from '../../lib/finds/location';
 import { storePhoto } from '../../lib/finds/photos';
-import { useBeachList } from '../../lib/useOfflineData';
+import { useKnownBeaches } from '../../lib/useOfflineData';
 
 interface PickedPhoto {
   uri: string;
@@ -29,7 +29,7 @@ export default function NewFindScreen() {
   const p = usePalette();
   const { settings, saved } = useAppState();
   const { add } = useFinds();
-  const beaches = useBeachList().data ?? [];
+  const beaches = useKnownBeaches();
 
   const [id] = useState(newFindId);
   const [foundAt] = useState(() => new Date());

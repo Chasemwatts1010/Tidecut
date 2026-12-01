@@ -56,6 +56,40 @@ export async function loadSaved(): Promise<string[]> {
 }
 export const saveSaved = (ids: string[]) => write(KEYS.saved, ids);
 
+/** Name and position of each saved beach, so beaches added in the app show on the map offline. */
+export interface SavedBeachInfo {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+const SAVED_INFO_KEY = 'tidecut:savedInfo';
+const FACING_KEY = 'tidecut:facing';
+
+export async function loadSavedInfo(): Promise<Record<string, SavedBeachInfo>> {
+  const raw = await read<Record<string, SavedBeachInfo>>(SAVED_INFO_KEY);
+  const out: Record<string, SavedBeachInfo> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [id, v] of Object.entries(raw)) {
+      if (v && typeof v.name === 'string' && Number.isFinite(v.latitude) && Number.isFinite(v.longitude)) out[id] = { ...v, id };
+    }
+  }
+  return out;
+}
+export const saveSavedInfo = (info: Record<string, SavedBeachInfo>) => write(SAVED_INFO_KEY, info);
+
+/** The user's own facing direction per beach (degrees), where they changed it. */
+export async function loadFacing(): Promise<Record<string, number>> {
+  const raw = await read<Record<string, unknown>>(FACING_KEY);
+  const out: Record<string, number> = {};
+  if (raw && typeof raw === 'object') {
+    for (const [id, v] of Object.entries(raw)) if (typeof v === 'number' && v >= 0 && v < 360) out[id] = v;
+  }
+  return out;
+}
+export const saveFacing = (f: Record<string, number>) => write(FACING_KEY, f);
+
 export interface CachedBeaches {
   downloadedAt: string;
   beaches: BeachSummary[];

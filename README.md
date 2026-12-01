@@ -28,7 +28,12 @@ It exits with status 1 only if every source failed for every beach.
 
 ## Beaches
 
-Edit `beaches.json`:
+There are two kinds of beach:
+
+- **Featured beaches** come from `beaches.json`. They are listed by `GET /beaches` and are always kept up to date.
+- **User beaches** are added in the app, anywhere in the US (see [Adding any US beach](#adding-any-us-beach)).
+
+To add a featured beach, edit `beaches.json`:
 
 ```json
 {"id": "palm-beach-fl", "name": "Palm Beach, FL", "latitude": 26.7056, "longitude": -80.0364,
@@ -44,9 +49,12 @@ Edit `beaches.json`:
 
 | Method | Path | What it returns |
 |---|---|---|
-| GET | `/beaches` | Every beach with the status of each data source |
-| GET | `/beaches/{id}?hours_back=72&hours_ahead=168` | Tides, sunrise/sunset, hourly waves and hourly weather for that window |
-| GET | `/beaches/{id}/scores` | A 1–10 detecting score with plain-English reasons for every low tide in the next 7 days |
+| GET | `/beaches` | The featured beaches, each with its tide station and the status of each data source |
+| GET | `/beaches/{id}?hours_back=72&hours_ahead=168&facing=` | Tides, sunrise/sunset, hourly waves and hourly weather for that window |
+| GET | `/beaches/{id}/scores?facing=` | A 1–10 detecting score with plain-English reasons for every low tide in the next 7 days |
+| GET | `/geocode?q=` | Search US places and beaches by name |
+| GET | `/beaches/lookup?lat=&lon=` | Preview adding a beach there: the 3 nearest NOAA tide stations with distances, the estimated facing, any beach already added close by |
+| POST | `/beaches` | Add a beach (JSON: `name`, `latitude`, `longitude`, optional `noaa_station` and `facing_deg`; needs `X-Device-Id`) |
 | GET | `/health` | `ok`, or `degraded` with a list of the failing or stale sources |
 | POST | `/refresh` | Starts a refresh now (returns 409 if one is already running) |
 | PUT | `/finds/{uuid}` | Create or update a find or marked spot (JSON) |
@@ -57,7 +65,26 @@ Edit `beaches.json`:
 | POST | `/scan` | Identify a find from 1–3 photos (JSON: base64 JPEG/PNG plus optional context) |
 | GET | `/scan/quota` | This device's free scans used and left this month |
 
-Each hourly row also says how the wind or swell relates to the beach: `onshore`, `offshore` or `cross-shore`, based on the beach's `facing`.
+Each hourly row also says how the wind or swell relates to the beach: `onshore`, `offshore` or `cross-shore`, based on the beach's `facing`. Pass `facing=` (degrees) to use the user's own direction instead of the beach's. The scores use it too.
+
+## Adding any US beach
+
+The app adds a beach where the user taps the map or from a name search. The server does the rest.
+
+- **Tide station:** the nearest NOAA tide prediction station, from NOAA's list of about 3,500 stations. The server downloads that list (`api.tidesandcurrents.noaa.gov/mdapi`), keeps it in SQLite, and updates it weekly. Lookups return the 3 nearest stations with their distance in miles. A station more than 15 miles away (`TIDECUT_STATION_WARN_MILES`) comes with a warning that tides at the beach may be less accurate. A spot with no station within 100 miles (`TIDECUT_STATION_MAX_MILES`) can't be added. The user can pick a station other than the nearest; the nearest is sometimes inside a harbor or lagoon.
+- **Facing:** estimated from OpenStreetMap coastline data, using the [Overpass API](https://overpass-api.de) (`TIDECUT_OVERPASS_URL`). OpenStreetMap draws coastlines with the water on the right, so the coast's direction turned 90° points out to sea. The server averages the coastline segments near the closest one, weighting nearer and longer segments more, which smooths out wiggles and picks the nearer side of a barrier island. If Overpass is down, or there's no coastline within about 3 km, the app asks the user to set the arrow. The user's own direction is kept on their phone and sent as `facing=`.
+- **Search:** OpenStreetMap's Nominatim, US results only (`TIDECUT_GEOCODER_URL`). Searches go through this server, at most 1 per second, and are cached for a day, as [Nominatim's usage policy](https://operations.osmfoundation.org/policies/nominatim/) requires. Set `TIDECUT_OSM_CONTACT` to an email or URL so OpenStreetMap can reach you. For heavy use, point `TIDECUT_GEOCODER_URL` at your own Nominatim or a commercial Nominatim-compatible service. Show "© OpenStreetMap contributors" wherever results appear; the app does.
+- **No duplicates:** adding a beach within 0.5 miles (`TIDECUT_SAME_BEACH_MILES`) of one that already exists with the same tide station returns the existing beach. Everyone who adds that spot shares one forecast.
+- **Limit:** each device can add 20 new beaches a day (`TIDECUT_NEW_BEACHES_PER_DAY`). Saved-beach limits (Free 1, Pro unlimited) are enforced in the app.
+
+### Forecast cache
+
+Each beach's tides, waves and weather are stored once and shared by every phone that opens it.
+
+- **When a phone opens a beach,** the stored forecast is served. If it's older than the refresh interval, it is downloaded again in the background for next time. A beach opened for the very first time is downloaded before the server answers.
+- **At most one download per beach,** however many phones ask at once. After a failed download, that beach isn't retried on demand for 15 minutes.
+- **The scheduler** refreshes featured beaches, and user beaches someone opened in the last 7 days (`TIDECUT_KEEP_WARM_DAYS`). It skips any beach already refreshed in the last half interval. Beaches nobody opens stop being downloaded, so the number of upstream calls grows with how many beaches people actually use, not how many were ever added.
+- **`/health`** checks only the featured beaches.
 
 ## Finds log
 
@@ -139,6 +166,15 @@ The beach's "median" wave height comes from the stored data, which covers about 
 | `TIDECUT_SCAN_PROMPT` | `prompts/find_scanner.md` |
 | `TIDECUT_REVENUECAT_SECRET_KEY` | none (without it, no device gets Tidecut Pro's unlimited scans) |
 | `TIDECUT_PRO_ENTITLEMENT` | `pro` (the RevenueCat entitlement ID) |
+| `TIDECUT_STATION_WARN_MILES` | `15` (warn when the tide station is farther than this) |
+| `TIDECUT_STATION_MAX_MILES` | `100` (no beach without a station this close) |
+| `TIDECUT_SAME_BEACH_MILES` | `0.5` (closer than this, with the same station, reuses a beach) |
+| `TIDECUT_KEEP_WARM_DAYS` | `7` |
+| `TIDECUT_NEW_BEACHES_PER_DAY` | `20` (per device) |
+| `TIDECUT_FETCH_ON_DEMAND` | `1` (download a stale beach when a phone opens it) |
+| `TIDECUT_GEOCODER_URL` | `https://nominatim.openstreetmap.org/search` |
+| `TIDECUT_OVERPASS_URL` | `https://overpass-api.de/api/interpreter` |
+| `TIDECUT_OSM_CONTACT` | none (an email or URL sent to OpenStreetMap's services; recommended) |
 
 ## Tests
 

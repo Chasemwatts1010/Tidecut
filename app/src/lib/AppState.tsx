@@ -2,15 +2,24 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
-import { DEFAULT_SETTINGS, loadSaved, loadSettings, saveSaved, saveSettings, type Settings } from './storage';
+import {
+  DEFAULT_SETTINGS, loadFacing, loadSaved, loadSavedInfo, loadSettings, saveFacing, saveSaved, saveSavedInfo,
+  saveSettings, type SavedBeachInfo, type Settings,
+} from './storage';
 
 interface AppState {
   ready: boolean;
   settings: Settings;
   updateSettings: (patch: Partial<Settings>) => void;
+  /** Saved beach IDs, in the order they were saved (the first one is the free plan's beach). */
   saved: string[];
+  savedInfo: Record<string, SavedBeachInfo>;
   isSaved: (id: string) => boolean;
-  toggleSaved: (id: string) => void;
+  /** Save or unsave. Pass `info` when saving a beach that isn't in the server's featured list. */
+  toggleSaved: (id: string, info?: SavedBeachInfo) => void;
+  /** The user's own facing direction for a beach, or undefined to use the beach's. */
+  facingFor: (id: string) => number | undefined;
+  setFacing: (id: string, deg: number | null) => void;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -19,11 +28,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
   const [saved, setSaved] = useState<string[]>([]);
+  const [savedInfo, setSavedInfo] = useState<Record<string, SavedBeachInfo>>({});
+  const [facing, setFacingMap] = useState<Record<string, number>>({});
 
   useEffect(() => {
-    Promise.all([loadSettings(), loadSaved()]).then(([s, ids]) => {
+    Promise.all([loadSettings(), loadSaved(), loadSavedInfo(), loadFacing()]).then(([s, ids, info, f]) => {
       setSettings(s);
       setSaved(ids);
+      setSavedInfo(info);
+      setFacingMap(f);
       setReady(true);
     });
   }, []);
@@ -36,17 +49,34 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
-  const toggleSaved = useCallback((id: string) => {
-    setSaved((prev) => {
-      const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      saveSaved(next);
+  const toggleSaved = useCallback((id: string, info?: SavedBeachInfo) => {
+    const removing = saved.includes(id);
+    const nextSaved = removing ? saved.filter((x) => x !== id) : [...saved, id];
+    const nextInfo = { ...savedInfo };
+    if (removing) delete nextInfo[id];
+    else if (info) nextInfo[id] = { ...info, id };
+    setSaved(nextSaved);
+    setSavedInfo(nextInfo);
+    saveSaved(nextSaved);
+    saveSavedInfo(nextInfo);
+  }, [saved, savedInfo]);
+
+  const setFacing = useCallback((id: string, deg: number | null) => {
+    setFacingMap((prev) => {
+      const next = { ...prev };
+      if (deg === null) delete next[id];
+      else next[id] = ((Math.round(deg) % 360) + 360) % 360;
+      saveFacing(next);
       return next;
     });
   }, []);
 
   const value = useMemo(
-    () => ({ ready, settings, updateSettings, saved, isSaved: (id: string) => saved.includes(id), toggleSaved }),
-    [ready, settings, updateSettings, saved, toggleSaved],
+    () => ({
+      ready, settings, updateSettings, saved, savedInfo, isSaved: (id: string) => saved.includes(id), toggleSaved,
+      facingFor: (id: string) => facing[id], setFacing,
+    }),
+    [ready, settings, updateSettings, saved, savedInfo, toggleSaved, facing, setFacing],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

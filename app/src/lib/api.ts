@@ -2,7 +2,7 @@
 
 import type { Find } from './finds/types';
 import type { ScanContext, ScanImage, ScanQuota, ScanResult } from './scanner/types';
-import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary } from './types';
+import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary, PlaceResult, SpotLookup } from './types';
 
 const TIMEOUT_MS = 15_000;
 
@@ -68,14 +68,47 @@ async function getJson<T>(baseUrl: string, path: string): Promise<T> {
 
 export const fetchBeaches = (baseUrl: string) => getJson<BeachSummary[]>(baseUrl, '/beaches');
 
-export async function fetchSnapshot(baseUrl: string, beachId: string): Promise<BeachSnapshot> {
+/** `facing`: the user's own direction for this beach, if they changed it. */
+export async function fetchSnapshot(baseUrl: string, beachId: string, facing?: number | null): Promise<BeachSnapshot> {
   const id = encodeURIComponent(beachId);
+  const f = facing == null ? '' : `facing=${Math.round(facing) % 360}`;
   // Six hours of history so the chart starts a little before "now"; 7 days + a bit ahead.
   const [detail, scores] = await Promise.all([
-    getJson<BeachDetail>(baseUrl, `/beaches/${id}?hours_back=6&hours_ahead=180`),
-    getJson<BeachScores>(baseUrl, `/beaches/${id}/scores`),
+    getJson<BeachDetail>(baseUrl, `/beaches/${id}?hours_back=6&hours_ahead=180${f ? `&${f}` : ''}`),
+    getJson<BeachScores>(baseUrl, `/beaches/${id}/scores${f ? `?${f}` : ''}`),
   ]);
-  return { beachId, downloadedAt: new Date().toISOString(), detail, scores };
+  return { beachId, downloadedAt: new Date().toISOString(), detail, scores, facing: facing ?? null };
+}
+
+// ---- adding beaches -------------------------------------------------------------
+
+export async function searchPlaces(baseUrl: string, query: string): Promise<{ results: PlaceResult[]; attribution: string }> {
+  return getJson(baseUrl, `/geocode?q=${encodeURIComponent(query.trim())}`);
+}
+
+export function lookupSpot(baseUrl: string, lat: number, lon: number): Promise<SpotLookup> {
+  return getJson<SpotLookup>(baseUrl, `/beaches/lookup?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`);
+}
+
+export interface NewBeachRequest {
+  name: string;
+  latitude: number;
+  longitude: number;
+  noaa_station: string;
+  facing_deg: number;
+}
+
+/** Adds the beach, or returns the one already added at the same spot ("created": false). */
+export async function addBeachRemote(
+  baseUrl: string, deviceId: string, body: NewBeachRequest,
+): Promise<{ created: boolean; beach: Omit<BeachSummary, 'sources'> }> {
+  // The first forecast download happens before the server answers, so allow extra time.
+  const res = await send(baseUrl, '/beaches', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Device-Id': deviceId },
+    body: JSON.stringify(body),
+  }, 60_000);
+  return (await res.json()) as { created: boolean; beach: Omit<BeachSummary, 'sources'> };
 }
 
 export async function checkServer(baseUrl: string): Promise<string> {
@@ -87,11 +120,11 @@ export async function checkServer(baseUrl: string): Promise<string> {
 
 // ---- finds log --------------------------------------------------------------
 
-async function send(baseUrl: string, path: string, init: RequestInit): Promise<Response> {
+async function send(baseUrl: string, path: string, init: RequestInit, timeoutMs = TIMEOUT_MS): Promise<Response> {
   const base = normalizeBaseUrl(baseUrl);
   if (!base) throw new ApiError('Set your backend address in Settings.', true);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
     res = await fetch(`${base}${path}`, { ...init, signal: controller.signal });

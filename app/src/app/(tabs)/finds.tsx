@@ -15,13 +15,13 @@ import { formatAccuracy, formatDepth, nearestBeach } from '../../lib/finds/geo';
 import { getPosition } from '../../lib/finds/location';
 import { photoUri } from '../../lib/finds/photos';
 import type { Find } from '../../lib/finds/types';
-import { useBeachList } from '../../lib/useOfflineData';
+import { useKnownBeaches } from '../../lib/useOfflineData';
 
 export default function FindsScreen() {
   const p = usePalette();
   const { settings } = useAppState();
   const { finds, add } = useFinds();
-  const beaches = useBeachList().data ?? [];
+  const beaches = useKnownBeaches();
   const [marking, setMarking] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string; id?: string } | null>(null);
   const [filter, setFilter] = useState<'all' | 'find' | 'spot'>('all');

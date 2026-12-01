@@ -17,6 +17,22 @@ CREATE TABLE IF NOT EXISTS beaches (
     longitude REAL NOT NULL,
     noaa_station TEXT NOT NULL,
     facing_deg REAL NOT NULL
+    -- more columns are added by Database._migrate (BEACH_COLUMNS)
+);
+
+-- NOAA tide prediction stations (see stations.py).
+CREATE TABLE IF NOT EXISTS noaa_stations (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    state TEXT NOT NULL,
+    latitude REAL NOT NULL,
+    longitude REAL NOT NULL,
+    reference INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT
 );
 
 -- One row per (beach, source): the latest attempt and the latest success.
@@ -93,6 +109,18 @@ CREATE TABLE IF NOT EXISTS finds (
 """
 
 
+# Columns added to `beaches` after the first release; old databases get them on startup.
+BEACH_COLUMNS = {
+    "kind": "TEXT NOT NULL DEFAULT 'featured'",   # 'featured' (beaches.json) | 'user' (added in the app)
+    "facing_source": "TEXT NOT NULL DEFAULT 'config'",  # 'config' | 'coastline' | 'user'
+    "station_name": "TEXT",
+    "station_distance_mi": "REAL",
+    "created_by": "TEXT",                         # device ID that added it (user beaches)
+    "created_at": "TEXT",
+    "last_requested_at": "TEXT",                  # last time any phone opened it
+}
+
+
 def utcnow() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
@@ -102,6 +130,15 @@ class Database:
         self.path = path
         with self.connect() as conn:
             conn.executescript(SCHEMA)
+            self._migrate(conn)
+
+    @staticmethod
+    def _migrate(conn: sqlite3.Connection) -> None:
+        have = {r["name"] for r in conn.execute("PRAGMA table_info(beaches)")}
+        for col, ddl in BEACH_COLUMNS.items():
+            if col not in have:
+                conn.execute(f"ALTER TABLE beaches ADD COLUMN {col} {ddl}")
+        conn.execute("CREATE INDEX IF NOT EXISTS beaches_lat ON beaches (latitude)")
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -120,15 +157,37 @@ class Database:
     # ---- writes -------------------------------------------------------------
 
     def sync_beaches(self, beaches: list[Beach]) -> None:
+        """Store the featured beaches from beaches.json."""
         with self.connect() as conn:
             conn.executemany(
-                """INSERT INTO beaches (id, name, latitude, longitude, noaa_station, facing_deg)
-                   VALUES (?, ?, ?, ?, ?, ?)
+                """INSERT INTO beaches (id, name, latitude, longitude, noaa_station, facing_deg, kind, facing_source)
+                   VALUES (?, ?, ?, ?, ?, ?, 'featured', 'config')
                    ON CONFLICT(id) DO UPDATE SET name=excluded.name, latitude=excluded.latitude,
                      longitude=excluded.longitude, noaa_station=excluded.noaa_station,
-                     facing_deg=excluded.facing_deg""",
+                     facing_deg=excluded.facing_deg, kind='featured', facing_source='config'""",
                 [(b.id, b.name, b.latitude, b.longitude, b.noaa_station, b.facing_deg) for b in beaches],
             )
+
+    def add_user_beach(self, b: dict) -> None:
+        with self.connect() as conn:
+            conn.execute(
+                """INSERT INTO beaches (id, name, latitude, longitude, noaa_station, facing_deg, kind,
+                     facing_source, station_name, station_distance_mi, created_by, created_at, last_requested_at)
+                   VALUES (:id, :name, :latitude, :longitude, :noaa_station, :facing_deg, 'user',
+                     :facing_source, :station_name, :station_distance_mi, :created_by, :created_at, :created_at)""",
+                b,
+            )
+
+    def touch_beach(self, beach_id: str, when: str) -> None:
+        with self.connect() as conn:
+            conn.execute("UPDATE beaches SET last_requested_at=? WHERE id=?", (when, beach_id))
+
+    def save_stations(self, stations, fetched_at: str) -> None:
+        with self.connect() as conn:
+            conn.execute("DELETE FROM noaa_stations")
+            conn.executemany("INSERT OR REPLACE INTO noaa_stations VALUES (?, ?, ?, ?, ?, ?)",
+                             [(s.id, s.name, s.state, s.latitude, s.longitude, int(s.reference)) for s in stations])
+            conn.execute("INSERT OR REPLACE INTO meta VALUES ('stations_fetched_at', ?)", (fetched_at,))
 
     def record_success(self, beach_id: str, source: str, when: str) -> None:
         with self.connect() as conn:
@@ -198,9 +257,39 @@ class Database:
             row = conn.execute("SELECT * FROM beaches WHERE id=?", (beach_id,)).fetchone()
             return dict(row) if row else None
 
-    def list_beaches(self) -> list[dict]:
+    def list_beaches(self, kind: str | None = "featured") -> list[dict]:
+        """Featured beaches by default; kind=None lists every beach, user-added ones too."""
         with self.connect() as conn:
-            return [dict(r) for r in conn.execute("SELECT * FROM beaches ORDER BY name")]
+            if kind is None:
+                return [dict(r) for r in conn.execute("SELECT * FROM beaches ORDER BY name")]
+            return [dict(r) for r in conn.execute("SELECT * FROM beaches WHERE kind=? ORDER BY name", (kind,))]
+
+    def beaches_near(self, lat: float, lon: float, deg: float) -> list[dict]:
+        """Beaches inside a small lat/lon box (callers then check the real distance)."""
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute(
+                "SELECT * FROM beaches WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?",
+                (lat - deg, lat + deg, lon - deg * 3, lon + deg * 3))]
+
+    def warm_beaches(self, since: str) -> list[dict]:
+        """Beaches the scheduler keeps up to date: featured ones, and user beaches opened recently."""
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute(
+                "SELECT * FROM beaches WHERE kind='featured' OR last_requested_at >= ? ORDER BY name", (since,))]
+
+    def beaches_created_since(self, device_id: str, since: str) -> int:
+        with self.connect() as conn:
+            return conn.execute("SELECT COUNT(*) FROM beaches WHERE created_by=? AND created_at >= ?",
+                                (device_id, since)).fetchone()[0]
+
+    def load_stations(self) -> list[dict]:
+        with self.connect() as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM noaa_stations")]
+
+    def stations_fetched_at(self) -> str | None:
+        with self.connect() as conn:
+            row = conn.execute("SELECT value FROM meta WHERE key='stations_fetched_at'").fetchone()
+            return row["value"] if row else None
 
     def statuses(self, beach_id: str) -> dict[str, dict]:
         with self.connect() as conn:

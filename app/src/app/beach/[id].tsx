@@ -1,6 +1,6 @@
 // Screen 2: one beach. Best window this week, 7-day tide & surf chart, every low tide with reasons.
 
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
@@ -9,6 +9,7 @@ import { LowTideCard } from '../../components/LowTideCard';
 import { TideChart } from '../../components/TideChart';
 import { Card, FreshnessBar, ScoreBadge, useNow, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
+import { facingLabel } from '../../lib/facing';
 import {
   bestWindow, daylightSpans, forecastUpdatedAt, formatDay, formatHeight, formatTime, ms,
   scoreLabel, sourceWarnings, splitReason,
@@ -23,7 +24,7 @@ export default function BeachScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = usePalette();
   const now = useNow();
-  const { settings, saved, isSaved } = useAppState();
+  const { settings, saved, isSaved, facingFor } = useAppState();
   const { isPro } = usePro();
   const toggleSaved = useSaveBeach();
   // Free: scores for the first saved beach only. The tide chart is always free.
@@ -48,6 +49,10 @@ export default function BeachScreen() {
   }, [s, now, settings.daylightOnly]);
 
   const name = s?.detail.beach.name ?? id;
+  const info = s ? { id, name, latitude: s.detail.beach.latitude, longitude: s.detail.beach.longitude } : undefined;
+  const station = s?.detail.beach.station ?? null;
+  const defaultFacing = s ? (s.detail.beach.facing_default_deg ?? s.detail.beach.facing_deg) : null;
+  const facing = facingFor(id) ?? defaultFacing;
 
   return (
     <>
@@ -55,7 +60,7 @@ export default function BeachScreen() {
         options={{
           title: name,
           headerRight: () => (
-            <Pressable onPress={() => toggleSaved(id)} hitSlop={10} accessibilityRole="button">
+            <Pressable onPress={() => toggleSaved(id, info)} hitSlop={10} accessibilityRole="button">
               <Text style={{ color: p.accent, fontSize: 16, fontWeight: '600' }}>{isSaved(id) ? 'Saved ★' : 'Save ☆'}</Text>
             </Pressable>
           ),
@@ -76,6 +81,40 @@ export default function BeachScreen() {
             <Text style={{ color: p.muted, marginTop: 4 }}>
               {snap.error} Once it downloads, it’s saved on your phone for offline use.
             </Text>
+          </Card>
+        ) : null}
+
+        {s ? (
+          <Card style={{ gap: 8 }}>
+            <View style={styles.infoRow}>
+              <Ionicons name="water-outline" size={18} color={p.accent} />
+              <Text style={{ color: p.text, flex: 1 }}>
+                Tides from NOAA station {station?.name ?? s.detail.beach.noaa_station}
+                {station?.distance_mi != null ? `, ${station.distance_mi} mi away` : ''}
+              </Text>
+            </View>
+            {station?.far ? (
+              <Text style={{ color: p.warnText }}>
+                ⚠︎ That’s more than 15 miles from this beach, so tide times and heights here may be less accurate.
+              </Text>
+            ) : null}
+            {facing != null ? (
+              <View style={styles.infoRow}>
+                <Ionicons name="navigate-outline" size={18} color={p.accent} style={{ transform: [{ rotate: `${facing - 45}deg` }] }} />
+                <Text style={{ color: p.text, flex: 1 }}>
+                  Faces {facingLabel(facing)}{facingFor(id) != null ? ' (your setting)' : ''}
+                </Text>
+                <Pressable
+                  onPress={() => router.push({
+                    pathname: '/beach/facing',
+                    params: { id, name, lat: String(s.detail.beach.latitude), lon: String(s.detail.beach.longitude),
+                      deg: String(facing), defaultDeg: String(defaultFacing) },
+                  })}
+                  hitSlop={8} accessibilityRole="button">
+                  <Text style={{ color: p.accent, fontWeight: '600' }}>Change</Text>
+                </Pressable>
+              </View>
+            ) : null}
           </Card>
         ) : null}
 
@@ -195,6 +234,7 @@ const styles = StyleSheet.create({
   bestHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   bestDay: { fontSize: 15, fontWeight: '600' },
   bestTime: { fontSize: 22, fontWeight: '700' },
+  infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   lockTitle: { fontSize: 16, fontWeight: '700', flex: 1 },
   lockButton: { borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
   lockButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },

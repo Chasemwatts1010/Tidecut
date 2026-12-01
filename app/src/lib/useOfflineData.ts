@@ -1,7 +1,7 @@
 // "Show the saved copy right away, then try to download a fresh one."
 // If the download fails, keep showing the saved copy and say so.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { ApiError, fetchBeaches, fetchSnapshot } from './api';
 import { useAppState } from './AppState';
@@ -101,18 +101,38 @@ export function useBeachList(): OfflineData<BeachSummary[]> {
 }
 
 export function useBeachSnapshot(beachId: string): OfflineData<BeachSnapshot> {
-  const { settings, ready } = useAppState();
+  const { settings, ready, facingFor } = useAppState();
+  const facing = facingFor(beachId) ?? null;
   return useOfflineData(
-    `snapshot|${beachId}|${settings.backendUrl}`,
+    // Changing the facing downloads again: scores depend on it.
+    `snapshot|${beachId}|${settings.backendUrl}|${facing ?? ''}`,
     ready,
     async () => {
       const s = await loadSnapshot(beachId);
       return s ? { data: s, downloadedAt: s.downloadedAt } : null;
     },
     async () => {
-      const s = await fetchSnapshot(settings.backendUrl, beachId);
+      const s = await fetchSnapshot(settings.backendUrl, beachId, facing);
       await saveSnapshot(s);
       return { data: s, downloadedAt: s.downloadedAt };
     },
   );
+}
+
+export interface KnownBeach {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+/** Featured beaches from the server, plus beaches this user added (kept on the phone). */
+export function useKnownBeaches(): KnownBeach[] {
+  const featured = useBeachList().data;
+  const { savedInfo } = useAppState();
+  return useMemo(() => {
+    const list: KnownBeach[] = [...(featured ?? [])];
+    for (const b of Object.values(savedInfo)) if (!list.some((f) => f.id === b.id)) list.push(b);
+    return list;
+  }, [featured, savedInfo]);
 }

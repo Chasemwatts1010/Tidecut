@@ -11,6 +11,19 @@ export interface SourceStatus {
   stale: boolean;
 }
 
+/** The NOAA tide prediction station a beach's tides come from. */
+export interface StationInfo {
+  id: string;
+  name: string | null;
+  state?: string | null;
+  latitude?: number;
+  longitude?: number;
+  distance_mi: number | null;
+  /** More than 15 miles away: tides at the beach may be less accurate. */
+  far: boolean;
+  warning?: string | null;
+}
+
 export interface BeachSummary {
   id: string;
   name: string;
@@ -18,7 +31,34 @@ export interface BeachSummary {
   longitude: number;
   noaa_station: string;
   facing_deg: number;
+  facing_compass?: string;
+  facing_source?: 'config' | 'coastline' | 'user';
+  /** 'featured' beaches are listed by the server; 'user' ones were added in the app. */
+  kind?: 'featured' | 'user';
+  station?: StationInfo | null;
   sources: Record<SourceName, SourceStatus>;
+}
+
+/** GET /beaches/lookup: what adding a beach at a spot would look like. */
+export interface SpotLookup {
+  latitude: number;
+  longitude: number;
+  in_coverage: boolean;
+  coverage_message: string | null;
+  stations: (StationInfo & { name: string })[];
+  station_warning: string | null;
+  facing: { deg: number; compass: string; source: 'coastline'; coast_distance_m: number; confidence: number } | null;
+  facing_note: string | null;
+  existing: { id: string; name: string; distance_mi: number } | null;
+  attribution: string;
+}
+
+export interface PlaceResult {
+  name: string;
+  label: string;
+  latitude: number;
+  longitude: number;
+  kind: string | null;
 }
 
 export interface TidePoint {
@@ -52,7 +92,8 @@ export interface SunDay {
 }
 
 export interface BeachDetail {
-  beach: Omit<BeachSummary, 'sources'>;
+  /** facing_deg is the one used for this answer; facing_default_deg is the beach's own. */
+  beach: Omit<BeachSummary, 'sources'> & { facing_default_deg?: number };
   generated_at: string;
   sources: Record<SourceName, SourceStatus>;
   tides: TidePoint[];
@@ -81,4 +122,6 @@ export interface BeachSnapshot {
   downloadedAt: string; // when the phone downloaded it
   detail: BeachDetail;
   scores: BeachScores;
+  /** The user's facing this was downloaded with (null: the beach's own). */
+  facing?: number | null;
 }

@@ -1,43 +1,135 @@
-// Screen 1: pick beaches on the map and save them.
+// Screen 1: find beaches on the map, search for any US beach, and save them.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
-import { BeachMap } from '../../components/BeachMap';
+import { BeachMap, type MapBeach } from '../../components/BeachMap';
 import { Card, FreshnessBar, usePalette } from '../../components/ui';
+import { ApiError, searchPlaces } from '../../lib/api';
 import { useAppState } from '../../lib/AppState';
-import { scoresUnlocked } from '../../lib/pro/plan';
+import { FREE_SAVED_BEACHES, scoresUnlocked } from '../../lib/pro/plan';
 import { usePro } from '../../lib/pro/ProContext';
 import { useSaveBeach } from '../../lib/pro/useSaveBeach';
+import type { PlaceResult } from '../../lib/types';
 import { useBeachList } from '../../lib/useOfflineData';
 
 export default function BeachesScreen() {
   const p = usePalette();
-  const { saved, isSaved } = useAppState();
+  const { saved, savedInfo, isSaved, settings } = useAppState();
   const { isPro } = usePro();
   const toggleSaved = useSaveBeach();
   const list = useBeachList();
-  const beaches = list.data ?? [];
+  const featured = list.data ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selected = beaches.find((b) => b.id === selectedId) ?? null;
-  const savedBeaches = saved
-    .map((id) => beaches.find((b) => b.id === id) ?? { id, name: id })
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const [pending, setPending] = useState<{ latitude: number; longitude: number } | null>(null);
+
+  // Search
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<PlaceResult[] | null>(null);
+  const [attribution, setAttribution] = useState('');
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+
+  // On the map: the server's featured beaches plus beaches this user added.
+  const mapBeaches: MapBeach[] = [
+    ...featured,
+    ...Object.values(savedInfo).filter((b) => !featured.some((f) => f.id === b.id)),
+  ];
+  const selected = mapBeaches.find((b) => b.id === selectedId) ?? null;
+  // In the order they were saved, so the free plan's beach (the first) is on top.
+  const savedBeaches = saved.map((id) => mapBeaches.find((b) => b.id === id) ?? { id, name: id, latitude: 0, longitude: 0 });
 
   const open = (id: string) => router.push({ pathname: '/beach/[id]', params: { id } });
+  const addAt = (latitude: number, longitude: number, name?: string) =>
+    router.push({ pathname: '/beach/new', params: { lat: String(latitude), lon: String(longitude), ...(name ? { name } : {}) } });
+
+  async function search() {
+    const q = query.trim();
+    if (q.length < 2) return;
+    Keyboard.dismiss();
+    setSearching(true);
+    setSearchError(null);
+    try {
+      const r = await searchPlaces(settings.backendUrl, q);
+      setResults(r.results);
+      setAttribution(r.attribution);
+    } catch (e) {
+      setResults(null);
+      setSearchError(e instanceof ApiError ? e.message : String(e));
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function clearSearch() {
+    setQuery('');
+    setResults(null);
+    setSearchError(null);
+  }
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
+      <View style={[styles.searchBar, { backgroundColor: p.card, borderColor: p.border }]}>
+        <Ionicons name="search" size={18} color={p.muted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          onSubmitEditing={search}
+          returnKeyType="search"
+          placeholder="Search any US beach or town"
+          placeholderTextColor={p.muted}
+          style={[styles.searchInput, { color: p.text }]}
+          autoCorrect={false}
+          accessibilityLabel="Search for a beach"
+        />
+        {searching ? <ActivityIndicator /> : query ? (
+          <Pressable onPress={clearSearch} hitSlop={10} accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={18} color={p.muted} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      {results || searchError ? (
+        <View style={[styles.results, { backgroundColor: p.card, borderColor: p.border }]}>
+          {searchError ? <Text style={{ color: p.errText, padding: 12 }}>{searchError}</Text> : null}
+          {results && !results.length ? (
+            <Text style={{ color: p.muted, padding: 12 }}>Nothing found. Try a town name, or tap the map.</Text>
+          ) : null}
+          {results?.map((r) => (
+            <Pressable key={`${r.latitude},${r.longitude}`} onPress={() => { clearSearch(); addAt(r.latitude, r.longitude, r.name); }}
+              style={[styles.result, { borderColor: p.border }]} accessibilityRole="button">
+              <Ionicons name={r.kind === 'beach' ? 'umbrella-outline' : 'location-outline'} size={18} color={p.accent} />
+              <Text style={{ color: p.text, flex: 1 }} numberOfLines={2}>{r.label}</Text>
+              <Ionicons name="add-circle-outline" size={20} color={p.accent} />
+            </Pressable>
+          ))}
+          {results?.length ? <Text style={[styles.attribution, { color: p.muted }]}>{attribution}</Text> : null}
+        </View>
+      ) : null}
+
       <View style={styles.map}>
-        <BeachMap beaches={beaches} savedIds={saved} selectedId={selectedId} onSelect={setSelectedId} />
+        <BeachMap
+          beaches={mapBeaches}
+          savedIds={saved}
+          selectedId={selectedId}
+          onSelect={(id) => {
+            setPending(null);
+            setSelectedId(id);
+          }}
+          pending={pending}
+          onMapPress={(latitude, longitude) => {
+            setSelectedId(null);
+            setPending({ latitude, longitude });
+          }}
+        />
       </View>
 
       <View style={styles.body}>
         <FreshnessBar status={list.status} downloadedAt={list.downloadedAt} error={list.error} onRetry={list.refresh} />
 
-        {list.status === 'error' && !beaches.length ? (
+        {list.status === 'error' && !featured.length ? (
           <Card>
             <Text style={{ color: p.text, fontWeight: '600' }}>Couldn’t load beaches</Text>
             <Text style={{ color: p.muted, marginTop: 4 }}>
@@ -46,14 +138,29 @@ export default function BeachesScreen() {
           </Card>
         ) : null}
 
-        {selected ? (
+        {pending ? (
+          <Card style={styles.selected}>
+            <Ionicons name="location" size={22} color="#e8890c" />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.title, { color: p.text }]}>New spot</Text>
+              <Text style={{ color: p.muted }}>{pending.latitude.toFixed(4)}, {pending.longitude.toFixed(4)}</Text>
+            </View>
+            <Pressable onPress={() => { addAt(pending.latitude, pending.longitude); setPending(null); }}
+              style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
+              <Text style={{ color: '#fff', fontWeight: '600' }}>Add beach here</Text>
+            </Pressable>
+            <Pressable onPress={() => setPending(null)} hitSlop={10} accessibilityLabel="Cancel">
+              <Ionicons name="close" size={20} color={p.muted} />
+            </Pressable>
+          </Card>
+        ) : selected ? (
           <Card style={styles.selected}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: p.text }]}>{selected.name}</Text>
-              <Text style={{ color: p.muted }}>NOAA station {selected.noaa_station}</Text>
+              {'noaa_station' in selected ? <Text style={{ color: p.muted }}>NOAA station {String(selected.noaa_station)}</Text> : null}
             </View>
             <Pressable
-              onPress={() => toggleSaved(selected.id)}
+              onPress={() => toggleSaved(selected.id, { id: selected.id, name: selected.name, latitude: selected.latitude, longitude: selected.longitude })}
               style={[styles.button, { borderColor: p.accent, backgroundColor: isSaved(selected.id) ? p.accent : 'transparent' }]}
               accessibilityRole="button"
             >
@@ -65,15 +172,18 @@ export default function BeachesScreen() {
               <Text style={{ color: p.accent, fontWeight: '600' }}>Open</Text>
             </Pressable>
           </Card>
-        ) : beaches.length ? (
-          <Text style={{ color: p.muted }}>Tap a pin to save a beach or see its forecast.</Text>
-        ) : null}
+        ) : (
+          <Text style={{ color: p.muted }}>Tap a pin to see its forecast. Tap anywhere on the coast, or search, to add any US beach.</Text>
+        )}
 
         <Text style={[styles.heading, { color: p.text }]}>Saved beaches</Text>
         <FlatList
           data={savedBeaches}
           keyExtractor={(b) => b.id}
-          ListEmptyComponent={<Text style={{ color: p.muted }}>None yet. Save one from the map.</Text>}
+          ListEmptyComponent={<Text style={{ color: p.muted }}>None yet. Save one from the map, or add your own.</Text>}
+          ListFooterComponent={!isPro && saved.length >= FREE_SAVED_BEACHES ? (
+            <Text style={{ color: p.muted, fontSize: 12 }}>Free plan: 1 saved beach. Tidecut Pro saves as many as you like.</Text>
+          ) : undefined}
           contentContainerStyle={{ gap: 8, paddingBottom: 24 }}
           renderItem={({ item }) => (
             <Pressable onPress={() => open(item.id)} accessibilityRole="button">
@@ -98,7 +208,12 @@ export default function BeachesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  map: { flex: 1, minHeight: 240 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 12, marginBottom: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, minHeight: 44 },
+  searchInput: { flex: 1, fontSize: 16, paddingVertical: 10 },
+  results: { marginHorizontal: 12, marginBottom: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  attribution: { fontSize: 11, padding: 8, textAlign: 'right' },
+  map: { flex: 1, minHeight: 220 },
   body: { flex: 1, padding: 16, gap: 10 },
   selected: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 17, fontWeight: '600' },

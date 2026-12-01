@@ -21,7 +21,7 @@ import { LOCATION_TYPES, type LocationType, type SavedScan, type ScanQuota } fro
 import { openPaywall } from '../../lib/pro/openPaywall';
 import { usePro } from '../../lib/pro/ProContext';
 import { addScan, loadDeviceId, loadScans } from '../../lib/storage';
-import { useBeachList } from '../../lib/useOfflineData';
+import { useKnownBeaches } from '../../lib/useOfflineData';
 
 const MAX_PHOTOS = 3;
 const LOCATION_LABEL: Record<LocationType, string> = {
@@ -50,7 +50,7 @@ export default function ScanScreen() {
   const { settings, saved } = useAppState();
   const { isPro } = usePro();
   const { get } = useFinds();
-  const beaches = useBeachList().data ?? [];
+  const beaches = useKnownBeaches();
   const find = findId ? get(findId) : undefined;
   const beachName = (id: string | null | undefined) => (id ? beaches.find((b) => b.id === id)?.name ?? null : null);
   const savedNames = saved.map((id) => beachName(id)).filter((n): n is string => !!n);

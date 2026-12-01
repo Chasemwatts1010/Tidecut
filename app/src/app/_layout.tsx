@@ -17,6 +17,8 @@ export default function RootLayout() {
             <Stack>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: 'Beaches' }} />
+              <Stack.Screen name="beach/new" options={{ title: 'Add a beach', presentation: 'modal' }} />
+              <Stack.Screen name="beach/facing" options={{ title: 'Beach direction', presentation: 'modal' }} />
               <Stack.Screen name="finds/new" options={{ title: 'Log a find', presentation: 'modal' }} />
               <Stack.Screen name="finds/[id]" options={{ title: '', headerBackTitle: 'Finds' }} />
               <Stack.Screen name="scan/index" options={{ title: 'Identify a find', headerBackTitle: 'Back' }} />

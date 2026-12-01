@@ -9,15 +9,18 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import FastAPI, HTTPException, Query
 
-from .config import Settings, load_beaches
-from .db import Database
+from .beaches import SOURCES, ForecastCache, beach_summary, create_beaches_router
+from .coastline import CoastlineService
+from .config import Settings, beach_from_row, load_beaches
+from .db import Database, utcnow
 from .finds import create_finds_router
+from .geocode import Geocoder
+from .stations import StationIndex
 from .scanner import create_scanner_router
 from .refresh import refresh_all, setup_logging
 from .scoring import load_scoring_config, score_low_tides
 
 log = logging.getLogger(__name__)
-SOURCES = ("tides", "marine", "weather")
 
 
 def relation_to_beach(from_deg: float | None, facing_deg: float) -> str | None:
@@ -64,7 +67,8 @@ def source_report(db: Database, beach_id: str, settings: Settings) -> dict:
 
 
 def create_app(settings: Settings | None = None, scoring_config: dict | None = None,
-               scan_client_factory=None, pro_checker=None) -> FastAPI:
+               scan_client_factory=None, pro_checker=None, geocoder: Geocoder | None = None,
+               coastline: CoastlineService | None = None) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
     beaches = load_beaches(settings.beaches_file)
@@ -72,18 +76,30 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     scoring_cfg = scoring_config or load_scoring_config()
     db = Database(settings.db_path)
     db.sync_beaches(beaches)
+    stations = StationIndex(db)
+    cache = ForecastCache(db, settings, median_for=lambda i: getattr(beaches_by_id.get(i), "median_wave_ft", None))
+    geocoder = geocoder or Geocoder(settings.geocoder_url, settings.user_agent, settings.osm_contact)
+    coastline = coastline or CoastlineService(settings.overpass_url, settings.user_agent)
 
     lock = asyncio.Lock()
 
     async def locked_refresh():
+        """Featured beaches, plus user beaches opened in the last week, unless already fresh."""
         async with lock:
-            await refresh_all(db, beaches, settings)
+            since = (datetime.now(timezone.utc) - timedelta(days=settings.keep_warm_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            due = cache.due_for_scheduled_refresh(db.warm_beaches(since))
+            await refresh_all(db, [beach_from_row(r, getattr(beaches_by_id.get(r["id"]), "median_wave_ft", None))
+                                   for r in due], settings)
 
     async def scheduler():
         interval = settings.refresh_hours * 3600
         first = True
         while True:
             if not first or settings.refresh_on_start:
+                try:
+                    await stations.ensure()
+                except Exception as e:
+                    log.warning("NOAA station list not loaded: %s", e)
                 try:
                     await locked_refresh()
                 except Exception:
@@ -105,6 +121,25 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app.state.settings = settings
     app.include_router(create_finds_router(db, settings))
     app.include_router(create_scanner_router(db, settings, scan_client_factory, pro_checker))
+    # Before /beaches/{beach_id}, so /beaches/lookup isn't read as a beach id.
+    app.include_router(create_beaches_router(db, settings, stations, cache, geocoder, coastline))
+
+    async def open_beach(beach_id: str) -> dict:
+        """Look up a beach for a phone, and make sure its forecasts are fresh enough."""
+        b = db.get_beach(beach_id)
+        if not b:
+            raise HTTPException(404, f"unknown beach {beach_id!r}")
+        db.touch_beach(beach_id, utcnow())
+        if settings.fetch_on_demand:
+            if not cache.has_data(beach_id):
+                await cache.ensure(b)           # first time: wait, so there's something to show
+            else:
+                cache.ensure_in_background(b)   # stale: serve what we have, update for next time
+        return b
+
+    def beach_json(b: dict, facing: float) -> dict:
+        out = {**beach_summary(b, stations, settings), "facing_deg": facing, "facing_default_deg": b["facing_deg"]}
+        return out
 
     @app.get("/health")
     def health():
@@ -119,28 +154,21 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
 
     @app.get("/beaches")
     def list_beaches():
-        return [{
-            "id": b["id"],
-            "name": b["name"],
-            "latitude": b["latitude"],
-            "longitude": b["longitude"],
-            "noaa_station": b["noaa_station"],
-            "facing_deg": b["facing_deg"],
-            "sources": source_report(db, b["id"], settings),
-        } for b in db.list_beaches()]
+        """The featured beaches (from beaches.json). Beaches added in the app are opened by id."""
+        return [{**beach_summary(b, stations, settings), "sources": source_report(db, b["id"], settings)}
+                for b in db.list_beaches()]
 
     @app.get("/beaches/{beach_id}")
-    def beach_detail(
+    async def beach_detail(
         beach_id: str,
         hours_back: int = Query(72, ge=0, le=24 * 14, description="History to include (marine data goes back 3 days)"),
         hours_ahead: int = Query(168, ge=1, le=24 * 16, description="Forecast to include"),
+        facing: float | None = Query(None, ge=0, lt=360, description="The user's own facing direction"),
     ):
-        b = db.get_beach(beach_id)
-        if not b:
-            raise HTTPException(404, f"unknown beach {beach_id!r}")
+        b = await open_beach(beach_id)
         now = datetime.now(timezone.utc)
         start, end = _fmt(now - timedelta(hours=hours_back)), _fmt(now + timedelta(hours=hours_ahead))
-        facing = b["facing_deg"]
+        facing = b["facing_deg"] if facing is None else facing
 
         marine = db.marine(beach_id, start, end)
         for m in marine:
@@ -150,7 +178,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
             w["wind_relation"] = relation_to_beach(w["wind_direction_deg"], facing)
 
         return {
-            "beach": b,
+            "beach": beach_json(b, facing),
             "generated_at": _fmt(now),
             "window": {"start": start, "end": end},
             "units": {"tide_height": "ft above MLLW", "wave_height": "m", "wave_period": "s",
@@ -163,11 +191,13 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
         }
 
     @app.get("/beaches/{beach_id}/scores")
-    def beach_scores(beach_id: str):
+    async def beach_scores(
+        beach_id: str,
+        facing: float | None = Query(None, ge=0, lt=360, description="The user's own facing direction"),
+    ):
         """A 1-10 metal detecting score, with reasons, for every upcoming low tide."""
-        b = db.get_beach(beach_id)
-        if not b:
-            raise HTTPException(404, f"unknown beach {beach_id!r}")
+        b = await open_beach(beach_id)
+        facing = b["facing_deg"] if facing is None else facing
         now = datetime.now(timezone.utc)
         days = scoring_cfg["tide_rank"]["window_days"]
         lookback = scoring_cfg["storm_surf"]["lookback_hours"]
@@ -180,13 +210,13 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
             marine=db.marine(beach_id, "0000", "9999"),
             weather=db.weather(beach_id, _fmt(now - pad), far),
             sun=db.sun(beach_id, _fmt(now - timedelta(days=1)), far),
-            facing_deg=b["facing_deg"],
+            facing_deg=facing,
             now=now,
             cfg=scoring_cfg,
             median_wave_ft=override.median_wave_ft if override else None,
         )
         return {
-            "beach": {"id": b["id"], "name": b["name"]},
+            "beach": {"id": b["id"], "name": b["name"], "facing_deg": facing},
             "generated_at": _fmt(now),
             "surf_lookback_hours": lookback,
             "sources": source_report(db, beach_id, settings),
