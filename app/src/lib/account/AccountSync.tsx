@@ -44,7 +44,7 @@ export function AccountSync() {
       if (dir === 'pull') {
         a.replaceSaved(savedFromRemote(remote.beaches, a.facing), remote.updated_at);
       } else if (dir === 'push' && a.savedUpdatedAt) {
-        const local = { saved: a.saved, savedInfo: a.savedInfo, facing: a.facing, updatedAt: a.savedUpdatedAt };
+        const local = { saved: a.saved, savedInfo: a.savedInfo, facing: a.facing, alertsOff: a.alertsOff, updatedAt: a.savedUpdatedAt };
         const list = savedToRemote(local, knownRef.current);
         if (list.length < a.saved.length) return false; // names not known yet (offline at first launch); later
         const res = await putSavedBeachesRemote(a.settings.backendUrl, token, list, a.savedUpdatedAt);

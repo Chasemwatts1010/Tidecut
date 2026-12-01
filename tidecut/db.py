@@ -135,8 +135,29 @@ CREATE TABLE IF NOT EXISTS saved_beaches (
     latitude REAL NOT NULL,
     longitude REAL NOT NULL,
     facing_deg REAL,                   -- the user's own direction, if they changed it
+    storm_alerts INTEGER NOT NULL DEFAULT 1,  -- send storm alerts for this beach (Pro)
     PRIMARY KEY (user_id, beach_id)
 );
+
+-- Expo push tokens, one per phone the account is signed in on.
+CREATE TABLE IF NOT EXISTS push_tokens (
+    token TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    timezone TEXT,                     -- the phone's IANA time zone, for times in the message
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS push_tokens_user ON push_tokens (user_id);
+
+-- Storm alerts sent, so each beach gets at most one per storm.
+CREATE TABLE IF NOT EXISTS storm_alerts (
+    user_id TEXT NOT NULL,
+    beach_id TEXT NOT NULL,
+    storm_start TEXT NOT NULL,
+    storm_end TEXT NOT NULL,
+    low_time TEXT NOT NULL,            -- the window's low tide
+    sent_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS storm_alerts_user_beach ON storm_alerts (user_id, beach_id);
 
 -- When each user's saved-beach list last changed (the phone's clock).
 CREATE TABLE IF NOT EXISTS saved_beaches_version (
@@ -198,6 +219,9 @@ class Database:
             cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})")}
             if "device_id" in cols and "user_id" not in cols:
                 conn.execute(f"ALTER TABLE {table} RENAME COLUMN device_id TO user_id")
+        sb = {r["name"] for r in conn.execute("PRAGMA table_info(saved_beaches)")}
+        if "storm_alerts" not in sb:
+            conn.execute("ALTER TABLE saved_beaches ADD COLUMN storm_alerts INTEGER NOT NULL DEFAULT 1")
         have = {r["name"] for r in conn.execute("PRAGMA table_info(beaches)")}
         for col, ddl in BEACH_COLUMNS.items():
             if col not in have:
@@ -336,10 +360,14 @@ class Database:
                 (lat - deg, lat + deg, lon - deg * 3, lon + deg * 3))]
 
     def warm_beaches(self, since: str) -> list[dict]:
-        """Beaches the scheduler keeps up to date: featured ones, and user beaches opened recently."""
+        """Beaches the scheduler keeps up to date: featured ones, user beaches opened recently,
+        and saved beaches with storm alerts on for an account that can receive them."""
         with self.connect() as conn:
             return [dict(r) for r in conn.execute(
-                "SELECT * FROM beaches WHERE kind='featured' OR last_requested_at >= ? ORDER BY name", (since,))]
+                """SELECT * FROM beaches WHERE kind='featured' OR last_requested_at >= ?
+                   OR id IN (SELECT sb.beach_id FROM saved_beaches sb JOIN push_tokens pt ON pt.user_id = sb.user_id
+                             WHERE sb.storm_alerts = 1)
+                   ORDER BY name""", (since,))]
 
     def beaches_created_since(self, device_id: str, since: str) -> int:
         with self.connect() as conn:

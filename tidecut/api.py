@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import FastAPI, HTTPException, Query
 
 from .accounts import Accounts, create_accounts_router
+from .alerts import ExpoPush, StormAlerter
 from .apple_auth import AppleAuth
 from .beaches import SOURCES, ForecastCache, beach_summary, create_beaches_router
 from .coastline import CoastlineService
@@ -21,7 +22,7 @@ from .stations import StationIndex
 from .subscriptions import ProChecker
 from .scanner import create_scanner_router
 from .refresh import refresh_all, setup_logging
-from .scoring import load_scoring_config, score_low_tides
+from .scoring import load_scoring_config, score_beach
 
 log = logging.getLogger(__name__)
 
@@ -81,7 +82,8 @@ def _apple_auth(settings: Settings) -> AppleAuth:
 
 def create_app(settings: Settings | None = None, scoring_config: dict | None = None,
                scan_client_factory=None, pro_checker=None, geocoder: Geocoder | None = None,
-               coastline: CoastlineService | None = None, apple_auth: AppleAuth | None = None) -> FastAPI:
+               coastline: CoastlineService | None = None, apple_auth: AppleAuth | None = None,
+               push: ExpoPush | None = None) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
     beaches = load_beaches(settings.beaches_file)
@@ -103,6 +105,13 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
             due = cache.due_for_scheduled_refresh(db.warm_beaches(since))
             await refresh_all(db, [beach_from_row(r, getattr(beaches_by_id.get(r["id"]), "median_wave_ft", None))
                                    for r in due], settings)
+        if settings.storm_alerts:
+            try:
+                sent = await asyncio.to_thread(app.state.alerter.run)
+                if sent:
+                    log.info("storm alerts: %d sent", len(sent))
+            except Exception:
+                log.exception("storm alert check failed; will try again after the next refresh")
 
     async def scheduler():
         interval = settings.refresh_hours * 3600
@@ -135,6 +144,9 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     pro = pro_checker or ProChecker(settings.revenuecat_secret_key, settings.pro_entitlement)
     accounts = Accounts(db, settings, apple_auth or _apple_auth(settings), pro)
     app.state.accounts = accounts
+    app.state.alerter = StormAlerter(
+        db, scoring_cfg, pro, push or ExpoPush(settings.expo_access_token),
+        {b.id: b.median_wave_ft for b in beaches if b.median_wave_ft is not None})
     app.include_router(create_accounts_router(accounts))
     app.include_router(create_finds_router(db, settings, accounts.require_user))
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))
@@ -217,22 +229,10 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
         b = await open_beach(beach_id)
         facing = b["facing_deg"] if facing is None else facing
         now = datetime.now(timezone.utc)
-        days = scoring_cfg["tide_rank"]["window_days"]
         lookback = scoring_cfg["storm_surf"]["lookback_hours"]
-        pad = timedelta(hours=scoring_cfg["weather"]["window_hours"] + 1)
-        far = _fmt(now + timedelta(days=days) + pad)
         override = beaches_by_id.get(beach_id)
-        scores = score_low_tides(
-            tides=db.tides(beach_id, _fmt(now), far),
-            # all stored waves: the lookback needs the past, the median uses everything
-            marine=db.marine(beach_id, "0000", "9999"),
-            weather=db.weather(beach_id, _fmt(now - pad), far),
-            sun=db.sun(beach_id, _fmt(now - timedelta(days=1)), far),
-            facing_deg=facing,
-            now=now,
-            cfg=scoring_cfg,
-            median_wave_ft=override.median_wave_ft if override else None,
-        )
+        scores, _ = score_beach(db, beach_id, facing, now, scoring_cfg,
+                                override.median_wave_ft if override else None)
         return {
             "beach": {"id": b["id"], "name": b["name"], "facing_deg": facing},
             "generated_at": _fmt(now),

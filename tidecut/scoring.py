@@ -233,3 +233,25 @@ def score_low_tides(*, tides: list[dict], marine: list[dict], weather: list[dict
             reasons.append(f"(Raw score {raw} capped to {score}.)")
         results.append(LowTideScore(low["time"], low["height_ft"], score, reasons))
     return results
+
+
+def score_beach(db, beach_id: str, facing_deg: float, now: datetime, cfg: dict,
+                median_wave_ft: float | None = None) -> tuple[list[LowTideScore], list[dict]]:
+    """Score a beach's upcoming low tides from what's stored in the database.
+
+    Returns the scores and the stored hourly waves they used (all of them: the lookback
+    needs the past and the median uses everything).
+    """
+    def fmt(dt: datetime) -> str:
+        return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+    pad = timedelta(hours=cfg["weather"]["window_hours"] + 1)
+    far = fmt(now + timedelta(days=cfg["tide_rank"]["window_days"]) + pad)
+    marine = db.marine(beach_id, "0000", "9999")
+    scores = score_low_tides(
+        tides=db.tides(beach_id, fmt(now), far),
+        marine=marine,
+        weather=db.weather(beach_id, fmt(now - pad), far),
+        sun=db.sun(beach_id, fmt(now - timedelta(days=1)), far),
+        facing_deg=facing_deg, now=now, cfg=cfg, median_wave_ft=median_wave_ft,
+    )
+    return scores, marine

@@ -63,6 +63,8 @@ export interface LocalSaved {
   saved: string[];
   savedInfo: Record<string, SavedBeachInfo>;
   facing: Record<string, number>;
+  /** Saved beaches with storm alerts turned off. */
+  alertsOff?: string[];
   updatedAt: string | null;
 }
 
@@ -76,7 +78,10 @@ export function savedToRemote(s: LocalSaved, known: SavedBeachInfo[] = []): Remo
   for (const id of s.saved) {
     const info = s.savedInfo[id] ?? known.find((k) => k.id === id);
     if (info) {
-      out.push({ id, name: info.name, latitude: info.latitude, longitude: info.longitude, facing_deg: s.facing[id] ?? null });
+      out.push({
+        id, name: info.name, latitude: info.latitude, longitude: info.longitude, facing_deg: s.facing[id] ?? null,
+        storm_alerts: !(s.alertsOff ?? []).includes(id),
+      });
     }
   }
   return out;
@@ -92,7 +97,10 @@ export function savedFromRemote(beaches: RemoteSavedBeach[], keepFacing: Record<
     savedInfo[b.id] = { id: b.id, name: b.name, latitude: b.latitude, longitude: b.longitude };
     if (b.facing_deg != null) facing[b.id] = b.facing_deg;
   }
-  return { saved: beaches.map((b) => b.id), savedInfo, facing };
+  return {
+    saved: beaches.map((b) => b.id), savedInfo, facing,
+    alertsOff: beaches.filter((b) => b.storm_alerts === false).map((b) => b.id),
+  };
 }
 
 /** Which way to sync the saved-beach list: the newer side wins. */

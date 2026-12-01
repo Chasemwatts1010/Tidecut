@@ -90,6 +90,15 @@ export async function loadFacing(): Promise<Record<string, number>> {
 }
 export const saveFacing = (f: Record<string, number>) => write(FACING_KEY, f);
 
+const ALERTS_OFF_KEY = 'tidecut:alertsOff';
+
+/** Saved beaches the user turned storm alerts off for (alerts are on by default). */
+export async function loadAlertsOff(): Promise<string[]> {
+  const ids = await read<unknown>(ALERTS_OFF_KEY);
+  return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
+}
+export const saveAlertsOff = (ids: string[]) => write(ALERTS_OFF_KEY, ids);
+
 export interface CachedBeaches {
   downloadedAt: string;
   beaches: BeachSummary[];
@@ -188,7 +197,7 @@ export const replaceScans = (list: SavedScan[]) => write(SCANS_KEY, list.slice(0
  */
 export async function clearAccountData(): Promise<void> {
   await AsyncStorage.multiRemove([
-    FINDS_KEY, SCANS_KEY, KEYS.saved, 'tidecut:savedInfo', 'tidecut:facing', SAVED_UPDATED_KEY,
+    FINDS_KEY, SCANS_KEY, KEYS.saved, 'tidecut:savedInfo', 'tidecut:facing', SAVED_UPDATED_KEY, 'tidecut:alertsOff',
     'tidecut:pro', DEVICE_KEY,
   ]).catch(() => {});
 }

@@ -28,6 +28,7 @@ import uuid
 from collections import defaultdict, deque
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator
@@ -78,6 +79,7 @@ class SavedBeachIn(BaseModel):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     facing_deg: float | None = Field(default=None, ge=0, lt=360)
+    storm_alerts: bool = True  # Tidecut Pro: storm alerts for this beach
 
 
 class SavedBeachesIn(BaseModel):
@@ -89,6 +91,32 @@ class SavedBeachesIn(BaseModel):
     def _iso(cls, v: str) -> str:
         if datetime.fromisoformat(v.replace("Z", "+00:00")).tzinfo is None:
             raise ValueError("must include a time zone")
+        return v
+
+
+EXPO_TOKEN_RE = re.compile(r"^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{10,200}\]$")
+
+
+class PushTokenIn(BaseModel):
+    token: str = Field(max_length=250)
+    timezone: str | None = Field(default=None, max_length=64)
+
+    @field_validator("token")
+    @classmethod
+    def _expo(cls, v: str) -> str:
+        if not EXPO_TOKEN_RE.match(v):
+            raise ValueError("not an Expo push token")
+        return v
+
+    @field_validator("timezone")
+    @classmethod
+    def _tz(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError):
+            return None  # unknown zone: times are shown in UTC instead
         return v
 
 
@@ -185,8 +213,9 @@ class Accounts:
             start = conn.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM saved_beaches WHERE user_id=?",
                                  (target_id,)).fetchone()[0]
             conn.execute(
-                """INSERT OR IGNORE INTO saved_beaches (user_id, beach_id, position, name, latitude, longitude, facing_deg)
-                   SELECT ?, beach_id, position + ?, name, latitude, longitude, facing_deg
+                """INSERT OR IGNORE INTO saved_beaches
+                     (user_id, beach_id, position, name, latitude, longitude, facing_deg, storm_alerts)
+                   SELECT ?, beach_id, position + ?, name, latitude, longitude, facing_deg, storm_alerts
                    FROM saved_beaches WHERE user_id=?""", (target_id, start, guest_id))
             conn.execute("INSERT OR REPLACE INTO saved_beaches_version VALUES (?, ?)", (target_id, utcnow()))
             # Scans used this month count against the merged account too.
@@ -195,6 +224,9 @@ class Accounts:
                    ON CONFLICT(user_id, month) DO UPDATE SET used = scan_usage.used + excluded.used""",
                 (target_id, guest_id))
             conn.execute("UPDATE beaches SET created_by=? WHERE created_by=?", (target_id, guest_id))
+            # This phone's push token, and the storms it was already alerted about.
+            conn.execute("UPDATE push_tokens SET user_id=? WHERE user_id=?", (target_id, guest_id))
+            conn.execute("UPDATE storm_alerts SET user_id=? WHERE user_id=?", (target_id, guest_id))
         # Photos of the finds that moved.
         src, dst = self.photos_root / guest_id, self.photos_root / target_id
         if src.is_dir():
@@ -207,7 +239,8 @@ class Accounts:
 
     def _delete_local_data(self, user_id: str) -> None:
         with self.db.connect() as conn:
-            for table in ("finds", "scans", "saved_beaches", "saved_beaches_version", "scan_usage", "sessions"):
+            for table in ("finds", "scans", "saved_beaches", "saved_beaches_version", "scan_usage", "sessions",
+                          "push_tokens", "storm_alerts"):
                 conn.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,))
             conn.execute("UPDATE beaches SET created_by=NULL WHERE created_by=?", (user_id,))
             conn.execute("DELETE FROM users WHERE id=?", (user_id,))
@@ -337,7 +370,8 @@ def create_accounts_router(accounts: Accounts) -> APIRouter:
         with db.connect() as conn:
             rows = conn.execute("SELECT * FROM saved_beaches WHERE user_id=? ORDER BY position", (user["id"],))
             beaches = [{"id": r["beach_id"], "name": r["name"], "latitude": r["latitude"],
-                        "longitude": r["longitude"], "facing_deg": r["facing_deg"]} for r in rows]
+                        "longitude": r["longitude"], "facing_deg": r["facing_deg"],
+                        "storm_alerts": bool(r["storm_alerts"])} for r in rows]
             v = conn.execute("SELECT updated_at FROM saved_beaches_version WHERE user_id=?", (user["id"],)).fetchone()
         return {"beaches": beaches, "updated_at": v["updated_at"] if v else None}
 
@@ -350,10 +384,30 @@ def create_accounts_router(accounts: Accounts) -> APIRouter:
         with db.connect() as conn:
             conn.execute("DELETE FROM saved_beaches WHERE user_id=?", (user["id"],))
             conn.executemany(
-                "INSERT OR IGNORE INTO saved_beaches VALUES (?, ?, ?, ?, ?, ?, ?)",
-                [(user["id"], b.id, i, b.name, b.latitude, b.longitude, b.facing_deg) for i, b in enumerate(body.beaches)])
+                """INSERT OR IGNORE INTO saved_beaches
+                     (user_id, beach_id, position, name, latitude, longitude, facing_deg, storm_alerts)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                [(user["id"], b.id, i, b.name, b.latitude, b.longitude, b.facing_deg, int(b.storm_alerts))
+                 for i, b in enumerate(body.beaches)])
             conn.execute("INSERT OR REPLACE INTO saved_beaches_version VALUES (?, ?)", (user["id"], body.updated_at))
         return {**get_beaches(user), "accepted": True}
+
+    @router.put("/me/push-token")
+    def put_push_token(body: PushTokenIn, user: dict = current):
+        """Register this phone for storm alerts. A token moves to whichever account signed in last."""
+        with db.connect() as conn:
+            conn.execute(
+                """INSERT INTO push_tokens (token, user_id, timezone, updated_at) VALUES (?, ?, ?, ?)
+                   ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id, timezone=excluded.timezone,
+                     updated_at=excluded.updated_at""",
+                (body.token, user["id"], body.timezone, utcnow()))
+        return {"registered": True}
+
+    @router.delete("/me/push-token", status_code=204)
+    def delete_push_token(body: PushTokenIn, user: dict = current):
+        with db.connect() as conn:
+            conn.execute("DELETE FROM push_tokens WHERE token=? AND user_id=?", (body.token, user["id"]))
+        return Response(status_code=204)
 
     @router.get("/me/scans")
     def list_scans(user: dict = current):

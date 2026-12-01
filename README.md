@@ -72,6 +72,7 @@ To add a featured beach, edit `beaches.json`:
 | GET, PUT | `/me/beaches` | The account's saved beaches (PUT: the whole list plus when it changed; an older list never replaces a newer one) |
 | GET | `/me/scans` | The account's find scan history (newest first, up to 200) |
 | PUT, DELETE | `/me/scans/{uuid}` | Upload a scan kept on the phone (safe to repeat), or delete one |
+| PUT, DELETE | `/me/push-token` | Register (or remove) this phone for storm alerts (JSON: Expo `token`, optional IANA `timezone`) |
 
 Every endpoint about a user's own data (finds, scans, saved beaches, adding a beach) needs `Authorization: Bearer <token>` from `/auth/guest` or `/auth/apple`, and answers 401 without it.
 
@@ -137,6 +138,18 @@ Tidecut Pro is an annual subscription sold through Apple in-app purchases and ma
 - **Deleting an account** (`DELETE /me`) removes its finds and photo files, scans, saved beaches, scan count and sessions. Beaches it added stay, with the link to it removed. It also asks RevenueCat to delete the customer (`DELETE /v1/subscribers/{id}`, needs the secret key), and revokes Sign in with Apple, as Apple asks apps to. Revoking needs a Sign in with Apple key: set `TIDECUT_APPLE_TEAM_ID`, `TIDECUT_APPLE_KEY_ID` and `TIDECUT_APPLE_PRIVATE_KEY_FILE` (the `.p8` file from Apple Developer → Keys). With those set, the server exchanges the one-time authorization code at sign-in for a refresh token, and revokes it on deletion. Without them, sign-in works and revocation is skipped. Deleting the account doesn't cancel an App Store subscription; the app tells the user how.
 - **Old databases** are upgraded on startup: the `device_id` columns of finds and scan counts become `user_id`.
 
+## Storm alerts
+
+A Tidecut Pro feature: one push notification per beach per storm, when a saved beach's forecast shows surf building well above normal, followed by calmer surf at a low tide. The notification gives the best window after the storm.
+
+- **When it runs:** after every scheduled refresh, for each Pro account with a registered phone, on each of its saved beaches with alerts on (`storm_alerts` on each saved beach, on by default). Saved beaches with alerts on are kept refreshed even if nobody opens them.
+- **What counts as a storm:** a run of forecast hours with surf at least 2× the beach's median or over 6 ft. These are the same "big surf" thresholds as the score (`[storm_surf]` in `scoring.toml`). Runs less than 12 hours apart are one storm. The storm must be under way or still ahead.
+- **The window:** the best-scoring low tide after the storm ends, up to 72 hours later and before any next storm. Surf at that low must be at most 4.5 ft and at most 1.5× the median. The window is that low ±2 hours, and it must start at least 3 hours from now. The score uses the user's own facing for the beach. Until there's a calm low tide, no alert is sent; the next refresh checks again. All of these are in `[storm_alert]` in `scoring.toml`.
+- **Once per storm:** each alert is recorded. A later detection that overlaps an alerted storm, or comes within 36 hours of it (forecasts shift), is the same storm, so it isn't alerted again.
+- **Sending:** through Expo's push service (`https://exp.host/--/api/v2/push/send`), in batches of 100, to every phone on the account. Times are given in each phone's own time zone. Tapping the notification opens the beach. A phone Expo reports as `DeviceNotRegistered` is forgotten. If the push service can't be reached, nothing is recorded and the alert goes out after the next refresh.
+- **Settings:** `TIDECUT_STORM_ALERTS=0` turns alerts off. `TIDECUT_EXPO_ACCESS_TOKEN` is needed only if "enhanced push security" is on for the project at expo.dev.
+- **Accounts:** deleting an account removes its phones and alert history. Signing in on a phone moves that phone's token to the new account.
+
 ## Detecting scores
 
 `GET /beaches/{id}/scores` scores every low tide in the next 7 days. Each low tide starts at 5 and gets points added or taken away. All thresholds and points are in **`scoring.toml`**, so you can tune them there. Restart the server after editing it, or point `TIDECUT_SCORING` at a different file.
@@ -193,6 +206,8 @@ The beach's "median" wave height comes from the stored data, which covers about 
 | `TIDECUT_KEEP_WARM_DAYS` | `7` |
 | `TIDECUT_NEW_BEACHES_PER_DAY` | `20` (per account) |
 | `TIDECUT_APPLE_BUNDLE_ID` | `app.tidecut` (Sign in with Apple tokens must be for this app) |
+| `TIDECUT_STORM_ALERTS` | `1` (`0` turns storm alerts off) |
+| `TIDECUT_EXPO_ACCESS_TOKEN` | none (only if enhanced push security is on at expo.dev) |
 | `TIDECUT_APPLE_TEAM_ID`, `TIDECUT_APPLE_KEY_ID`, `TIDECUT_APPLE_PRIVATE_KEY_FILE` | none (optional; needed to revoke Sign in with Apple when an account is deleted) |
 | `TIDECUT_FETCH_ON_DEMAND` | `1` (download a stale beach when a phone opens it) |
 | `TIDECUT_GEOCODER_URL` | `https://nominatim.openstreetmap.org/search` |

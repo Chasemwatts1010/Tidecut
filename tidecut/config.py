@@ -63,6 +63,11 @@ class Settings:
     apple_key_id: str | None = os.environ.get("TIDECUT_APPLE_KEY_ID")
     apple_private_key_file: str | None = os.environ.get("TIDECUT_APPLE_PRIVATE_KEY_FILE")
 
+    # Storm alerts (push notifications through Expo's push service). The access token is only
+    # needed if "enhanced push security" is turned on for the project at expo.dev.
+    storm_alerts: bool = os.environ.get("TIDECUT_STORM_ALERTS", "1") == "1"
+    expo_access_token: str | None = field(default=os.environ.get("TIDECUT_EXPO_ACCESS_TOKEN"), repr=False)
+
     @property
     def user_agent(self) -> str:
         return f"Tidecut/0.1 ({self.osm_contact})" if self.osm_contact else "Tidecut/0.1"

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
 import { AccountCard } from '../../components/AccountCard';
+import { StormAlertsCard } from '../../components/StormAlertsCard';
 import { Card, usePalette } from '../../components/ui';
 import { checkServer, normalizeBaseUrl } from '../../lib/api';
 import { useAppState } from '../../lib/AppState';
@@ -104,6 +105,9 @@ export default function SettingsScreen() {
           <Text style={{ color: p.muted, fontSize: 12 }}>{pro.statusMessage}</Text>
         ) : null}
       </Card>
+
+      <Text style={[styles.section, { color: p.muted }]}>STORM ALERTS</Text>
+      <StormAlertsCard />
 
       <Text style={[styles.section, { color: p.muted }]}>SERVER</Text>
       <Card style={{ gap: 10 }}>

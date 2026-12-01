@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
-  DEFAULT_SETTINGS, loadFacing, loadSaved, loadSavedInfo, loadSavedUpdatedAt, loadSettings, saveFacing, saveSaved,
-  saveSavedInfo, saveSavedUpdatedAt, saveSettings, type SavedBeachInfo, type Settings,
+  DEFAULT_SETTINGS, loadAlertsOff, loadFacing, loadSaved, loadSavedInfo, loadSavedUpdatedAt, loadSettings,
+  saveAlertsOff, saveFacing, saveSaved, saveSavedInfo, saveSavedUpdatedAt, saveSettings, type SavedBeachInfo,
+  type Settings,
 } from './storage';
 
 interface AppState {
@@ -22,12 +23,23 @@ interface AppState {
   /** Every beach the user set their own facing for. */
   facing: Record<string, number>;
   setFacing: (id: string, deg: number | null) => void;
-  /** When the saved-beach list (or a saved beach's facing) last changed on this phone. */
+  /** Storm alerts (Pro) for a saved beach: on unless the user turned them off. */
+  alertsOn: (id: string) => boolean;
+  setAlerts: (id: string, on: boolean) => void;
+  alertsOff: string[];
+  /** When the saved-beach list (or a saved beach's facing or alerts) last changed on this phone. */
   savedUpdatedAt: string | null;
   /** Take the account's saved-beach list (from the server). */
-  replaceSaved: (next: { saved: string[]; savedInfo: Record<string, SavedBeachInfo>; facing: Record<string, number> }, updatedAt: string | null) => void;
+  replaceSaved: (next: SavedState, updatedAt: string | null) => void;
   /** Read saved beaches from the phone again (after switching accounts). */
   reloadSaved: () => Promise<void>;
+}
+
+export interface SavedState {
+  saved: string[];
+  savedInfo: Record<string, SavedBeachInfo>;
+  facing: Record<string, number>;
+  alertsOff?: string[];
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -39,23 +51,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [savedInfo, setSavedInfo] = useState<Record<string, SavedBeachInfo>>({});
   const [facing, setFacingMap] = useState<Record<string, number>>({});
   const [savedUpdatedAt, setSavedUpdatedAt] = useState<string | null>(null);
+  const [alertsOff, setAlertsOff] = useState<string[]>([]);
 
   const reloadSaved = useCallback(async () => {
-    const [ids, info, f, at] = await Promise.all([loadSaved(), loadSavedInfo(), loadFacing(), loadSavedUpdatedAt()]);
+    const [ids, info, f, at, off] = await Promise.all([
+      loadSaved(), loadSavedInfo(), loadFacing(), loadSavedUpdatedAt(), loadAlertsOff()]);
     setSaved(ids);
     setSavedInfo(info);
     setFacingMap(f);
     setSavedUpdatedAt(at);
+    setAlertsOff(off);
   }, []);
 
   useEffect(() => {
-    Promise.all([loadSettings(), loadSaved(), loadSavedInfo(), loadFacing(), loadSavedUpdatedAt()])
-      .then(([s, ids, info, f, at]) => {
+    Promise.all([loadSettings(), loadSaved(), loadSavedInfo(), loadFacing(), loadSavedUpdatedAt(), loadAlertsOff()])
+      .then(([s, ids, info, f, at, off]) => {
         setSettings(s);
         setSaved(ids);
         setSavedInfo(info);
         setFacingMap(f);
         setSavedUpdatedAt(at);
+        setAlertsOff(off);
         setReady(true);
       });
   }, []);
@@ -66,10 +82,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     saveSavedUpdatedAt(now);
   }, []);
 
-  const replaceSaved = useCallback((
-    next: { saved: string[]; savedInfo: Record<string, SavedBeachInfo>; facing: Record<string, number> },
-    updatedAt: string | null,
-  ) => {
+  const replaceSaved = useCallback((next: SavedState, updatedAt: string | null) => {
     setSaved(next.saved);
     setSavedInfo(next.savedInfo);
     setFacingMap(next.facing);
@@ -78,7 +91,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     saveSavedInfo(next.savedInfo);
     saveFacing(next.facing);
     saveSavedUpdatedAt(updatedAt);
+    if (next.alertsOff) {
+      setAlertsOff(next.alertsOff);
+      saveAlertsOff(next.alertsOff);
+    }
   }, []);
+
+  const setAlerts = useCallback((id: string, on: boolean) => {
+    setAlertsOff((prev) => {
+      const next = on ? prev.filter((x) => x !== id) : [...new Set([...prev, id])];
+      saveAlertsOff(next);
+      return next;
+    });
+    touchSaved(); // part of the synced saved-beach list
+  }, [touchSaved]);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {
@@ -116,8 +142,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     () => ({
       ready, settings, updateSettings, saved, savedInfo, isSaved: (id: string) => saved.includes(id), toggleSaved,
       facingFor: (id: string) => facing[id], facing, setFacing, savedUpdatedAt, replaceSaved, reloadSaved,
+      alertsOn: (id: string) => !alertsOff.includes(id), setAlerts, alertsOff,
     }),
-    [ready, settings, updateSettings, saved, savedInfo, toggleSaved, facing, setFacing, savedUpdatedAt, replaceSaved, reloadSaved],
+    [ready, settings, updateSettings, saved, savedInfo, toggleSaved, facing, setFacing, savedUpdatedAt, replaceSaved,
+      reloadSaved, alertsOff, setAlerts],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

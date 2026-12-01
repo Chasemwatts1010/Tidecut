@@ -58,3 +58,14 @@ wind_points = -1
 [daylight]
 grace_hours = 1
 points = -1
+
+# Storm alerts (Tidecut Pro): a push notification when surf builds well above normal
+# for the beach, followed by calmer surf at a low tide. "Big" surf uses the
+# [storm_surf] big_* thresholds above. Each beach gets at most one alert per storm.
+[storm_alert]
+merge_gap_hours = 12          # big-surf hours this close together are one storm
+calm_over_ft = 4.5            # surf at low tide must be at most this ...
+calm_multiple_of_median = 1.5 # ... and at most this many times the beach's median
+after_storm_hours = 72        # look for the calm low tide up to this long after the storm
+min_lead_hours = 3            # the window must start at least this far in the future
+same_storm_hours = 36         # a storm starting or ending this close to one already alerted is the same storm

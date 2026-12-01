@@ -1,7 +1,8 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
+import { NotificationRouter } from '../components/NotificationRouter';
 import { AccountSync } from '../lib/account/AccountSync';
 import { AuthProvider } from '../lib/account/AuthContext';
 import { AppStateProvider } from '../lib/AppState';
@@ -18,6 +19,7 @@ export default function RootLayout() {
             <FindsProvider>
               <StatusBar style="auto" />
               <AccountSync />
+              {Platform.OS !== 'web' ? <NotificationRouter /> : null}
               <Stack>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: 'Beaches' }} />

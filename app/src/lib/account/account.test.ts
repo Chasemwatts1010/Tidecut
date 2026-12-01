@@ -89,8 +89,8 @@ describe('syncing saved beaches', () => {
     };
     const out = savedToRemote(local);
     expect(out).toEqual([
-      { id: 'b', name: 'B', latitude: 3, longitude: 4, facing_deg: null },
-      { id: 'a', name: 'A', latitude: 1, longitude: 2, facing_deg: 95 },
+      { id: 'b', name: 'B', latitude: 3, longitude: 4, facing_deg: null, storm_alerts: true },
+      { id: 'a', name: 'A', latitude: 1, longitude: 2, facing_deg: 95, storm_alerts: true },
     ]);
     const back = savedFromRemote(out, local.facing);
     expect(back.saved).toEqual(['b', 'a']);
@@ -101,7 +101,20 @@ describe('syncing saved beaches', () => {
     const local = { saved: ['vero'], savedInfo: {}, facing: {}, updatedAt: null };
     expect(savedToRemote(local)).toEqual([]);
     expect(savedToRemote(local, [{ id: 'vero', name: 'Vero Beach', latitude: 27.6, longitude: -80.3 }]))
-      .toEqual([{ id: 'vero', name: 'Vero Beach', latitude: 27.6, longitude: -80.3, facing_deg: null }]);
+      .toEqual([{ id: 'vero', name: 'Vero Beach', latitude: 27.6, longitude: -80.3, facing_deg: null, storm_alerts: true }]);
+  });
+
+  it('carries each beach’s storm alerts switch both ways (on unless turned off)', () => {
+    const local = {
+      saved: ['a', 'b'],
+      savedInfo: { a: { id: 'a', name: 'A', latitude: 1, longitude: 2 }, b: { id: 'b', name: 'B', latitude: 3, longitude: 4 } },
+      facing: {}, alertsOff: ['b'], updatedAt: null,
+    };
+    const out = savedToRemote(local);
+    expect(out.map((b) => b.storm_alerts)).toEqual([true, false]);
+    expect(savedFromRemote(out, {}).alertsOff).toEqual(['b']);
+    // An older server doesn't send the field: alerts stay on.
+    expect(savedFromRemote([{ id: 'a', name: 'A', latitude: 1, longitude: 2, facing_deg: null }], {}).alertsOff).toEqual([]);
   });
 
   it('syncs toward the newer side', () => {

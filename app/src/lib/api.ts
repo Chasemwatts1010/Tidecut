@@ -319,6 +319,17 @@ export interface RemoteSavedBeach {
   latitude: number;
   longitude: number;
   facing_deg: number | null;
+  /** Storm alerts for this beach (Pro). Missing from older servers: treat as on. */
+  storm_alerts?: boolean;
+}
+
+/** Register this phone for storm alerts (an Expo push token), with its time zone for the message. */
+export async function registerPushTokenRemote(baseUrl: string, token: string, pushToken: string, timezone: string | null): Promise<void> {
+  await send(baseUrl, '/me/push-token', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify({ token: pushToken, timezone }),
+  });
 }
 
 export interface RemoteSavedBeaches {
