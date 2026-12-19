@@ -11,6 +11,25 @@ export interface SyncState {
   lastAttempt?: string | null;
 }
 
+/**
+ * Conditions when a find was made, worked out by the server from its forecast data (see the
+ * root README, "Finds log"). Missing for finds the server couldn't work it out for yet.
+ */
+export interface FindConditions {
+  /** The detecting score of the nearest low tide (null if there was no low tide close by). */
+  score: number | null;
+  low_time: string | null;
+  /** Hours from that low tide (negative: before it). */
+  hours_from_low: number | null;
+  /** Tide height at the time, ft above MLLW. */
+  tide_ft: number | null;
+  /** Biggest surf in the 72 hours before, ft. */
+  surf_peak_ft: number | null;
+  /** Surf at the time, ft. */
+  surf_ft: number | null;
+  wind_mph: number | null;
+}
+
 export interface Find {
   id: string; // UUID made on the phone
   kind: FindKind;
@@ -25,6 +44,7 @@ export interface Find {
   /** File name inside the app's photo folder (not a full path: iOS moves the app folder on updates). */
   photoFile: string | null;
   updatedAt: string;
+  conditions?: FindConditions | null;
   sync: SyncState;
 }
 

@@ -71,7 +71,15 @@ export default function FindDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: isSpot ? 'Marked spot' : 'Find' }} />
+      <Stack.Screen options={{
+        title: isSpot ? 'Marked spot' : 'Find',
+        headerRight: isSpot ? undefined : () => (
+          <Pressable onPress={() => router.push({ pathname: '/share/find/[id]', params: { id: find.id } })}
+            hitSlop={10} accessibilityRole="button" accessibilityLabel="Share this find">
+            <Ionicons name="share-outline" size={22} color={p.accent} />
+          </Pressable>
+        ),
+      }} />
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
         {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="cover" accessibilityLabel="Photo of the find" /> : null}
 

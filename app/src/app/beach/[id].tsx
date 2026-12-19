@@ -7,7 +7,6 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type Scr
 
 import { LowTideCard } from '../../components/LowTideCard';
 import { TideChart } from '../../components/TideChart';
-import { zoneLabel } from '../../lib/zone';
 import { Card, FreshnessBar, ScoreBadge, useNow, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
 import { facingLabel } from '../../lib/facing';
@@ -20,6 +19,7 @@ import { FREE_SAVED_BEACHES, scoresUnlocked } from '../../lib/pro/plan';
 import { usePro } from '../../lib/pro/ProContext';
 import { useSaveBeach } from '../../lib/pro/useSaveBeach';
 import { useBeachSnapshot } from '../../lib/useOfflineData';
+import { zoneLabel } from '../../lib/zone';
 
 export default function BeachScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -191,6 +191,11 @@ export default function BeachScreen() {
                     <Text key={i} style={{ color: p.text }}>• {splitReason(r).text}</Text>
                   ))}
                 </View>
+                <Pressable onPress={() => router.push({ pathname: '/share/beach/[id]', params: { id } })}
+                  accessibilityRole="button" style={styles.shareRow}>
+                  <Ionicons name="share-outline" size={18} color={p.accent} />
+                  <Text style={{ color: p.accent, fontWeight: '600' }}>Share this window</Text>
+                </Pressable>
                 {settings.daylightOnly && view.best.daylight === false ? (
                   <Text style={{ color: p.muted, marginTop: 8, fontSize: 12 }}>No daylight low tides this week, so this one is at night.</Text>
                 ) : null}
@@ -237,6 +242,7 @@ export default function BeachScreen() {
 }
 
 const styles = StyleSheet.create({
+  shareRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, alignSelf: 'flex-start' },
   content: { padding: 16, gap: 12, paddingBottom: 40 },
   h2: { fontSize: 18, fontWeight: '700', marginTop: 6 },
   warn: { padding: 10, borderRadius: 10, gap: 4 },
