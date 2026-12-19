@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { Platform, useColorScheme } from 'react-native';
 
 import { usePalette } from '../components/ui';
+import { OCEAN, OceanBackground } from '../components/Ocean';
 
 import { NotificationRouter } from '../components/NotificationRouter';
 import { AccountSync } from '../lib/account/AccountSync';
@@ -27,6 +28,7 @@ export default function RootLayout() {
               {Platform.OS !== 'web' ? <NotificationRouter /> : null}
               <Stack screenOptions={{
                 headerStyle: { backgroundColor: p.brand },
+      headerBackground: () => <OceanBackground from={OCEAN.deep} to={OCEAN.blue} waves={false} height={100} />,
                 headerTintColor: p.onBrand,
                 headerTitleStyle: { fontWeight: '700' },
                 headerShadowVisible: false,

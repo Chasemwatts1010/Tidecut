@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { BeachMap, type MapBeach } from '../../components/BeachMap';
+import { BeachTile } from '../../components/BeachTile';
 import { Card, FreshnessBar, usePalette } from '../../components/ui';
 import { ApiError, searchPlaces } from '../../lib/api';
 import { useAppState } from '../../lib/AppState';
@@ -184,23 +185,10 @@ export default function BeachesScreen() {
           ListFooterComponent={!isPro && saved.length >= FREE_SAVED_BEACHES ? (
             <Text style={{ color: p.muted, fontSize: 12 }}>Free plan: 1 saved beach. Tidecut Pro saves as many as you like.</Text>
           ) : undefined}
-          contentContainerStyle={{ gap: 8, paddingBottom: 24 }}
+          contentContainerStyle={{ gap: 12, paddingBottom: 24 }}
           renderItem={({ item }) => (
-            <Pressable onPress={() => open(item.id)} accessibilityRole="button">
-              <Card style={styles.row}>
-                <View style={[styles.rowIcon, { backgroundColor: p.accentSoft }]}>
-                  <Ionicons name="water" size={18} color={p.accent} />
-                </View>
-                <Text style={[styles.rowText, { color: p.text }]}>{item.name}</Text>
-                {scoresUnlocked(isPro, saved, item.id) ? null : (
-                  <Ionicons name="lock-closed" size={16} color={p.muted} accessibilityLabel="Scores need Tidecut Pro" />
-                )}
-                <Pressable onPress={() => toggleSaved(item.id)} hitSlop={10} accessibilityLabel={`Remove ${item.name}`}>
-                  <Ionicons name="close-circle-outline" size={20} color={p.muted} />
-                </Pressable>
-                <Ionicons name="chevron-forward" size={18} color={p.muted} />
-              </Card>
-            </Pressable>
+            <BeachTile id={item.id} name={item.name} unlocked={scoresUnlocked(isPro, saved, item.id)}
+              onOpen={() => open(item.id)} onRemove={() => toggleSaved(item.id)} />
           )}
         />
       </View>

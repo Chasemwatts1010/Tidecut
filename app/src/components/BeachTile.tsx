@@ -1,0 +1,80 @@
+// A saved beach on the Beaches tab: a big gradient card with its best window this week.
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useMemo } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+
+import { useAppState } from '../lib/AppState';
+import { bestWindow, daylightSpans, formatDay, formatTime, ms, scoreLabel } from '../lib/forecast';
+import { useBeachSnapshot } from '../lib/useOfflineData';
+import { zoneLabel } from '../lib/zone';
+import { OCEAN, OceanPanel, scoreGradient } from './Ocean';
+import { ScoreBadge, useNow } from './ui';
+
+export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
+  id: string; name: string; unlocked: boolean; onOpen: () => void; onRemove: () => void;
+}) {
+  const { settings } = useAppState();
+  const snap = useBeachSnapshot(id);
+  const now = useNow();
+  const s = snap.data;
+
+  const best = useMemo(() => {
+    if (!s || !unlocked) return null;
+    const lows = s.scores.low_tides.filter((l) => ms(l.time) + 2 * 3600_000 >= now);
+    return bestWindow(lows, daylightSpans(s.detail.sun), now, settings.daylightOnly);
+  }, [s, unlocked, now, settings.daylightOnly]);
+  const tz = s?.detail.beach.timezone ?? null;
+  const zone = zoneLabel(tz, now);
+  const g = scoreGradient(best ? best.low.score : null);
+
+  return (
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${name}`}>
+      <OceanPanel from={g.from} to={g.to} style={styles.tile}>
+        <View style={styles.top}>
+          <Text style={styles.name} numberOfLines={1}>{s?.detail.beach.name ?? name}</Text>
+          <Pressable onPress={onRemove} hitSlop={12} accessibilityLabel={`Remove ${name}`}>
+            <Ionicons name="close" size={18} color="rgba(255,255,255,0.7)" />
+          </Pressable>
+        </View>
+        {!unlocked ? (
+          <View style={styles.row}>
+            <View style={styles.lock}><Ionicons name="lock-closed" size={22} color={OCEAN.sand} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>TIDECUT PRO</Text>
+              <Text style={styles.when}>Unlock this beach’s scores</Text>
+            </View>
+          </View>
+        ) : best ? (
+          <View style={styles.row}>
+            <ScoreBadge score={best.low.score} size={58} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.label}>BEST WINDOW · {scoreLabel(best.low.score).toUpperCase()}</Text>
+              <Text style={styles.when}>{formatDay(ms(best.low.time), tz)}</Text>
+              <Text style={styles.time}>
+                {formatTime(best.start, tz)} – {formatTime(best.end, tz)}{zone ? ` ${zone}` : ''}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={22} color="rgba(255,255,255,0.8)" />
+          </View>
+        ) : (
+          <View style={styles.row}>
+            {snap.status === 'loading' ? <ActivityIndicator color="#fff" /> : null}
+            <Text style={styles.time}>{snap.status === 'loading' ? 'Reading the tides…' : 'No upcoming low tides yet'}</Text>
+          </View>
+        )}
+      </OceanPanel>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  tile: { padding: 18, gap: 14 },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  name: { flex: 1, color: '#fff', fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  label: { color: OCEAN.sand, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
+  when: { color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 2 },
+  time: { color: 'rgba(255,255,255,0.85)', fontSize: 15, fontWeight: '600', marginTop: 1 },
+  lock: { width: 58, height: 58, borderRadius: 29, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
+});

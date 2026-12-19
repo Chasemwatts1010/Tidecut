@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
 
+import { OCEAN, OceanPanel } from '../components/Ocean';
 import { Card, usePalette, type Palette } from '../components/ui';
 import { useFinds } from '../lib/finds/FindsContext';
 import { computeInsights, MIN_FINDS } from '../lib/insights';
@@ -53,7 +54,7 @@ export default function InsightsScreen() {
           </Card>
         ) : (
           <>
-            <View style={[styles.hero, { backgroundColor: p.brand }]}>
+            <OceanPanel style={{ gap: 8 }} from={OCEAN.deep} to={OCEAN.teal}>
               <Text style={[styles.kicker, { color: p.sand }]}>YOUR BEST CONDITIONS</Text>
               <Text style={[styles.headline, { color: p.onBrand }]}>
                 {r.headline ?? 'Conditions are still being worked out for your finds.'}
@@ -72,7 +73,7 @@ export default function InsightsScreen() {
                   uploaded, or not at a beach, don’t have them.
                 </Text>
               ) : null}
-            </View>
+            </OceanPanel>
 
             <Text style={[styles.h2, { color: p.text }]}>Finds by score</Text>
             <Card>

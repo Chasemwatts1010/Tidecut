@@ -6,10 +6,11 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Card, ScoreBadge, usePalette } from '../components/ui';
+import { OCEAN, OceanBackground } from '../components/Ocean';
+import { ScoreBadge, usePalette } from '../components/ui';
 import { useAppState } from '../lib/AppState';
 import { getPosition, LocationError, type Position } from '../lib/finds/location';
 import { milesLabel, nearestFirst, SCORE_BANDS } from '../lib/onboarding';
@@ -20,9 +21,16 @@ import { useSaveBeach } from '../lib/pro/useSaveBeach';
 import { useBeachList } from '../lib/useOfflineData';
 
 const PAGES = 3;
+const ICON = require('../../assets/icon.png');
+
+const ON_OCEAN = {
+  bg: 'transparent', card: 'rgba(255,255,255,0.09)', text: '#ffffff', muted: 'rgba(255,255,255,0.74)',
+  border: 'rgba(255,255,255,0.18)', accent: OCEAN.sand, errText: '#ffb4b4',
+};
 
 export default function OnboardingScreen() {
-  const p = usePalette();
+  // White on deep water, sand for highlights.
+  const p = { ...usePalette(), ...ON_OCEAN };
   const { saved, updateSettings } = useAppState();
   const saveBeach = useSaveBeach();
   const { isPro } = usePro();
@@ -77,7 +85,8 @@ export default function OnboardingScreen() {
   const next = () => setPage((n) => Math.min(PAGES - 1, n + 1));
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: p.bg }]} edges={['top', 'bottom']}>
+    <SafeAreaView style={[styles.screen, { backgroundColor: OCEAN.deep }]} edges={['top', 'bottom']}>
+      <OceanBackground from={OCEAN.deep} to={OCEAN.teal} height={800} />
       <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
       <View style={styles.topBar}>
         <View style={styles.dots} accessibilityLabel={`Page ${page + 1} of ${PAGES}`}>
@@ -93,13 +102,14 @@ export default function OnboardingScreen() {
       <ScrollView contentContainerStyle={styles.content}>
         {page === 0 ? (
           <>
+            <Image source={ICON} style={styles.icon} accessibilityIgnoresInvertColors />
             <Text style={[styles.kicker, { color: p.accent }]}>WELCOME TO TIDECUT</Text>
             <Text style={[styles.title, { color: p.text }]}>Every low tide gets a score from 1 to 10</Text>
             <Text style={[styles.body, { color: p.muted }]}>
               The score weighs how low the tide drops, how much surf has cut away the sand, the wind, and whether
               it’s daylight. Higher means more of the beach is exposed.
             </Text>
-            <Card style={{ gap: 14 }}>
+            <View style={[styles.glass, { gap: 14 }]}>
               {SCORE_BANDS.map((b) => (
                 <View key={b.title} style={styles.row}>
                   <ScoreBadge score={b.score} size={40} />
@@ -109,7 +119,7 @@ export default function OnboardingScreen() {
                   </View>
                 </View>
               ))}
-            </Card>
+            </View>
             <Text style={[styles.small, { color: p.muted }]}>
               Scores are forecasts and can’t promise finds. Always follow local detecting rules.
             </Text>
@@ -161,7 +171,7 @@ export default function OnboardingScreen() {
             <Text style={[styles.body, { color: p.muted }]}>
               Free gives you scores for one beach, tide charts everywhere, your finds log and 3 find scans a month.
             </Text>
-            <Card style={{ gap: 14 }}>
+            <View style={[styles.glass, { gap: 14 }]}>
               {PRO_FEATURES.map((f) => (
                 <View key={f.title} style={styles.row}>
                   <Ionicons name={f.icon} size={24} color={p.accent} />
@@ -171,7 +181,7 @@ export default function OnboardingScreen() {
                   </View>
                 </View>
               ))}
-            </Card>
+            </View>
           </>
         )}
       </ScrollView>
@@ -204,9 +214,8 @@ export default function OnboardingScreen() {
 }
 
 function Primary({ label, onPress }: { label: string; onPress: () => void }) {
-  const p = usePalette();
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.primary, { backgroundColor: p.accent }]}>
+    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.primary, { backgroundColor: OCEAN.sand }]}>
       <Text style={styles.primaryText}>{label}</Text>
     </Pressable>
   );
@@ -218,8 +227,8 @@ const styles = StyleSheet.create({
   dots: { flexDirection: 'row', gap: 6 },
   dot: { width: 8, height: 8, borderRadius: 4 },
   content: { padding: 20, gap: 16, paddingBottom: 32 },
-  kicker: { fontSize: 13, fontWeight: '700', letterSpacing: 1 },
-  title: { fontSize: 28, fontWeight: '800' },
+  kicker: { fontSize: 13, fontWeight: '800', letterSpacing: 1.4 },
+  title: { fontSize: 32, fontWeight: '900', letterSpacing: -0.6, lineHeight: 38 },
   body: { fontSize: 16, lineHeight: 22 },
   small: { fontSize: 13 },
   row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
@@ -228,6 +237,8 @@ const styles = StyleSheet.create({
   outline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1.5 },
   footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },
   primary: { padding: 16, borderRadius: 14, alignItems: 'center' },
-  primaryText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  primaryText: { color: OCEAN.deep, fontSize: 17, fontWeight: '800' },
+  glass: { backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
+  icon: { width: 64, height: 64, borderRadius: 16, marginBottom: 4 },
   secondary: { padding: 12, alignItems: 'center' },
 });

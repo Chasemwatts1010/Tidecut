@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Redirect, Tabs } from 'expo-router';
 
 import { usePalette } from '../../components/ui';
+import { OCEAN, OceanBackground } from '../../components/Ocean';
 import { useAppState } from '../../lib/AppState';
 import { needsOnboarding } from '../../lib/onboarding';
 
@@ -13,6 +14,7 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{
       headerStyle: { backgroundColor: p.brand },
+      headerBackground: () => <OceanBackground from={OCEAN.deep} to={OCEAN.blue} waves={false} height={100} />,
       headerTintColor: p.onBrand,
       headerTitleStyle: { fontWeight: '800', fontSize: 20 },
       headerTitleAlign: 'left',

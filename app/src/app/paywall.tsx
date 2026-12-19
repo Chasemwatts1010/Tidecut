@@ -5,14 +5,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { OCEAN, OceanPanel } from '../components/Ocean';
 import { Card, usePalette } from '../components/ui';
 import { PRIVACY_URL, TERMS_URL } from '../lib/pro/config';
 import {
   FREE_FEATURES, PAYWALL_HEADLINE, PRO_FEATURES, periodLabel, priceLabel, trialDuration, trialLabel, type PaywallReason,
 } from '../lib/pro/plan';
 import { usePro } from '../lib/pro/ProContext';
+
+const APP_ICON = require('../../assets/icon.png');
 
 const REASONS: PaywallReason[] = ['beaches', 'scores', 'scans', 'alerts', 'settings'];
 
@@ -73,13 +76,11 @@ export default function PaywallScreen() {
         }}
       />
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
-        <View style={styles.hero}>
-          <View style={[styles.badge, { backgroundColor: p.accent }]}>
-            <Ionicons name="water" size={30} color="#fff" />
-          </View>
-          <Text style={[styles.kicker, { color: p.accent }]}>TIDECUT PRO</Text>
-          <Text style={[styles.headline, { color: p.text }]}>{PAYWALL_HEADLINE[reason]}</Text>
-        </View>
+        <OceanPanel from={OCEAN.deep} to={OCEAN.teal} style={styles.hero}>
+          <Image source={APP_ICON} style={styles.appIcon} />
+          <Text style={[styles.kicker, { color: OCEAN.sand }]}>TIDECUT PRO</Text>
+          <Text style={[styles.headline, { color: '#fff' }]}>{PAYWALL_HEADLINE[reason]}</Text>
+        </OceanPanel>
 
         {pro.isPro ? (
           <Card style={{ gap: 10 }}>
@@ -87,7 +88,7 @@ export default function PaywallScreen() {
               <Ionicons name="checkmark-circle" size={24} color="#1a9850" />
               <Text style={[styles.feature, { color: p.text }]}>You have Tidecut Pro</Text>
             </View>
-            <Text style={{ color: p.muted }}>Every beach, unlimited find scans and storm alerts are unlocked.</Text>
+            <Text style={{ color: p.muted }}>Every beach, unlimited find scans, alerts and insights are unlocked.</Text>
             <Pressable onPress={pro.manageSubscription} accessibilityRole="button">
               <Text style={{ color: p.accent, fontWeight: '600' }}>Manage subscription</Text>
             </Pressable>
@@ -180,10 +181,11 @@ export default function PaywallScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 16, paddingBottom: 48 },
-  hero: { alignItems: 'center', gap: 6, marginBottom: 4 },
+  hero: { alignItems: 'center', gap: 8, marginBottom: 4, paddingVertical: 28 },
+  appIcon: { width: 76, height: 76, borderRadius: 18, marginBottom: 6 },
   badge: { width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   kicker: { fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },
-  headline: { fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  headline: { fontSize: 26, fontWeight: '900', textAlign: 'center', letterSpacing: -0.4 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   feature: { fontSize: 17, fontWeight: '700' },
   small: { fontSize: 13, lineHeight: 18 },

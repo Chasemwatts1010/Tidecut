@@ -20,6 +20,7 @@ import { usePro } from '../../lib/pro/ProContext';
 import { useSaveBeach } from '../../lib/pro/useSaveBeach';
 import { useBeachSnapshot } from '../../lib/useOfflineData';
 import { zoneLabel } from '../../lib/zone';
+import { OceanPanel, scoreGradient } from '../../components/Ocean';
 
 export default function BeachScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -171,15 +172,15 @@ export default function BeachScreen() {
           <>
             <Text style={[styles.h2, { color: p.text }]}>Best window this week</Text>
             {view.best ? (
-              <View style={[styles.hero, { backgroundColor: p.brand }]}>
+              <OceanPanel {...scoreGradient(view.best.low.score)}>
                 <View style={styles.bestHead}>
-                  <ScoreBadge score={view.best.low.score} size={64} />
+                  <ScoreBadge score={view.best.low.score} size={72} />
                   <View style={{ flex: 1 }}>
                     <Text style={[styles.heroLabel, { color: p.sand }]}>{scoreLabel(view.best.low.score).toUpperCase()}</Text>
                     <Text style={[styles.bestDay, { color: p.onBrand }]}>{formatDay(ms(view.best.low.time), tz)}</Text>
                   </View>
                 </View>
-                <Text style={[styles.bestTime, { color: p.onBrand }]}>
+                <Text style={[styles.bestTime, { color: p.onBrand }]} numberOfLines={1} adjustsFontSizeToFit>
                   {formatTime(view.best.start, tz)} – {formatTime(view.best.end, tz)}{zone ? ` ${zone}` : ''}
                 </Text>
                 <Text style={{ color: p.onBrandMuted }}>
@@ -202,7 +203,7 @@ export default function BeachScreen() {
                 {settings.daylightOnly && view.best.daylight === false ? (
                   <Text style={{ color: p.onBrandMuted, marginTop: 8, fontSize: 12 }}>No daylight low tides this week, so this one is at night.</Text>
                 ) : null}
-              </View>
+              </OceanPanel>
             ) : (
               <Card><Text style={{ color: p.muted }}>No upcoming low tides in this forecast. Pull down to refresh.</Text></Card>
             )}
@@ -250,7 +251,7 @@ const styles = StyleSheet.create({
   warn: { padding: 10, borderRadius: 10, gap: 4 },
   bestHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   bestDay: { fontSize: 20, fontWeight: '800' },
-  bestTime: { fontSize: 28, fontWeight: '800', marginTop: 16, letterSpacing: -0.5 },
+  bestTime: { fontSize: 32, fontWeight: '900', marginTop: 18, letterSpacing: -0.8 },
   hero: { borderRadius: 20, padding: 20, shadowColor: '#0B3B66', shadowOpacity: 0.25, shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   heroLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
