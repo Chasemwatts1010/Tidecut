@@ -4,6 +4,8 @@ appId: app.tidecut
 ---
 - launchApp:
     clearState: true
+    permissions:
+      all: deny
 - extendedWaitUntil:
     visible: "Every low tide gets a score from 1 to 10"
     timeout: 90000
@@ -14,21 +16,21 @@ appId: app.tidecut
     timeout: 20000
 - scrollUntilVisible:
     element:
-      text: "Vero Beach, FL"
+      text: ".*Vero Beach, FL.*"
     direction: DOWN
     timeout: 60000
-- tapOn: "Vero Beach, FL"
+- tapOn: ".*Vero Beach, FL.*"
 - scrollUntilVisible:
     element:
-      text: "Save as home beach"
+      text: ".*Save as home beach.*"
     direction: DOWN
     timeout: 10000
 - takeScreenshot: shots/02-intro-home
-- tapOn: "Save as home beach"
+- tapOn: ".*Save as home beach.*"
 - takeScreenshot: shots/03-intro-pro
-- tapOn: "Maybe later"
+- tapOn: ".*Maybe later.*"
 - extendedWaitUntil:
-    visible: "Your beaches"
+    visible: "Where are we hunting?"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 8000
@@ -38,7 +40,7 @@ appId: app.tidecut
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Your best shot this week"
+    visible: "Best dig this week"
     timeout: 90000
 - waitForAnimationToEnd:
     timeout: 5000
