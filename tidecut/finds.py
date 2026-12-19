@@ -1,7 +1,8 @@
 """Finds log: finds and marked spots uploaded from phones.
 
 Finds belong to the signed-in account (guest or Apple; see accounts.py), so
-they follow the user to a new phone. Each account only ever sees its own.
+they follow the user to a new phone. Each account only ever sees its own here; a find
+its owner marks as shared also shows to Pro members at nearby beaches (community.py).
 
 Uploads are idempotent: the phone picks each find's UUID, so if a sync is
 interrupted and retried, it overwrites the same row instead of duplicating it.
@@ -40,6 +41,10 @@ class FindIn(BaseModel):
     depth_in: float | None = Field(default=None, ge=0, le=200)
     detector_reading: str | None = Field(default=None, max_length=200)
     notes: str | None = Field(default=None, max_length=5000)
+    # Community (community.py): what it was, and whether the owner shares it. Spots never are.
+    category: Literal["coin", "jewelry", "relic", "other"] | None = None
+    title: str | None = Field(default=None, max_length=80)
+    shared: bool = False
     updated_at: str
 
     @field_validator("found_at", "updated_at")
@@ -72,6 +77,9 @@ def _row_out(r: dict) -> dict:
     out = {k: r[k] for k in ("id", "kind", "found_at", "latitude", "longitude", "accuracy_m", "beach_id",
                              "depth_in", "detector_reading", "notes", "updated_at", "received_at")}
     out["has_photo"] = bool(r["photo_file"])
+    out["category"] = r.get("category")
+    out["title"] = r.get("title")
+    out["shared"] = bool(r.get("shared"))
     try:
         out["conditions"] = json.loads(r["conditions"]) if r.get("conditions") else None
     except ValueError:
@@ -107,15 +115,19 @@ def create_finds_router(db: Database, settings: Settings, require_user, photos: 
         with db.connect() as conn:
             conn.execute(
                 """INSERT INTO finds (user_id, id, kind, found_at, latitude, longitude, accuracy_m, beach_id,
-                                      depth_in, detector_reading, notes, updated_at, received_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      depth_in, detector_reading, notes, category, title, shared,
+                                      updated_at, received_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                    ON CONFLICT(user_id, id) DO UPDATE SET kind=excluded.kind, found_at=excluded.found_at,
                      latitude=excluded.latitude, longitude=excluded.longitude, accuracy_m=excluded.accuracy_m,
                      beach_id=excluded.beach_id, depth_in=excluded.depth_in,
                      detector_reading=excluded.detector_reading, notes=excluded.notes,
+                     category=excluded.category, title=excluded.title, shared=excluded.shared,
                      updated_at=excluded.updated_at, received_at=excluded.received_at""",
                 (dev, fid, find.kind, find.found_at, find.latitude, find.longitude, find.accuracy_m,
-                 find.beach_id, find.depth_in, find.detector_reading, find.notes, find.updated_at, utcnow()),
+                 find.beach_id, find.depth_in, find.detector_reading, find.notes, find.category,
+                 (find.title or "").strip() or None, int(find.shared and find.kind == "find"),
+                 find.updated_at, utcnow()),
             )
             moved = existing and (existing["found_at"] != find.found_at or existing["beach_id"] != find.beach_id)
             if moved:

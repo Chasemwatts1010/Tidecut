@@ -268,6 +268,34 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
     ]),
     # Conditions when each find was made (insights.py), as JSON; NULL until worked out.
     (4, "find conditions", ["ALTER TABLE finds ADD COLUMN conditions TEXT"]),
+    # Community finds (community.py): finds the owner chose to share, what they were, and
+    # reports, blocks and display names.
+    (5, "community finds", [
+        "ALTER TABLE finds ADD COLUMN shared INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE finds ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0",  # hidden after reports
+        "ALTER TABLE finds ADD COLUMN category TEXT",  # coin | jewelry | relic | other
+        "ALTER TABLE finds ADD COLUMN title TEXT",  # e.g. "1964 silver dime"
+        "CREATE INDEX IF NOT EXISTS finds_shared ON finds (shared, latitude)",
+        """CREATE TABLE IF NOT EXISTS community_profiles (
+            user_id TEXT PRIMARY KEY,
+            display_name TEXT,
+            updated_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS community_reports (
+            reporter_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,                     -- the find's owner
+            find_id TEXT NOT NULL,
+            reason TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (reporter_id, user_id, find_id)
+        )""",
+        """CREATE TABLE IF NOT EXISTS community_blocks (
+            user_id TEXT NOT NULL,
+            blocked_key TEXT NOT NULL,                 -- community.author_key() of the blocked finder
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, blocked_key)
+        )""",
+    ]),
 ]
 
 

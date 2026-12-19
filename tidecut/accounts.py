@@ -242,6 +242,13 @@ class Accounts:
             # Alert settings: the account's own, or the guest's if the account never set any.
             conn.execute("UPDATE alert_prefs SET user_id=? WHERE user_id=? AND NOT EXISTS "
                          "(SELECT 1 FROM alert_prefs a WHERE a.user_id=?)", (target_id, guest_id, target_id))
+            # Community: the display name (if the account has none) and the finders this phone blocked.
+            conn.execute("UPDATE community_profiles SET user_id=? WHERE user_id=? AND NOT EXISTS "
+                         "(SELECT 1 FROM community_profiles c WHERE c.user_id=?)", (target_id, guest_id, target_id))
+            conn.execute("INSERT INTO community_blocks (user_id, blocked_key, created_at) "
+                         "SELECT ?, blocked_key, created_at FROM community_blocks WHERE user_id=? "
+                         "ON CONFLICT (user_id, blocked_key) DO NOTHING", (target_id, guest_id))
+            conn.execute("UPDATE community_reports SET user_id=? WHERE user_id=?", (target_id, guest_id))
         # Photos of the finds that moved.
         self.photos.move(guest_id, target_id, [photo for _, photo in moved if photo])
         self._delete_local_data(guest_id)
@@ -250,8 +257,10 @@ class Accounts:
     def _delete_local_data(self, user_id: str) -> None:
         with self.db.connect() as conn:
             for table in ("finds", "scans", "saved_beaches", "saved_beaches_version", "scan_usage", "sessions",
-                          "push_tokens", "storm_alerts", "window_alerts", "alert_prefs"):
+                          "push_tokens", "storm_alerts", "window_alerts", "alert_prefs",
+                          "community_profiles", "community_blocks", "community_reports"):
                 conn.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,))
+            conn.execute("DELETE FROM community_reports WHERE reporter_id=?", (user_id,))
             conn.execute("UPDATE beaches SET created_by=NULL WHERE created_by=?", (user_id,))
             conn.execute("DELETE FROM users WHERE id=?", (user_id,))
         self.photos.delete_owner(user_id)

@@ -18,6 +18,7 @@ from .beaches import SOURCES, ForecastCache, beach_summary, create_beaches_route
 from .coastline import CoastlineService
 from .config import Settings, load_beaches
 from .db import Database, utcnow
+from .community import create_community_router
 from .finds import create_finds_router
 from .geocode import Geocoder
 from .photos import PhotoStore, make_photo_store
@@ -149,6 +150,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app.include_router(create_accounts_router(accounts))
     app.include_router(create_legal_router(settings))
     app.include_router(create_finds_router(db, settings, accounts.require_user, photos, scoring_cfg, overrides))
+    app.include_router(create_community_router(db, accounts.require_user, pro, photos))
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))
     # Before /beaches/{beach_id}, so /beaches/lookup isn't read as a beach id.
     app.include_router(create_beaches_router(db, settings, stations, cache, geocoder, coastline,
