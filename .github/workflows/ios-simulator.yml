@@ -100,7 +100,8 @@ jobs:
           curl -Ls "https://get.maestro.mobile.dev" | bash
           export PATH="$PATH:$HOME/.maestro/bin"
           mkdir -p shots
-          maestro --device "$SIM" test .maestro/screens.yaml || echo "MAESTRO_FAILED=1" >> "$GITHUB_ENV"
+          export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
+          maestro --device "$SIM" test .maestro/screens.yaml || maestro --device "$SIM" test .maestro/screens.yaml || echo "MAESTRO_FAILED=1" >> "$GITHUB_ENV"
 
       - name: Fallback screenshot if the walk-through stopped early
         if: env.MAESTRO_FAILED == '1'
