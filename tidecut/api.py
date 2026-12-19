@@ -239,7 +239,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
         scores, _ = score_beach(db, beach_id, facing, now, scoring_cfg,
                                 override.median_wave_ft if override else None)
         return {
-            "beach": {"id": b["id"], "name": b["name"], "facing_deg": facing},
+            "beach": {"id": b["id"], "name": b["name"], "facing_deg": facing, "timezone": b.get("timezone")},
             "generated_at": _fmt(now),
             "surf_lookback_hours": lookback,
             "sources": source_report(db, beach_id, settings),

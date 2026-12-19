@@ -123,6 +123,8 @@ def beach_summary(row: dict, stations: StationIndex, settings: Settings) -> dict
         "noaa_station": row["noaa_station"], "facing_deg": row["facing_deg"],
         "facing_compass": compass(row["facing_deg"]), "facing_source": row.get("facing_source") or "config",
         "kind": row.get("kind") or "featured", "station": station_info(row, stations, settings),
+        # The beach's IANA time zone, for showing its times on its own clock. None until known.
+        "timezone": row.get("timezone"),
     }
 
 

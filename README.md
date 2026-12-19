@@ -57,6 +57,8 @@ To add a featured beach, edit `beaches.json`:
 | POST | `/beaches` | Add a beach (JSON: `name`, `latitude`, `longitude`, optional `noaa_station` and `facing_deg`; signed in) |
 | GET | `/privacy`, `/terms` | The Privacy Policy and Terms of Use as public web pages (text in `legal/`) |
 | GET | `/health` | `ok`, or `degraded` with a list of the failing or stale sources |
+
+All times in answers are UTC. Each beach also has a `timezone` (IANA, e.g. `America/Los_Angeles`), taken from Open-Meteo's answer for its coordinates on the first weather download, so phones can show the beach's own clock. It's `null` until then. Sunrise and sunset are filed under the beach's own calendar day.
 | POST | `/refresh` | Starts a refresh now (returns 409 if one is already running) |
 | PUT | `/finds/{uuid}` | Create or update a find or marked spot (JSON) |
 | PUT | `/finds/{uuid}/photo` | Upload its photo as the raw body (`image/jpeg`, `image/png` or `image/heic`, 10 MB max) |
@@ -147,7 +149,7 @@ A Tidecut Pro feature: one push notification per beach per storm, when a saved b
 - **What counts as a storm:** a run of forecast hours with surf at least 2× the beach's median or over 6 ft. These are the same "big surf" thresholds as the score (`[storm_surf]` in `scoring.toml`). Runs less than 12 hours apart are one storm. The storm must be under way or still ahead.
 - **The window:** the best-scoring low tide after the storm ends, up to 72 hours later and before any next storm. Surf at that low must be at most 4.5 ft and at most 1.5× the median. The window is that low ±2 hours, and it must start at least 3 hours from now. The score uses the user's own facing for the beach. Until there's a calm low tide, no alert is sent; the next refresh checks again. All of these are in `[storm_alert]` in `scoring.toml`.
 - **Once per storm:** each alert is recorded. A later detection that overlaps an alerted storm, or comes within 36 hours of it (forecasts shift), is the same storm, so it isn't alerted again.
-- **Sending:** through Expo's push service (`https://exp.host/--/api/v2/push/send`), in batches of 100, to every phone on the account. Times are given in each phone's own time zone. Tapping the notification opens the beach. A phone Expo reports as `DeviceNotRegistered` is forgotten. If the push service can't be reached, nothing is recorded and the alert goes out after the next refresh.
+- **Sending:** through Expo's push service (`https://exp.host/--/api/v2/push/send`), in batches of 100, to every phone on the account. Times are on the beach's clock (its `timezone`), and the zone is named ("PST") when it isn't the phone's; if the beach's zone isn't known yet, the phone's zone is used. Tapping the notification opens the beach. A phone Expo reports as `DeviceNotRegistered` is forgotten. If the push service can't be reached, nothing is recorded and the alert goes out after the next refresh.
 - **Settings:** `TIDECUT_STORM_ALERTS=0` turns alerts off. `TIDECUT_EXPO_ACCESS_TOKEN` is needed only if "enhanced push security" is on for the project at expo.dev.
 - **Accounts:** deleting an account removes its phones and alert history. Signing in on a phone moves that phone's token to the new account.
 

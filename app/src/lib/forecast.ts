@@ -1,6 +1,7 @@
 // Pure helpers for the beach screen: no React, no network, easy to test.
 
 import type { ScoredLow, SourceName, SourceStatus, SunDay, TidePoint } from './types';
+import { usableZone } from './zone';
 
 export const M_TO_FT = 3.28084;
 export const HOUR = 3600_000;
@@ -154,16 +155,17 @@ export function waveHeight(m: number, units: Units): string {
   return units === 'ft' ? `${(m * M_TO_FT).toFixed(1)} ft` : `${m.toFixed(1)} m`;
 }
 
-export function formatTime(t: number): string {
-  return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+/** `tz`: an IANA zone (a beach's own clock). Omit it to use the phone's zone. */
+export function formatTime(t: number, tz?: string | null): string {
+  return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: usableZone(tz) });
 }
 
-export function formatDay(t: number): string {
-  return new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+export function formatDay(t: number, tz?: string | null): string {
+  return new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', timeZone: usableZone(tz) });
 }
 
-export function formatDayTime(t: number): string {
-  return `${formatDay(t)}, ${formatTime(t)}`;
+export function formatDayTime(t: number, tz?: string | null): string {
+  return `${formatDay(t, tz)}, ${formatTime(t, tz)}`;
 }
 
 /** Split "+2: One of the lowest…" into its points and text. */

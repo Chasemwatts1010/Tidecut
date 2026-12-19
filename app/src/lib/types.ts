@@ -36,6 +36,8 @@ export interface BeachSummary {
   /** 'featured' beaches are listed by the server; 'user' ones were added in the app. */
   kind?: 'featured' | 'user';
   station?: StationInfo | null;
+  /** The beach's IANA time zone (e.g. "America/Los_Angeles"); null/absent until the server knows. */
+  timezone?: string | null;
   sources: Record<SourceName, SourceStatus>;
 }
 

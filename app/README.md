@@ -82,7 +82,7 @@ npx expo start --web # web preview: same screens, but a list replaces the map
 
 ## Notes
 
-- Times are shown in the phone's time zone.
+- A beach's tides, best window and chart are shown on the beach's own clock (the server's `timezone` for the beach), labeled with the zone (e.g. "PST") when it differs from the phone's. Helpers are in `src/lib/zone.ts`. Download times and finds use the phone's zone.
 - The tide curve is drawn smoothly between NOAA's high and low predictions, the standard way tide charts are drawn.
 - Only development builds allow plain `http://` servers on your network (`app.config.js`, from `APP_VARIANT` in `eas.json`). Preview and production builds need HTTPS.
 - First launch shows a three-page intro (`src/app/onboarding.tsx`): what the score means, pick a home beach (nearest first if the person taps "Use my location"), and what Pro adds. It asks for no permissions up front, shows once (`settings.onboarded`), and is skipped for installs that already saved a beach. **Settings → About → Show the intro again** replays it.

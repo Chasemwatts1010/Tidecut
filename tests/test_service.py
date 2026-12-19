@@ -1,6 +1,7 @@
 import asyncio
 import json
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -115,6 +116,54 @@ def test_refresh_all_sources_ok(settings):
         db, results = run_refresh(settings)
     assert results == {"test-beach": {"tides": True, "marine": True, "weather": True}}
     assert db.statuses("test-beach")["marine"]["last_error"] is None
+
+
+def test_weather_in_the_beachs_time_zone(settings):
+    """timezone=auto + unixtime: times stay UTC, days are the beach's, and the zone is saved and served."""
+    unix = lambda dt: int(dt.timestamp())  # noqa: E731
+    ts = [NOW + timedelta(hours=h) for h in range(24)]
+    la = ZoneInfo("America/Los_Angeles")
+    d = NOW.astimezone(la).date()
+    midnight = datetime(d.year, d.month, d.day, tzinfo=la)  # the beach's local midnight
+    payload = {
+        "timezone": "America/Los_Angeles",
+        "hourly": {"time": [unix(t) for t in ts], "precipitation_probability": [0] * 24,
+                   "wind_speed_10m": [5.0] * 24, "wind_direction_10m": [270.0] * 24,
+                   "wind_gusts_10m": [9.0] * 24, "weather_code": [0] * 24},
+        "daily": {"time": [unix(midnight)], "sunrise": [unix(midnight + timedelta(hours=5, minutes=48))],
+                  "sunset": [unix(midnight + timedelta(hours=20, minutes=9))]},
+    }
+    with respx.mock as router:
+        mock_all(router, forecast=httpx.Response(200, json=payload))
+        db, results = run_refresh(settings)
+        sent = router.routes[2].calls.last.request.url.params
+    assert sent["timezone"] == "auto" and sent["timeformat"] == "unixtime"
+    assert results["test-beach"]["weather"] is True
+    assert db.get_beach("test-beach")["timezone"] == "America/Los_Angeles"
+    sun = db.sun("test-beach", (d - timedelta(days=2)).isoformat(), (d + timedelta(days=2)).isoformat())
+    # Sunset at 8:09 PM in Los Angeles is the next day in UTC, but it's filed under the beach's own day.
+    utc = lambda dt: dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # noqa: E731
+    assert sun == [{"date": d.isoformat(), "sunrise": utc(midnight + timedelta(hours=5, minutes=48)),
+                    "sunset": utc(midnight + timedelta(hours=20, minutes=9))}]
+    assert sun[0]["sunset"][:10] != d.isoformat()
+    weather = db.weather("test-beach", ts[0].strftime("%Y-%m-%dT%H:%M:%SZ"), ts[-1].strftime("%Y-%m-%dT%H:%M:%SZ"))
+    assert weather[0]["time"] == ts[0].strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    client = TestClient(create_app(settings))
+    with client:
+        beaches = client.get("/beaches").json()
+    assert beaches[0]["timezone"] == "America/Los_Angeles"
+
+
+def test_unknown_time_zone_is_not_saved(settings):
+    payload = forecast_ok()
+    payload["timezone"] = "GMT"
+    with respx.mock as router:
+        mock_all(router, forecast=httpx.Response(200, json=payload))
+        db, _ = run_refresh(settings)
+    assert db.get_beach("test-beach")["timezone"] is None
+    assert sources.valid_timezone("Mars/Olympus") is None
+    assert sources.valid_timezone("America/Chicago") == "America/Chicago"
 
 
 def test_one_source_down_does_not_block_others(settings, caplog):

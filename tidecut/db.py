@@ -244,6 +244,9 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
     (1, "initial schema", _statements(SCHEMA)
         + [f"ALTER TABLE beaches ADD COLUMN {col} {ddl}" for col, ddl in BEACH_COLUMNS.items()]
         + ["CREATE INDEX IF NOT EXISTS beaches_lat ON beaches (latitude)"]),
+    # The beach's IANA time zone (e.g. America/New_York), from Open-Meteo, so phones and alerts
+    # can show the beach's own clock. NULL until the first weather download.
+    (2, "beach time zone", ["ALTER TABLE beaches ADD COLUMN timezone TEXT"]),
 ]
 
 
@@ -494,6 +497,11 @@ class Database:
                 upsert("daily_sun", ["beach_id", "date", "sunrise", "sunset", "fetched_at"], ["beach_id", "date"]),
                 [(beach_id, d["date"], d["sunrise"], d["sunset"], fetched_at) for d in daily],
             )
+
+    def set_beach_timezone(self, beach_id: str, tz: str) -> None:
+        with self.connect() as conn:
+            conn.execute("UPDATE beaches SET timezone=? WHERE id=? AND (timezone IS NULL OR timezone<>?)",
+                         (tz, beach_id, tz))
 
     def prune(self, older_than: str) -> None:
         """Drop rows older than a cutoff so the database doesn't grow forever."""

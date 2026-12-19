@@ -73,14 +73,30 @@ def _clock(dt: datetime) -> str:
     return dt.strftime("%I:%M %p").lstrip("0")
 
 
-def alert_message(beach_name: str, alert: StormAlert, tz: str | None) -> tuple[str, str]:
-    """Title and body, with times in the phone's time zone (UTC if unknown)."""
+def display_zone(phone_tz: str | None, beach_tz: str | None) -> tuple[str | None, bool]:
+    """Which zone to show times in, and whether to name it.
+
+    Times are on the beach's clock (what you'd read on a watch there). The zone is named when that
+    isn't the phone's zone, or when neither is known (then the times are UTC).
+    """
+    tz = beach_tz or phone_tz
+    return tz, tz is None or (beach_tz is not None and beach_tz != phone_tz)
+
+
+def _zone_label(dt: datetime, tz: str | None) -> str:
+    return dt.strftime("%Z") if tz else "UTC"
+
+
+def alert_message(beach_name: str, alert: StormAlert, phone_tz: str | None,
+                  beach_tz: str | None = None) -> tuple[str, str]:
+    """Title and body, with times on the beach's clock (the phone's zone, or UTC, if unknown)."""
+    tz, name_zone = display_zone(phone_tz, beach_tz)
     s = alert.storm
     peak_day = _local(s.peak_time, tz).strftime("%a")
     normal = f" ({s.peak_ft / alert.median_ft:.1f}x normal)" if alert.median_ft else ""
     start, end = _local(alert.window_start, tz), _local(alert.window_end, tz)
     low = _local(_t(alert.low.time), tz)
-    zone = "" if tz else " UTC"
+    zone = f" {_zone_label(start, tz)}" if name_zone else ""
     title = f"Storm surf at {beach_name}"
     body = (f"Surf builds to {s.peak_ft:.0f} ft{normal} by {peak_day}, then calms. "
             f"Best window: {start.strftime('%a')} {_clock(start)}–{_clock(end)}{zone} "
@@ -97,7 +113,7 @@ class StormAlerter:
         with self.db.connect() as conn:
             return [dict(r) for r in conn.execute(
                 """SELECT sb.user_id, sb.beach_id, sb.name, sb.facing_deg AS user_facing,
-                          b.facing_deg AS beach_facing, b.name AS beach_name
+                          b.facing_deg AS beach_facing, b.name AS beach_name, b.timezone AS beach_tz
                    FROM saved_beaches sb JOIN beaches b ON b.id = sb.beach_id
                    WHERE sb.storm_alerts = 1
                      AND sb.user_id IN (SELECT user_id FROM push_tokens)
@@ -132,16 +148,16 @@ class StormAlerter:
             alert = detections[key]
             if not alert or self._already_alerted(uid, bid, alert):
                 continue
-            if self._send(uid, bid, t["name"] or t["beach_name"], alert):
+            if self._send(uid, bid, t["name"] or t["beach_name"], alert, t["beach_tz"]):
                 sent.append({"user_id": uid, "beach_id": bid, "low_time": alert.low.time, "score": alert.low.score})
         return sent
 
-    def _send(self, user_id: str, beach_id: str, name: str, alert: StormAlert) -> bool:
+    def _send(self, user_id: str, beach_id: str, name: str, alert: StormAlert, beach_tz: str | None = None) -> bool:
         with self.db.connect() as conn:
             phones = [dict(r) for r in conn.execute("SELECT token, timezone FROM push_tokens WHERE user_id=?", (user_id,))]
         messages = []
         for p in phones:
-            title, body = alert_message(name, alert, p["timezone"])
+            title, body = alert_message(name, alert, p["timezone"], beach_tz)
             messages.append({"to": p["token"], "title": title, "body": body, "sound": "default",
                              "data": {"type": "storm_alert", "beachId": beach_id, "lowTime": alert.low.time}})
         try:

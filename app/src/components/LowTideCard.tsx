@@ -4,7 +4,11 @@ import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type 
 import type { ScoredLow } from '../lib/types';
 import { Card, ScoreBadge, usePalette } from './ui';
 
-export function LowTideCard({ low, units, highlight }: { low: ScoredLow; units: Units; highlight?: boolean }) {
+export function LowTideCard({ low, units, highlight, timeZone, zone }: {
+  low: ScoredLow; units: Units; highlight?: boolean;
+  /** The beach's IANA zone, and its short name when it differs from the phone's (e.g. "PST"). */
+  timeZone?: string | null; zone?: string | null;
+}) {
   const p = usePalette();
   const t = ms(low.time);
   return (
@@ -13,7 +17,7 @@ export function LowTideCard({ low, units, highlight }: { low: ScoredLow; units: 
         <ScoreBadge score={low.score} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: p.text }]}>
-            {formatDay(t)} · {formatTime(t)}
+            {formatDay(t, timeZone)} · {formatTime(t, timeZone)}{zone ? ` ${zone}` : ''}
           </Text>
           <Text style={{ color: p.muted }}>
             {scoreLabel(low.score)} · low tide {formatHeight(low.height_ft, units, 2)}

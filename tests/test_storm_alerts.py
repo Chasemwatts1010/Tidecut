@@ -131,6 +131,20 @@ def test_message_uses_the_phones_time_zone():
     assert "Thu 8:00 PM–12:00 AM UTC" in utc_body
 
 
+def test_message_uses_the_beachs_clock():
+    storm = Storm(NOW, NOW + timedelta(hours=24), 7.9, NOW + timedelta(hours=12))
+    alert = StormAlert(storm, 2.0, low(58, 8), 2.3)
+    # A phone in Florida, a beach in California: California times, labeled.
+    _, body = alert_message("Huntington", alert, "America/New_York", "America/Los_Angeles")
+    assert "Thu 12:00 PM–4:00 PM PST (low tide 2:00 PM" in body
+    # Same zone: no label.
+    _, body = alert_message("Vero Beach", alert, "America/New_York", "America/New_York")
+    assert "Thu 3:00 PM–7:00 PM (low tide" in body
+    # Phone zone unknown: the beach's clock, labeled.
+    _, body = alert_message("Vero Beach", alert, None, "America/New_York")
+    assert "3:00 PM–7:00 PM EST" in body
+
+
 # ---- the alert job ------------------------------------------------------------------------
 
 class FakePro:

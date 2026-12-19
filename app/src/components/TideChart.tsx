@@ -8,6 +8,7 @@ import {
   HOUR, M_TO_FT, daylightSpans, ms, scoreColor, tideCurve, type BestWindow, type Units,
 } from '../lib/forecast';
 import type { MarineHour, ScoredLow, SunDay, TidePoint } from '../lib/types';
+import { midnightsBetween, usableZone } from '../lib/zone';
 import { usePalette } from './ui';
 
 const PX_PER_HOUR = 6;      // ~144 px per day
@@ -28,10 +29,12 @@ interface Props {
   units: Units;
   now: number;
   days?: number;
+  /** The beach's IANA zone: day lines and labels follow the beach's calendar. */
+  timeZone?: string | null;
   onSelectLow?: (time: string) => void;
 }
 
-export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7, onSelectLow }: Props) {
+export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7, onSelectLow, timeZone }: Props) {
   const p = usePalette();
 
   const model = useMemo(() => {
@@ -75,19 +78,11 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
     }
 
     // Local midnights for day labels.
-    const midnights: number[] = [];
-    const d = new Date(start);
-    d.setHours(24, 0, 0, 0);
-    for (let t = d.getTime(); t < end; ) {
-      midnights.push(t);
-      const n = new Date(t);
-      n.setDate(n.getDate() + 1);
-      t = n.getTime();
-    }
+    const midnights = midnightsBetween(start, end, usableZone(timeZone));
 
     const tideTicks = [lo, (lo + hi) / 2, hi];
     return { start, end, width, x, yTide, line, area, surf, ySurf, surfTop, surfMax, nights, midnights, tideTicks };
-  }, [tides, marine, sun, units, now, days]);
+  }, [tides, marine, sun, units, now, days, timeZone]);
 
   const { x, yTide, ySurf, surfTop } = model;
   const visibleLows = lows.filter((l) => ms(l.time) >= model.start && ms(l.time) <= model.end);
@@ -110,7 +105,7 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
             <G key={t}>
               <Line x1={x(t)} x2={x(t)} y1={0} y2={HEIGHT - AXIS_H} stroke={p.border} strokeWidth={1} />
               <SvgText x={x(t) + 4} y={HEIGHT - 6} fontSize={11} fill={p.muted}>
-                {new Date(t).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
+                {new Date(t + HOUR).toLocaleDateString([], { weekday: 'short', day: 'numeric', timeZone: usableZone(timeZone) })}
               </SvgText>
             </G>
           ))}

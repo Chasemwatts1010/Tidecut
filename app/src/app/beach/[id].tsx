@@ -7,6 +7,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type Scr
 
 import { LowTideCard } from '../../components/LowTideCard';
 import { TideChart } from '../../components/TideChart';
+import { zoneLabel } from '../../lib/zone';
 import { Card, FreshnessBar, ScoreBadge, useNow, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
 import { facingLabel } from '../../lib/facing';
@@ -53,6 +54,12 @@ export default function BeachScreen() {
   const station = s?.detail.beach.station ?? null;
   const defaultFacing = s ? (s.detail.beach.facing_default_deg ?? s.detail.beach.facing_deg) : null;
   const facing = facingFor(id) ?? defaultFacing;
+  // The beach's own clock. `zone` names it ("PST") only when it differs from the phone's.
+  const tz = s?.detail.beach.timezone ?? null;
+  const zone = zoneLabel(tz, now);
+  const timesNote = zone
+    ? `Times are local to the beach (${zone}).`
+    : tz ? 'Times are local to the beach.' : 'Times are in your phone’s time zone.';
 
   return (
     <>
@@ -152,10 +159,10 @@ export default function BeachScreen() {
             <Text style={[styles.h2, { color: p.text }]}>Tide & surf, next 7 days</Text>
             <Card style={{ paddingHorizontal: 6 }}>
               <TideChart tides={s.detail.tides} marine={s.detail.marine_hourly} sun={s.detail.sun}
-                lows={[]} best={null} units={settings.units} now={now} />
+                lows={[]} best={null} units={settings.units} now={now} timeZone={tz} />
             </Card>
             <Text style={{ color: p.muted, fontSize: 12 }}>
-              Times are in your phone’s time zone. Scroll the chart sideways.
+              {timesNote} Scroll the chart sideways.
             </Text>
           </>
         ) : null}
@@ -168,12 +175,12 @@ export default function BeachScreen() {
                 <View style={styles.bestHead}>
                   <ScoreBadge score={view.best.low.score} size={56} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.bestDay, { color: p.text }]}>{formatDay(ms(view.best.low.time))}</Text>
+                    <Text style={[styles.bestDay, { color: p.text }]}>{formatDay(ms(view.best.low.time), tz)}</Text>
                     <Text style={[styles.bestTime, { color: p.text }]}>
-                      {formatTime(view.best.start)} – {formatTime(view.best.end)}
+                      {formatTime(view.best.start, tz)} – {formatTime(view.best.end, tz)}{zone ? ` ${zone}` : ''}
                     </Text>
                     <Text style={{ color: p.muted }}>
-                      {scoreLabel(view.best.low.score)} · low tide {formatTime(ms(view.best.low.time))},{' '}
+                      {scoreLabel(view.best.low.score)} · low tide {formatTime(ms(view.best.low.time), tz)},{' '}
                       {formatHeight(view.best.low.height_ft, settings.units, 2)}
                       {view.best.daylight === false ? ' · at night' : ''}
                     </Text>
@@ -202,6 +209,7 @@ export default function BeachScreen() {
                 best={view.best}
                 units={settings.units}
                 now={now}
+                timeZone={tz}
                 onSelectLow={(t) => {
                   const y = cardY.current[t];
                   if (y !== undefined) scrollRef.current?.scrollTo({ y: listY.current + y - 8, animated: true });
@@ -209,14 +217,15 @@ export default function BeachScreen() {
               />
             </Card>
             <Text style={{ color: p.muted, fontSize: 12 }}>
-              Times are in your phone’s time zone. Scroll the chart sideways; tap a score to jump to it below.
+              {timesNote} Scroll the chart sideways; tap a score to jump to it below.
             </Text>
 
             <Text style={[styles.h2, { color: p.text }]}>Every low tide ({view.lows.length})</Text>
             <View style={{ gap: 10 }} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
               {view.lows.map((l) => (
                 <View key={l.time} onLayout={(e) => (cardY.current[l.time] = e.nativeEvent.layout.y)}>
-                  <LowTideCard low={l} units={settings.units} highlight={view.best?.low.time === l.time} />
+                  <LowTideCard low={l} units={settings.units} highlight={view.best?.low.time === l.time}
+                    timeZone={tz} zone={zone} />
                 </View>
               ))}
             </View>

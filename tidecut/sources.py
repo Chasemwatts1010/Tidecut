@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import httpx
 
@@ -73,6 +74,24 @@ def _iso_z(naive: str) -> str:
     """'2026-11-30T05:00' or '2026-11-30 05:11' (UTC) -> '2026-11-30T05:00:00Z'."""
     dt = datetime.fromisoformat(naive.replace(" ", "T"))
     return dt.replace(tzinfo=None).isoformat(timespec="seconds") + "Z"
+
+
+def _when(v) -> str:
+    """An Open-Meteo time: unix seconds (timeformat=unixtime), or a naive UTC string."""
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return datetime.fromtimestamp(v, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return _iso_z(v)
+
+
+def valid_timezone(tz) -> str | None:
+    """An IANA zone name we can use, or None (Open-Meteo says 'GMT' when it can't tell)."""
+    if not isinstance(tz, str) or not tz or tz.upper() in ("GMT", "UTC"):
+        return None
+    try:
+        ZoneInfo(tz)
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+    return tz
 
 
 def _num(v):
@@ -165,7 +184,13 @@ async def fetch_marine(client: httpx.AsyncClient, beach: Beach, settings: Settin
 # ---- Open-Meteo forecast ----------------------------------------------------
 
 async def fetch_weather(client: httpx.AsyncClient, beach: Beach,
-                        settings: Settings) -> tuple[list[dict], list[dict]]:
+                        settings: Settings) -> tuple[list[dict], list[dict], str | None]:
+    """Hourly weather, sunrise/sunset per local day, and the beach's IANA time zone.
+
+    timezone=auto makes Open-Meteo use the beach's own zone (so each "day" of sunrise and sunset is
+    the beach's calendar day, and the response names the zone); timeformat=unixtime keeps every
+    time unambiguous, so we store them in UTC as before.
+    """
     hourly_fields = ["precipitation_probability", "wind_speed_10m", "wind_direction_10m",
                      "wind_gusts_10m", "weather_code"]
     params = {
@@ -175,20 +200,29 @@ async def fetch_weather(client: httpx.AsyncClient, beach: Beach,
         "daily": "sunrise,sunset",
         "forecast_days": settings.forecast_days + 1,  # +1: cover the full tide window
         "wind_speed_unit": "mph",
-        "timezone": "GMT",
+        "timezone": "auto",
+        "timeformat": "unixtime",
     }
     data = await _get_json(client, FORECAST_URL, params, source="Open-Meteo forecast", settings=settings)
+    tz = valid_timezone(data.get("timezone"))
     hourly = [{
-        "time": _iso_z(c["time"]),
+        "time": _when(c["time"]),
         "precip_probability_pct": _num(c["precipitation_probability"]),
         "wind_speed_mph": _num(c["wind_speed_10m"]),
         "wind_direction_deg": _num(c["wind_direction_10m"]),
         "wind_gusts_mph": _num(c["wind_gusts_10m"]),
         "weather_code": None if c["weather_code"] is None else int(c["weather_code"]),
     } for c in _columns(data, "hourly", hourly_fields, "Open-Meteo forecast")]
+
+    def day(v) -> str:
+        if isinstance(v, (int, float)) and not isinstance(v, bool):
+            # Unix time of local midnight: its date in the beach's zone.
+            return datetime.fromtimestamp(v, ZoneInfo(tz) if tz else timezone.utc).date().isoformat()
+        return str(v)[:10]
+
     daily = [{
-        "date": c["time"],
-        "sunrise": _iso_z(c["sunrise"]) if c["sunrise"] else None,
-        "sunset": _iso_z(c["sunset"]) if c["sunset"] else None,
+        "date": day(c["time"]),
+        "sunrise": _when(c["sunrise"]) if c["sunrise"] else None,
+        "sunset": _when(c["sunset"]) if c["sunset"] else None,
     } for c in _columns(data, "daily", ["sunrise", "sunset"], "Open-Meteo forecast")]
-    return hourly, daily
+    return hourly, daily, tz

@@ -46,8 +46,10 @@ async def _run_source(db: Database, beach: Beach, name: str, coro) -> bool:
         db.save_marine(beach.id, result, now)
         count = len(result)
     else:
-        hourly, daily = result
+        hourly, daily, tz = result
         db.save_weather(beach.id, hourly, daily, now)
+        if tz:
+            db.set_beach_timezone(beach.id, tz)
         count = len(hourly)
     db.record_success(beach.id, name, now)
     log.info("[%s] %s ok (%d rows)", beach.id, name, count)
