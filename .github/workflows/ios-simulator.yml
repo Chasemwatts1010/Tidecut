@@ -1,0 +1,135 @@
+# Builds the real iPhone app on a GitHub-hosted Mac, runs it in the iOS Simulator against a local
+# copy of the API, and saves screenshots of the main screens (artifact + docs/screenshots/ios).
+#
+# Runs when this file or the Maestro flow changes on a claude/ branch, or by hand (Actions tab ->
+# "iOS simulator screenshots" -> Run workflow). macOS minutes count 10x against the free quota,
+# so it does not run on every push.
+name: iOS simulator screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - .github/workflows/ios-simulator.yml
+      - app/.maestro/**
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TIDECUT_DB: ${{ github.workspace }}/ci.db
+      EXPO_PUBLIC_API_URL: http://localhost:8000
+      APP_VARIANT: preview
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use the newest Xcode on the runner
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - name: Start the API with fresh forecasts
+        run: |
+          pip install -r requirements.txt
+          python -m tidecut.jobs || echo "some sources failed; carrying on"
+          nohup uvicorn tidecut.api:create_app --factory --port 8000 > api.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:8000/beaches > /dev/null && break; sleep 2; done
+          curl -sf localhost:8000/beaches | head -c 300; echo
+
+      - name: Install app dependencies
+        working-directory: app
+        run: npm ci
+
+      - name: Generate the iOS project
+        working-directory: app
+        run: npx expo prebuild --platform ios --no-install && cd ios && pod install
+
+      - name: Build for the simulator (Release, JS bundled in)
+        working-directory: app/ios
+        run: |
+          WS=$(ls -d *.xcworkspace | head -1); SCHEME=${WS%.xcworkspace}
+          set -o pipefail
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Release \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build | tail -40
+          APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app | head -1)
+          echo "APP_PATH=$PWD/$APP" >> "$GITHUB_ENV"
+
+      - name: Boot an iPhone simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          ios=sorted([k for k in d if 'iOS' in k], key=lambda k: [int(x) for x in k.split('iOS-')[-1].split('-')])
+          for k in reversed(ios):
+              phones=[x for x in d[k] if x['name'].startswith('iPhone') and 'Pro' in x['name'] and 'Max' not in x['name']]
+              if phones: print(phones[-1]['udid']); break")
+          echo "SIM=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          xcrun simctl install "$UDID" "$APP_PATH"
+
+      - name: Walk through the screens
+        working-directory: app
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          export PATH="$PATH:$HOME/.maestro/bin"
+          mkdir -p shots
+          maestro --device "$SIM" test .maestro/screens.yaml || echo "MAESTRO_FAILED=1" >> "$GITHUB_ENV"
+
+      - name: Fallback screenshot if the walk-through stopped early
+        if: env.MAESTRO_FAILED == '1'
+        working-directory: app
+        run: |
+          mkdir -p shots
+          xcrun simctl launch "$SIM" app.tidecut || true
+          sleep 15
+          xcrun simctl io "$SIM" screenshot shots/99-where-it-stopped.png
+
+      - name: Save screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-screenshots
+          path: |
+            app/shots
+            api.log
+          if-no-files-found: warn
+
+      - name: Commit screenshots to the branch
+        if: always()
+        run: |
+          mkdir -p docs/screenshots/ios
+          cp app/shots/*.png docs/screenshots/ios/ 2>/dev/null || true
+          git add docs/screenshots/ios
+          if git diff --cached --quiet; then echo "no screenshots"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "iOS simulator screenshots from run ${{ github.run_id }}"
+          git push origin HEAD:${{ github.ref_name }}
+
+      - name: Fail if the walk-through failed
+        if: env.MAESTRO_FAILED == '1'
+        run: exit 1
