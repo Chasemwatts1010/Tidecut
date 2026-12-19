@@ -44,3 +44,12 @@ it('moves a phone off the old development default, but keeps an address the user
   await s.saveSettings({ ...s.DEFAULT_SETTINGS, backendUrl: 'http://192.168.1.20:8000' });
   expect((await s.loadSettings()).backendUrl).toBe('http://192.168.1.20:8000');
 });
+
+it('release builds use the hosted server, development builds the local one', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { pickDefaultServer, HOSTED_SERVER_URL } = require('./server');
+  expect(pickDefaultServer(undefined, false)).toBe(HOSTED_SERVER_URL);
+  expect(HOSTED_SERVER_URL).toBe('https://tidecut-api.onrender.com');
+  expect(pickDefaultServer('', true)).toBe('http://localhost:8000');
+  expect(pickDefaultServer(' https://api.tidecut.app/ ', false)).toBe('https://api.tidecut.app');
+});

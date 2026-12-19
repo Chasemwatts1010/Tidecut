@@ -49,14 +49,14 @@ Both documents are a starting point written from what the code does. Have them r
 
 ### 4. Point the app at the server
 
-Build the app with the API's URL:
+Release builds (the `preview` and `production` profiles in `app/eas.json`) already use `https://tidecut-api.onrender.com`; it's also the fallback in `app/src/lib/server.ts` for any non-development build. If Render added a suffix to your service's address, change it in both places. Development builds keep using `http://localhost:8000` unless you set:
 
 ```bash
 cd app
 echo 'EXPO_PUBLIC_API_URL=https://tidecut-api.onrender.com' >> .env.local
 ```
 
-For EAS builds, set the same variable in the build profile's `env` in `eas.json`. Phones then use the hosted server by default. **Settings → Server address** still lets you point a phone somewhere else, for example your computer during development. Once every build uses HTTPS, remove `NSAllowsArbitraryLoads` from `app.json`.
+**Settings → Server address** still lets you point a phone somewhere else. Only development builds may use plain `http://` addresses on your network (`app/app.config.js`); release builds need HTTPS. Shipping steps for the App Store are in `docs/APP_STORE.md`.
 
 ## Environment variables
 

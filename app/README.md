@@ -34,7 +34,7 @@ Sign in with Apple needs the "Sign In with Apple" capability on the app's identi
    npx expo start
    ```
 3. Install **Expo Go** from the App Store, then scan the QR code with the iPhone camera.
-4. In the app's **Settings**, set the backend address to your computer's address on Wi-Fi, e.g. `http://192.168.1.20:8000`, and tap **Test connection**. `localhost` only works in the iOS Simulator.
+4. In the app's **Settings**, set the backend address to your computer's address on Wi-Fi, e.g. `http://192.168.1.20:8000`, and tap **Test connection**. `localhost` only works in the iOS Simulator. Development builds default to `http://localhost:8000`; release builds default to the hosted server (`https://tidecut-api.onrender.com`). `EXPO_PUBLIC_API_URL` overrides both.
 
 Every native module the app uses except RevenueCat (maps, SVG, storage, network, camera, location, file system) is included in Expo Go. In Expo Go, RevenueCat runs in *Preview API Mode* and only simulates purchases. Real App Store purchases need a development build (see below).
 
