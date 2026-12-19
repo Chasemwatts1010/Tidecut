@@ -56,6 +56,7 @@ cd app && npx eas-cli submit --platform ios --latest
 > • Unlimited saved beaches
 > • Storm alerts: one notification when a storm has cut a beach and a good low tide follows
 > • Great window alerts: a heads-up the evening before a daylight low tide that scores 8 or more
+> • Personal insights: the scores, tides and surf your finds came at, and your best beaches
 > • Unlimited find scans
 >
 > Tidecut Pro is $39.99 a year with a 3-day free trial. Payment is charged to your Apple ID when you confirm after the trial. It renews automatically unless you turn it off at least 24 hours before the end of the period. Manage or cancel in your Apple ID settings.

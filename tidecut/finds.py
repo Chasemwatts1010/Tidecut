@@ -9,6 +9,7 @@ interrupted and retried, it overwrites the same row instead of duplicating it.
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 from datetime import datetime
@@ -19,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from .config import Settings
 from .db import Database, utcnow
+from .insights import update_find_conditions
 from .photos import PhotoStore
 
 log = logging.getLogger("tidecut.finds")
@@ -70,10 +72,15 @@ def _row_out(r: dict) -> dict:
     out = {k: r[k] for k in ("id", "kind", "found_at", "latitude", "longitude", "accuracy_m", "beach_id",
                              "depth_in", "detector_reading", "notes", "updated_at", "received_at")}
     out["has_photo"] = bool(r["photo_file"])
+    try:
+        out["conditions"] = json.loads(r["conditions"]) if r.get("conditions") else None
+    except ValueError:
+        out["conditions"] = None
     return out
 
 
-def create_finds_router(db: Database, settings: Settings, require_user, photos: PhotoStore) -> APIRouter:
+def create_finds_router(db: Database, settings: Settings, require_user, photos: PhotoStore,
+                        scoring_cfg: dict | None = None, medians: dict | None = None) -> APIRouter:
     router = APIRouter(prefix="/finds", tags=["finds"])
     max_bytes = int(settings.max_photo_mb * 1024 * 1024)
 
@@ -110,7 +117,12 @@ def create_finds_router(db: Database, settings: Settings, require_user, photos: 
                 (dev, fid, find.kind, find.found_at, find.latitude, find.longitude, find.accuracy_m,
                  find.beach_id, find.depth_in, find.detector_reading, find.notes, find.updated_at, utcnow()),
             )
+            moved = existing and (existing["found_at"] != find.found_at or existing["beach_id"] != find.beach_id)
+            if moved:
+                conn.execute("UPDATE finds SET conditions=NULL WHERE user_id=? AND id=?", (dev, fid))
         log.info("[%s] %s %s saved", dev[:8], find.kind, fid)
+        if scoring_cfg and (not existing or moved or not existing.get("conditions")):
+            update_find_conditions(db, dev, fid, scoring_cfg, medians)
         return _row_out(get_row(dev, fid))
 
     @router.put("/{find_id}/photo")

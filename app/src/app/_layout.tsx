@@ -29,6 +29,7 @@ export default function RootLayout() {
                 <Stack.Screen name="finds/[id]" options={{ title: '', headerBackTitle: 'Finds' }} />
                 <Stack.Screen name="scan/index" options={{ title: 'Identify a find', headerBackTitle: 'Back' }} />
                 <Stack.Screen name="scan/[id]" options={{ title: 'Scan result', headerBackTitle: 'Back' }} />
+                <Stack.Screen name="insights" options={{ title: 'Your insights', headerBackTitle: 'Finds' }} />
                 <Stack.Screen name="paywall" options={{ title: '', presentation: 'modal' }} />
                 <Stack.Screen name="share/find/[id]" options={{ title: 'Share', presentation: 'modal' }} />
                 <Stack.Screen name="share/beach/[id]" options={{ title: 'Share', presentation: 'modal' }} />

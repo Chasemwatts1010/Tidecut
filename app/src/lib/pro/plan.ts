@@ -11,6 +11,7 @@ export const PRO_FEATURES = [
   { icon: 'star', title: 'Unlimited beaches', text: 'Save every beach you hunt and see its scores and best window.' },
   { icon: 'sparkles', title: 'Unlimited find scans', text: 'Identify every find with Claude, with no monthly limit.' },
   { icon: 'thunderstorm', title: 'Storm alerts', text: 'A notification when storm surf builds at a saved beach, with the best calm low tide after it.' },
+  { icon: 'analytics', title: 'Personal insights', text: 'See the scores, tides and surf your finds came at, and your best beaches.' },
   { icon: 'notifications', title: 'Great window alerts', text: 'A heads-up the evening before a daylight low tide that scores 8 or more.' },
 ] as const;
 
@@ -21,13 +22,14 @@ export const FREE_FEATURES = [
   '3 find scans a month',
 ] as const;
 
-export type PaywallReason = 'beaches' | 'scores' | 'scans' | 'alerts' | 'settings';
+export type PaywallReason = 'beaches' | 'scores' | 'scans' | 'alerts' | 'insights' | 'settings';
 
 export const PAYWALL_HEADLINE: Record<PaywallReason, string> = {
   beaches: 'Save more than one beach with Pro',
   scores: 'See scores for every beach with Pro',
   scans: 'Get unlimited find scans with Pro',
   alerts: 'Get storm alerts with Pro',
+  insights: 'See your personal insights with Pro',
   settings: 'Tidecut Pro',
 };
 

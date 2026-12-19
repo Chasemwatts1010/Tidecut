@@ -266,6 +266,8 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             PRIMARY KEY (user_id, beach_id, day)
         )""",
     ]),
+    # Conditions when each find was made (insights.py), as JSON; NULL until worked out.
+    (4, "find conditions", ["ALTER TABLE finds ADD COLUMN conditions TEXT"]),
 ]
 
 

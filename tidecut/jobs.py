@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from .alerts import ExpoPush, StormAlerter
 from .great_window import GreatWindowAlerter
+from .insights import backfill_conditions
 from .beaches import ForecastCache
 from .config import Beach, Settings, beach_from_row, load_beaches
 from .db import Database
@@ -59,6 +60,14 @@ async def run_cycle(db: Database, settings: Settings, featured: list[Beach], sta
         result.refreshed = await refresh_all(db, [beach_from_row(r, medians.get(r["id"])) for r in due], settings)
     else:
         log.info("every beach is already fresh")
+
+    if alerter:  # the alerter carries the scoring config; finds from the last days get their conditions
+        try:
+            filled = await asyncio.to_thread(backfill_conditions, db, alerter.cfg, alerter.median_overrides)
+            if filled:
+                log.info("find conditions: %d filled in", filled)
+        except Exception:
+            log.exception("find conditions backfill failed")
 
     if alerter and settings.storm_alerts:
         try:

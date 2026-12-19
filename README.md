@@ -108,6 +108,7 @@ The app saves finds and marked spots on the phone first, then uploads them here 
 - **Finds belong to the signed-in account** (see [Accounts](#accounts)), so they follow the user to a new phone. Each account only ever sees its own.
 - **Uploads are safe to retry.** The phone picks each find's UUID, so a retried upload overwrites the same record instead of creating a duplicate. An older copy never overwrites a newer one; the comparison uses the phone's `updated_at`.
 - **Photos are checked.** They must be JPEG, PNG or HEIC, and the file contents must match the declared type. They are saved in the S3-compatible bucket set by `TIDECUT_S3_BUCKET` (Cloudflare R2 on Render; see [DEPLOY.md](DEPLOY.md)), or locally under `TIDECUT_PHOTOS` (default `photos/`, written atomically). If storage can't be reached, uploads answer 503 and the phone retries later.
+- **Conditions at the time** (`tidecut/insights.py`, for the app's Pro insights): when a find (not a marked spot) at a known beach is uploaded, the server works out from its stored forecasts the score of the nearest low tide within 6 hours (scored as it would have read then, with the user's facing), the hours from that low, the tide height, the biggest surf in the 72 hours before, and the surf and wind at the time. They're stored with the find and returned as `conditions` (or `null`). Forecast history is kept 14 days, so the cron job retries finds from the last 13 days that couldn't be worked out yet; older ones stay `null`. Changing a find's time or beach works them out again.
 
 ## Find scanner
 

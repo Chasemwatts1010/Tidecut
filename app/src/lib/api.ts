@@ -1,6 +1,6 @@
 // Talks to the Tidecut backend.
 
-import type { Find } from './finds/types';
+import type { Find, FindConditions } from './finds/types';
 import type { ScanContext, ScanImage, ScanQuota, ScanResult } from './scanner/types';
 import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary, PlaceResult, SpotLookup } from './types';
 
@@ -200,6 +200,8 @@ export interface RemoteFind {
   notes: string | null;
   updated_at: string;
   has_photo: boolean;
+  /** Conditions when it was found, worked out by the server (missing on older servers). */
+  conditions?: FindConditions | null;
 }
 
 export async function listFindsRemote(baseUrl: string, token: string): Promise<RemoteFind[]> {

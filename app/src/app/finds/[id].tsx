@@ -10,10 +10,13 @@ import { FindsMap } from '../../components/FindsMap';
 import { findSyncLabel } from '../../components/SyncBadge';
 import { Card, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
-import { formatDayTime, ms } from '../../lib/forecast';
+import { formatDayTime, formatHeight, ms } from '../../lib/forecast';
 import { useFinds } from '../../lib/finds/FindsContext';
 import { formatAccuracy, formatDepth } from '../../lib/finds/geo';
 import { photoUri } from '../../lib/finds/photos';
+import { lowTideOffset } from '../../lib/insights';
+import { openPaywall } from '../../lib/pro/openPaywall';
+import { usePro } from '../../lib/pro/ProContext';
 import { useKnownBeaches } from '../../lib/useOfflineData';
 
 export default function FindDetailScreen() {
@@ -21,6 +24,7 @@ export default function FindDetailScreen() {
   const p = usePalette();
   const { settings } = useAppState();
   const { get, update, remove, syncNow } = useFinds();
+  const { isPro } = usePro();
   const beaches = useKnownBeaches();
   const find = get(id);
   const [editing, setEditing] = useState(false);
@@ -68,6 +72,15 @@ export default function FindDetailScreen() {
     ['Depth', find.depthIn !== null ? formatDepth(find.depthIn, settings.units) : null],
     ['Detector', find.detectorReading],
   ];
+  // Conditions then (worked out by the server). Shown to Pro; free users see that they exist.
+  const c = find.conditions;
+  const condRows: [string, string | null][] = c ? [
+    ['Score', c.score !== null ? `${c.score}/10 (${lowTideOffset(c.hours_from_low) ?? 'nearest low tide'})` : null],
+    ['Tide', c.tide_ft !== null ? formatHeight(c.tide_ft, settings.units, 1) : null],
+    ['Surf', c.surf_ft !== null ? `${formatHeight(c.surf_ft, settings.units, 1)}${c.surf_peak_ft !== null
+      ? `, peak ${formatHeight(c.surf_peak_ft, settings.units, 0)} in the 3 days before` : ''}` : null],
+    ['Wind', c.wind_mph !== null ? `${c.wind_mph} mph` : null],
+  ] : [];
 
   return (
     <>
@@ -107,6 +120,22 @@ export default function FindDetailScreen() {
             </View>
           ))}
         </Card>
+
+        {!isSpot && condRows.some(([, v]) => v) ? (
+          <Card style={{ gap: 8 }}>
+            <Text style={{ color: p.text, fontWeight: '600', fontSize: 15 }}>Conditions then</Text>
+            {isPro ? condRows.filter(([, v]) => v).map(([k, v]) => (
+              <View key={k} style={styles.row}>
+                <Text style={[styles.key, { color: p.muted }]}>{k}</Text>
+                <Text style={[styles.value, { color: p.text }]}>{v}</Text>
+              </View>
+            )) : (
+              <Pressable onPress={() => openPaywall('insights')} accessibilityRole="button">
+                <Text style={{ color: p.accent }}>See the score, tide and surf this find came at with Tidecut Pro</Text>
+              </Pressable>
+            )}
+          </Card>
+        ) : null}
 
         <Card style={{ gap: 8 }}>
           <View style={styles.rowBetween}>

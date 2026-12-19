@@ -148,7 +148,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app.state.window_alerter = GreatWindowAlerter(db, scoring_cfg, pro, push, overrides)
     app.include_router(create_accounts_router(accounts))
     app.include_router(create_legal_router(settings))
-    app.include_router(create_finds_router(db, settings, accounts.require_user, photos))
+    app.include_router(create_finds_router(db, settings, accounts.require_user, photos, scoring_cfg, overrides))
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))
     # Before /beaches/{beach_id}, so /beaches/lookup isn't read as a beach id.
     app.include_router(create_beaches_router(db, settings, stations, cache, geocoder, coastline,

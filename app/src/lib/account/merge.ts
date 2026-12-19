@@ -23,7 +23,13 @@ function fromRemote(r: RemoteFind, photoFile: string | null): Find {
     photoFile,
     updatedAt: r.updated_at,
     sync: { data: 'synced', photo: r.has_photo ? 'synced' : 'none', lastError: null },
+    conditions: r.conditions ?? null,
   };
+}
+
+/** The server works out a find's conditions; take them even when this phone's copy of the find wins. */
+function withConditions(l: Find, r: RemoteFind): Find {
+  return r.conditions !== undefined && r.conditions !== null ? { ...l, conditions: r.conditions } : l;
 }
 
 /**
@@ -45,7 +51,7 @@ export function mergeFinds(local: Find[], remote: RemoteFind[]): { list: Find[];
     }
     byId.delete(l.id);
     if (pending || time(l.updatedAt) >= time(r.updated_at)) {
-      list.push(l);
+      list.push(withConditions(l, r));
       continue;
     }
     list.push(fromRemote(r, l.photoFile));

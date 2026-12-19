@@ -1,0 +1,165 @@
+// Personal insights (Tidecut Pro): the conditions your finds came at, your best beaches, finds by score.
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Stack, router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
+
+import { Card, usePalette, type Palette } from '../components/ui';
+import { useFinds } from '../lib/finds/FindsContext';
+import { computeInsights, MIN_FINDS } from '../lib/insights';
+import { openPaywall } from '../lib/pro/openPaywall';
+import { usePro } from '../lib/pro/ProContext';
+import { useKnownBeaches } from '../lib/useOfflineData';
+
+export default function InsightsScreen() {
+  const p = usePalette();
+  const { isPro } = usePro();
+  const { finds } = useFinds();
+  const beaches = useKnownBeaches();
+  const r = computeInsights(finds, (id) => beaches.find((b) => b.id === id)?.name);
+
+  return (
+    <>
+      <Stack.Screen options={{ title: 'Your insights' }} />
+      <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
+        {!isPro ? (
+          <Card style={{ gap: 10 }}>
+            <Text style={[styles.h2, { color: p.text }]}>See what your finds have in common</Text>
+            <Text style={{ color: p.muted }}>
+              Tidecut Pro shows the score, tide and surf each find came at, sums up the conditions you do best in, and
+              ranks your most productive beaches.
+            </Text>
+            <Pressable onPress={() => openPaywall('insights')} accessibilityRole="button"
+              style={[styles.button, { backgroundColor: p.accent }]}>
+              <Text style={styles.buttonText}>See insights with Pro</Text>
+            </Pressable>
+          </Card>
+        ) : !r.ready ? (
+          <Card style={{ gap: 8, alignItems: 'center', paddingVertical: 24 }}>
+            <Ionicons name="analytics-outline" size={40} color={p.accent} />
+            <Text style={[styles.h2, { color: p.text, textAlign: 'center' }]}>
+              {r.finds === 0 ? 'Your insights start with your first find' : `${r.needed} more ${r.needed === 1 ? 'find' : 'finds'} to go`}
+            </Text>
+            <Text style={{ color: p.muted, textAlign: 'center' }}>
+              Log {MIN_FINDS} finds and Tidecut will show the scores, tides and surf you find things in, and your best
+              beaches. You’ve logged {r.finds} so far. Happy hunting!
+            </Text>
+            <Pressable onPress={() => router.push('/finds/new')} accessibilityRole="button"
+              style={[styles.button, { backgroundColor: p.accent, alignSelf: 'stretch' }]}>
+              <Text style={styles.buttonText}>Log a find</Text>
+            </Pressable>
+          </Card>
+        ) : (
+          <>
+            <Card style={{ gap: 6 }}>
+              <Text style={[styles.kicker, { color: p.accent }]}>YOUR BEST CONDITIONS</Text>
+              <Text style={[styles.headline, { color: p.text }]}>
+                {r.headline ?? 'Conditions are still being worked out for your finds.'}
+              </Text>
+              {r.avgHoursFromLow !== null ? (
+                <Text style={{ color: p.muted }}>On average you find things {r.avgHoursFromLow} h from low tide.</Text>
+              ) : null}
+              {r.afterBigSurf ? (
+                <Text style={{ color: p.muted }}>
+                  {r.afterBigSurf} of your {r.finds} finds came after big surf (6 ft or more in the 3 days before).
+                </Text>
+              ) : null}
+              {r.known < r.finds ? (
+                <Text style={{ color: p.muted, fontSize: 12 }}>
+                  Conditions are known for {r.known} of {r.finds} finds. Finds older than two weeks when first
+                  uploaded, or not at a beach, don’t have them.
+                </Text>
+              ) : null}
+            </Card>
+
+            <Text style={[styles.h2, { color: p.text }]}>Finds by score</Text>
+            <Card>
+              <ScoreBars counts={r.byScore} p={p} />
+            </Card>
+
+            <Text style={[styles.h2, { color: p.text }]}>Most productive beaches</Text>
+            <Card style={{ gap: 0, paddingVertical: 4 }}>
+              {r.beaches.map((b, i) => (
+                <View key={b.beachId ?? 'none'} style={[styles.beachRow,
+                  i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: p.border }]}>
+                  <Text style={[styles.rank, { color: p.muted }]}>{i + 1}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ color: p.text, fontWeight: '600', fontSize: 16 }}>{b.name}</Text>
+                    <Text style={{ color: p.muted }}>
+                      {b.finds} {b.finds === 1 ? 'find' : 'finds'}
+                      {b.avgScore !== null ? ` · average score ${b.avgScore}` : ''}
+                    </Text>
+                  </View>
+                </View>
+              ))}
+            </Card>
+          </>
+        )}
+      </ScrollView>
+    </>
+  );
+}
+
+/** One series, so one hue (no legend); thin bars, rounded at the top only; tap a bar for its count. */
+function ScoreBars({ counts, p }: { counts: number[]; p: Palette }) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const W = 320, H = 170, LEFT = 8, BOTTOM = 22, TOP = 18;
+  const max = Math.max(1, ...counts);
+  const slot = (W - LEFT) / 10;
+  const barW = slot - 2 * 4; // 4px each side: wider than the 2px minimum gap
+  const plotH = H - BOTTOM - TOP;
+  const top = counts.indexOf(max);
+  const focus = picked ?? top;
+
+  function bar(i: number) {
+    const h = counts[i] ? Math.max(3, (counts[i] / max) * plotH) : 0;
+    const x = LEFT + i * slot + 4, y = H - BOTTOM - h, r = Math.min(4, barW / 2, h);
+    // Rounded top corners, square base anchored to the baseline.
+    return `M${x},${H - BOTTOM} V${y + r} Q${x},${y} ${x + r},${y} H${x + barW - r} Q${x + barW},${y} ${x + barW},${y + r} V${H - BOTTOM} Z`;
+  }
+
+  return (
+    <View style={{ gap: 6 }}>
+      <Text style={{ color: p.muted, fontSize: 13 }} accessibilityLiveRegion="polite">
+        {counts[focus]} {counts[focus] === 1 ? 'find' : 'finds'} at score {focus + 1}
+        {picked === null ? ' (your most common)' : ''}. Tap a bar to see its count.
+      </Text>
+      <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} accessibilityLabel={
+        `Finds by score: ${counts.map((c, i) => `${i + 1}: ${c}`).join(', ')}`}>
+        <Line x1={LEFT} x2={W} y1={H - BOTTOM} y2={H - BOTTOM} stroke={p.border} strokeWidth={1} />
+        {counts.map((c, i) => (
+          <Path key={`b${i}`} d={bar(i)} fill={p.accent} opacity={picked === null || picked === i ? 1 : 0.45} />
+        ))}
+        {counts[focus] ? (
+          <SvgText x={LEFT + focus * slot + slot / 2} y={H - BOTTOM - (counts[focus] / max) * plotH - 5}
+            fontSize={12} fontWeight="600" fill={p.text} textAnchor="middle">{counts[focus]}</SvgText>
+        ) : null}
+        {counts.map((_, i) => (
+          <SvgText key={`l${i}`} x={LEFT + i * slot + slot / 2} y={H - 6} fontSize={11} fill={p.muted}
+            textAnchor="middle">{i + 1}</SvgText>
+        ))}
+      </Svg>
+      {/* Hit targets: the whole column, taller and wider than the bar. */}
+      <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', marginLeft: `${(LEFT / W) * 100}%`, top: 24 }]}>
+        {counts.map((c, i) => (
+          <Pressable key={i} style={{ flex: 1 }} onPress={() => setPicked(picked === i ? null : i)}
+            accessibilityRole="button" accessibilityLabel={`Score ${i + 1}: ${c} ${c === 1 ? 'find' : 'finds'}`} />
+        ))}
+      </View>
+      <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>Score of the nearest low tide</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: { padding: 16, gap: 10, paddingBottom: 40 },
+  h2: { fontSize: 18, fontWeight: '700', marginTop: 6 },
+  kicker: { fontSize: 12, fontWeight: '700', letterSpacing: 1 },
+  headline: { fontSize: 20, fontWeight: '700', lineHeight: 26 },
+  button: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 6 },
+  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  beachRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  rank: { fontSize: 18, fontWeight: '700', width: 20, textAlign: 'center' },
+});

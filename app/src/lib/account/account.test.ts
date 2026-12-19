@@ -57,6 +57,17 @@ describe('merging finds with the account', () => {
     expect(download).toEqual(['a']);
   });
 
+  it('takes the conditions the server worked out, even when the phone’s copy wins', () => {
+    const conditions = { score: 8, low_time: '2026-12-01T09:30:00Z', hours_from_low: 0.5, tide_ft: 0.4,
+      surf_peak_ft: 7, surf_ft: 3, wind_mph: 10 };
+    const { list } = mergeFinds([local('a')], [remote('a', { conditions })]);
+    expect(list[0].notes).toBe('phone');
+    expect(list[0].conditions).toEqual(conditions);
+    // An older server sends none: what the phone had stays.
+    const kept = mergeFinds([local('b', { conditions })], [remote('b')]).list[0];
+    expect(kept.conditions).toEqual(conditions);
+  });
+
   it('keeps changes that haven’t uploaded yet, even if the account’s copy is newer', () => {
     const l = local('a', { notes: 'edited offline' }, { data: 'pending' });
     const { list } = mergeFinds([l], [remote('a', { updated_at: '2026-12-02T00:00:00Z' })]);

@@ -13,6 +13,7 @@ import { formatDayTime, ms } from '../../lib/forecast';
 import { newFindId, useFinds } from '../../lib/finds/FindsContext';
 import { formatAccuracy, formatDepth, nearestBeach } from '../../lib/finds/geo';
 import { getPosition } from '../../lib/finds/location';
+import { usePro } from '../../lib/pro/ProContext';
 import { photoUri } from '../../lib/finds/photos';
 import type { Find } from '../../lib/finds/types';
 import { useKnownBeaches } from '../../lib/useOfflineData';
@@ -21,6 +22,7 @@ export default function FindsScreen() {
   const p = usePalette();
   const { settings } = useAppState();
   const { finds, add } = useFinds();
+  const { isPro } = usePro();
   const beaches = useKnownBeaches();
   const [marking, setMarking] = useState(false);
   const [notice, setNotice] = useState<{ ok: boolean; text: string; id?: string } | null>(null);
@@ -75,6 +77,13 @@ export default function FindsScreen() {
         style={[styles.identify, { borderColor: p.border, backgroundColor: p.card }]}>
         <Ionicons name="search" size={18} color={p.accent} />
         <Text style={{ color: p.text, fontWeight: '600', flex: 1 }}>Identify a find from photos</Text>
+        <Ionicons name="chevron-forward" size={18} color={p.muted} />
+      </Pressable>
+      <Pressable onPress={() => router.push('/insights')} accessibilityRole="button"
+        style={[styles.identify, { borderColor: p.border, backgroundColor: p.card }]}>
+        <Ionicons name="analytics-outline" size={18} color={p.accent} />
+        <Text style={{ color: p.text, fontWeight: '600', flex: 1 }}>Your insights</Text>
+        {!isPro ? <Ionicons name="lock-closed" size={14} color={p.muted} /> : null}
         <Ionicons name="chevron-forward" size={18} color={p.muted} />
       </Pressable>
 
