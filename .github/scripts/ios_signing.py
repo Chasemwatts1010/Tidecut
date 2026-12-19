@@ -84,7 +84,7 @@ def find_or_register_bundle(api, identifier, name):
 
 def enable_capabilities(api, bundle_id):
     have = {c["attributes"]["capabilityType"]
-            for c in api.call("GET", f"/bundleIds/{bundle_id}/bundleIdCapabilities?limit=200").get("data", [])}
+            for c in api.call("GET", f"/bundleIds/{bundle_id}/bundleIdCapabilities").get("data", [])}
     wanted = {
         "PUSH_NOTIFICATIONS": None,
         "APPLE_ID_AUTH": [{"key": "APPLE_ID_AUTH_APP_CONSENT", "options": [{"key": "PRIMARY_APP_CONSENT"}]}],
@@ -177,7 +177,7 @@ def save_certificate(state_dir, key_p8, cert_id, key):
 
 
 def make_profile(api, bundle_id, cert_id):
-    existing = api.call("GET", f"/bundleIds/{bundle_id}/profiles?limit=200").get("data", [])
+    existing = api.call("GET", f"/bundleIds/{bundle_id}/profiles").get("data", [])
     for p in existing:
         if p["attributes"]["name"] == PROFILE_NAME:
             api.call("DELETE", f"/profiles/{p['id']}")
