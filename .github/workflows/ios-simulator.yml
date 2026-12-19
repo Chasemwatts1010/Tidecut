@@ -63,7 +63,7 @@ jobs:
 
       - name: Generate the iOS project
         working-directory: app
-        run: npx expo prebuild --platform ios --no-install && cd ios && pod install
+        run: npx expo prebuild --platform ios --no-install && cd ios && pod install --repo-update
 
       - name: Build for the simulator (Release, JS bundled in)
         working-directory: app/ios
