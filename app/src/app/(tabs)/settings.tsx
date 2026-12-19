@@ -208,7 +208,7 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 8, paddingBottom: 40 },
-  section: { fontSize: 12, fontWeight: '600', marginTop: 12, marginLeft: 4 },
+  section: { fontSize: 12, fontWeight: '800', letterSpacing: 1, marginTop: 14, marginLeft: 4 },
   label: { fontSize: 16 },
   input: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 16 },
   button: { borderRadius: 8, padding: 12, alignItems: 'center' },

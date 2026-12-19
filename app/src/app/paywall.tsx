@@ -67,7 +67,7 @@ export default function PaywallScreen() {
           title: '',
           headerLeft: () => (
             <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={26} color={p.text} />
+              <Ionicons name="close" size={26} color={p.onBrand} />
             </Pressable>
           ),
         }}

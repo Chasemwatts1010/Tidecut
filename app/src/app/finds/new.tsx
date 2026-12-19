@@ -138,7 +138,7 @@ export default function NewFindScreen() {
           title: 'Log a find',
           headerRight: () => (
             <Pressable onPress={save} disabled={!canSave} hitSlop={10} accessibilityRole="button">
-              <Text style={{ color: canSave ? p.accent : p.muted, fontSize: 17, fontWeight: '700' }}>
+              <Text style={{ color: canSave ? p.sand : p.onBrandMuted, fontSize: 17, fontWeight: '700' }}>
                 {saving ? 'Saving…' : 'Save'}
               </Text>
             </Pressable>

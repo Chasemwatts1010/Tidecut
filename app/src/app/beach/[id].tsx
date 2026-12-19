@@ -68,7 +68,7 @@ export default function BeachScreen() {
           title: name,
           headerRight: () => (
             <Pressable onPress={() => toggleSaved(id, info)} hitSlop={10} accessibilityRole="button">
-              <Text style={{ color: p.accent, fontSize: 16, fontWeight: '600' }}>{isSaved(id) ? 'Saved ★' : 'Save ☆'}</Text>
+              <Text style={{ color: isSaved(id) ? p.sand : p.onBrand, fontSize: 16, fontWeight: '700' }}>{isSaved(id) ? 'Saved ★' : 'Save ☆'}</Text>
             </Pressable>
           ),
         }}
@@ -171,35 +171,38 @@ export default function BeachScreen() {
           <>
             <Text style={[styles.h2, { color: p.text }]}>Best window this week</Text>
             {view.best ? (
-              <Card style={{ borderColor: p.accent, borderWidth: 2 }}>
+              <View style={[styles.hero, { backgroundColor: p.brand }]}>
                 <View style={styles.bestHead}>
-                  <ScoreBadge score={view.best.low.score} size={56} />
+                  <ScoreBadge score={view.best.low.score} size={64} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.bestDay, { color: p.text }]}>{formatDay(ms(view.best.low.time), tz)}</Text>
-                    <Text style={[styles.bestTime, { color: p.text }]}>
-                      {formatTime(view.best.start, tz)} – {formatTime(view.best.end, tz)}{zone ? ` ${zone}` : ''}
-                    </Text>
-                    <Text style={{ color: p.muted }}>
-                      {scoreLabel(view.best.low.score)} · low tide {formatTime(ms(view.best.low.time), tz)},{' '}
-                      {formatHeight(view.best.low.height_ft, settings.units, 2)}
-                      {view.best.daylight === false ? ' · at night' : ''}
-                    </Text>
+                    <Text style={[styles.heroLabel, { color: p.sand }]}>{scoreLabel(view.best.low.score).toUpperCase()}</Text>
+                    <Text style={[styles.bestDay, { color: p.onBrand }]}>{formatDay(ms(view.best.low.time), tz)}</Text>
                   </View>
                 </View>
-                <View style={{ marginTop: 10, gap: 4 }}>
+                <Text style={[styles.bestTime, { color: p.onBrand }]}>
+                  {formatTime(view.best.start, tz)} – {formatTime(view.best.end, tz)}{zone ? ` ${zone}` : ''}
+                </Text>
+                <Text style={{ color: p.onBrandMuted }}>
+                  Low tide {formatTime(ms(view.best.low.time), tz)}, {formatHeight(view.best.low.height_ft, settings.units, 2)}
+                  {view.best.daylight === false ? ' · at night' : ''}
+                </Text>
+                <View style={[styles.heroReasons, { borderColor: 'rgba(255,255,255,0.14)' }]}>
                   {view.best.low.reasons.map((r, i) => (
-                    <Text key={i} style={{ color: p.text }}>• {splitReason(r).text}</Text>
+                    <View key={i} style={styles.heroReason}>
+                      <Ionicons name="checkmark-circle" size={16} color={p.sand} style={{ marginTop: 2 }} />
+                      <Text style={{ color: p.onBrand, flex: 1, lineHeight: 20 }}>{splitReason(r).text}</Text>
+                    </View>
                   ))}
                 </View>
                 <Pressable onPress={() => router.push({ pathname: '/share/beach/[id]', params: { id } })}
-                  accessibilityRole="button" style={styles.shareRow}>
-                  <Ionicons name="share-outline" size={18} color={p.accent} />
-                  <Text style={{ color: p.accent, fontWeight: '600' }}>Share this window</Text>
+                  accessibilityRole="button" style={[styles.heroShare, { backgroundColor: 'rgba(255,255,255,0.12)' }]}>
+                  <Ionicons name="share-outline" size={18} color={p.onBrand} />
+                  <Text style={{ color: p.onBrand, fontWeight: '700' }}>Share this window</Text>
                 </Pressable>
                 {settings.daylightOnly && view.best.daylight === false ? (
-                  <Text style={{ color: p.muted, marginTop: 8, fontSize: 12 }}>No daylight low tides this week, so this one is at night.</Text>
+                  <Text style={{ color: p.onBrandMuted, marginTop: 8, fontSize: 12 }}>No daylight low tides this week, so this one is at night.</Text>
                 ) : null}
-              </Card>
+              </View>
             ) : (
               <Card><Text style={{ color: p.muted }}>No upcoming low tides in this forecast. Pull down to refresh.</Text></Card>
             )}
@@ -242,13 +245,19 @@ export default function BeachScreen() {
 }
 
 const styles = StyleSheet.create({
-  shareRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12, alignSelf: 'flex-start' },
   content: { padding: 16, gap: 12, paddingBottom: 40 },
-  h2: { fontSize: 18, fontWeight: '700', marginTop: 6 },
+  h2: { fontSize: 19, fontWeight: '800', marginTop: 8 },
   warn: { padding: 10, borderRadius: 10, gap: 4 },
   bestHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  bestDay: { fontSize: 15, fontWeight: '600' },
-  bestTime: { fontSize: 22, fontWeight: '700' },
+  bestDay: { fontSize: 20, fontWeight: '800' },
+  bestTime: { fontSize: 28, fontWeight: '800', marginTop: 16, letterSpacing: -0.5 },
+  hero: { borderRadius: 20, padding: 20, shadowColor: '#0B3B66', shadowOpacity: 0.25, shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 }, elevation: 4 },
+  heroLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
+  heroReasons: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, gap: 8 },
+  heroReason: { flexDirection: 'row', gap: 8 },
+  heroShare: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, marginTop: 16,
+    paddingVertical: 12, borderRadius: 12 },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   lockTitle: { fontSize: 16, fontWeight: '700', flex: 1 },
   lockButton: { borderRadius: 10, paddingVertical: 12, alignItems: 'center' },

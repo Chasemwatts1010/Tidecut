@@ -89,7 +89,7 @@ export default function FindDetailScreen() {
         headerRight: isSpot ? undefined : () => (
           <Pressable onPress={() => router.push({ pathname: '/share/find/[id]', params: { id: find.id } })}
             hitSlop={10} accessibilityRole="button" accessibilityLabel="Share this find">
-            <Ionicons name="share-outline" size={22} color={p.accent} />
+            <Ionicons name="share-outline" size={22} color={p.onBrand} />
           </Pressable>
         ),
       }} />

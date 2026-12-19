@@ -169,7 +169,7 @@ const styles = StyleSheet.create({
   primaryText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   secondary: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 10, borderWidth: 1.5 },
   secondaryText: { fontWeight: '700', fontSize: 16 },
-  identify: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 10, padding: 12, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
+  identify: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 10, padding: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },
   list: { padding: 16, gap: 10, paddingBottom: 32 },
   notice: { padding: 10, borderRadius: 10, borderWidth: StyleSheet.hairlineWidth },
   filters: { flexDirection: 'row', gap: 8 },

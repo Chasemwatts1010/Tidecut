@@ -188,7 +188,9 @@ export default function BeachesScreen() {
           renderItem={({ item }) => (
             <Pressable onPress={() => open(item.id)} accessibilityRole="button">
               <Card style={styles.row}>
-                <Ionicons name="star" size={18} color="#d9a520" />
+                <View style={[styles.rowIcon, { backgroundColor: p.accentSoft }]}>
+                  <Ionicons name="water" size={18} color={p.accent} />
+                </View>
                 <Text style={[styles.rowText, { color: p.text }]}>{item.name}</Text>
                 {scoresUnlocked(isPro, saved, item.id) ? null : (
                   <Ionicons name="lock-closed" size={16} color={p.muted} accessibilityLabel="Scores need Tidecut Pro" />
@@ -208,7 +210,7 @@ export default function BeachesScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 12, marginBottom: 8, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, minHeight: 44 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 12, marginBottom: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, minHeight: 46 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 10 },
   results: { marginHorizontal: 12, marginBottom: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
@@ -218,7 +220,8 @@ const styles = StyleSheet.create({
   selected: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 17, fontWeight: '600' },
   button: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5 },
-  heading: { fontSize: 17, fontWeight: '700', marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
-  rowText: { flex: 1, fontSize: 16 },
+  heading: { fontSize: 19, fontWeight: '800', marginTop: 6 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  rowIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, fontSize: 16, fontWeight: '600' },
 });

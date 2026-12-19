@@ -53,26 +53,26 @@ export default function InsightsScreen() {
           </Card>
         ) : (
           <>
-            <Card style={{ gap: 6 }}>
-              <Text style={[styles.kicker, { color: p.accent }]}>YOUR BEST CONDITIONS</Text>
-              <Text style={[styles.headline, { color: p.text }]}>
+            <View style={[styles.hero, { backgroundColor: p.brand }]}>
+              <Text style={[styles.kicker, { color: p.sand }]}>YOUR BEST CONDITIONS</Text>
+              <Text style={[styles.headline, { color: p.onBrand }]}>
                 {r.headline ?? 'Conditions are still being worked out for your finds.'}
               </Text>
               {r.avgHoursFromLow !== null ? (
-                <Text style={{ color: p.muted }}>On average you find things {r.avgHoursFromLow} h from low tide.</Text>
+                <Text style={{ color: p.onBrandMuted }}>On average you find things {r.avgHoursFromLow} h from low tide.</Text>
               ) : null}
               {r.afterBigSurf ? (
-                <Text style={{ color: p.muted }}>
+                <Text style={{ color: p.onBrandMuted }}>
                   {r.afterBigSurf} of your {r.finds} finds came after big surf (6 ft or more in the 3 days before).
                 </Text>
               ) : null}
               {r.known < r.finds ? (
-                <Text style={{ color: p.muted, fontSize: 12 }}>
+                <Text style={{ color: p.onBrandMuted, fontSize: 12, marginTop: 4 }}>
                   Conditions are known for {r.known} of {r.finds} finds. Finds older than two weeks when first
                   uploaded, or not at a beach, don’t have them.
                 </Text>
               ) : null}
-            </Card>
+            </View>
 
             <Text style={[styles.h2, { color: p.text }]}>Finds by score</Text>
             <Card>
@@ -161,9 +161,11 @@ function ScoreBars({ counts, p }: { counts: number[]; p: Palette }) {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 10, paddingBottom: 40 },
-  h2: { fontSize: 18, fontWeight: '700', marginTop: 6 },
+  h2: { fontSize: 19, fontWeight: '800', marginTop: 8 },
   kicker: { fontSize: 12, fontWeight: '700', letterSpacing: 1 },
-  headline: { fontSize: 20, fontWeight: '700', lineHeight: 26 },
+  headline: { fontSize: 22, fontWeight: '800', lineHeight: 28 },
+  hero: { borderRadius: 20, padding: 20, gap: 8, shadowColor: '#0B3B66', shadowOpacity: 0.25, shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   button: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 6 },
   buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
   beachRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },

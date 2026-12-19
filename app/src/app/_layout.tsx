@@ -2,6 +2,8 @@ import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, useColorScheme } from 'react-native';
 
+import { usePalette } from '../components/ui';
+
 import { NotificationRouter } from '../components/NotificationRouter';
 import { AccountSync } from '../lib/account/AccountSync';
 import { AuthProvider } from '../lib/account/AuthContext';
@@ -11,16 +13,25 @@ import { ProProvider } from '../lib/pro/ProContext';
 
 export default function RootLayout() {
   const dark = useColorScheme() === 'dark';
+  const p = usePalette();
+  const base = dark ? DarkTheme : DefaultTheme;
+  const theme = { ...base, colors: { ...base.colors, primary: p.accent, background: p.bg, card: p.card, text: p.text, border: p.border } };
   return (
-    <ThemeProvider value={dark ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={theme}>
       <AppStateProvider>
         <AuthProvider>
           <ProProvider>
             <FindsProvider>
-              <StatusBar style="auto" />
+              <StatusBar style="light" />
               <AccountSync />
               {Platform.OS !== 'web' ? <NotificationRouter /> : null}
-              <Stack>
+              <Stack screenOptions={{
+                headerStyle: { backgroundColor: p.brand },
+                headerTintColor: p.onBrand,
+                headerTitleStyle: { fontWeight: '700' },
+                headerShadowVisible: false,
+                contentStyle: { backgroundColor: p.bg },
+              }}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: 'Beaches' }} />
                 <Stack.Screen name="beach/new" options={{ title: 'Add a beach', presentation: 'modal' }} />
