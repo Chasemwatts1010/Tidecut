@@ -40,3 +40,7 @@ yarn-error.*
 /ios
 /android
 .claude/
+
+# Signing files the TestFlight workflow makes for each build
+credentials.json
+ci-signing/

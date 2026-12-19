@@ -93,5 +93,43 @@ jobs:
           npx --yes eas-cli@latest env:create --name EXPO_PUBLIC_REVENUECAT_IOS_KEY --value "$RC_KEY" \
             --environment production --visibility plaintext --force --non-interactive
 
+      # EAS can only create Apple signing files in an interactive session, so we make
+      # them with the App Store Connect API and give them to eas build as local
+      # credentials. The certificate is kept in the Actions cache (its private key
+      # encrypted with the API key) so later runs reuse it.
+      - name: Restore the saved signing certificate
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.tidecut-signing
+          key: ios-signing-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ios-signing-
+
+      - name: Make the iPhone signing files
+        working-directory: .
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APP_DIR: app
+        run: |
+          python3 -m pip install --quiet --disable-pip-version-check "pyjwt>=2.8" "cryptography>=42"
+          STATE_DIR="$HOME/.tidecut-signing" python3 .github/scripts/ios_signing.py
+
+      - name: Save the signing certificate for later runs
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.tidecut-signing
+          key: ios-signing-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Use those signing files for this build
+        run: |
+          node -e '
+            const fs = require("fs");
+            const eas = JSON.parse(fs.readFileSync("eas.json", "utf8"));
+            eas.build.production.credentialsSource = "local";
+            fs.writeFileSync("eas.json", JSON.stringify(eas, null, 2) + "\n");
+          '
+
       - name: Build on Expo and send to TestFlight
         run: npx --yes eas-cli@latest build --platform ios --profile production --non-interactive --auto-submit --wait
