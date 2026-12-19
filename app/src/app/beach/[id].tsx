@@ -2,7 +2,7 @@
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { FONTS, Text } from '../../components/Text';
 
@@ -27,7 +27,11 @@ export default function BeachScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = usePalette();
   const now = useNow();
-  const { settings, saved, isSaved, facingFor } = useAppState();
+  const { settings, saved, isSaved, facingFor, updateSettings } = useAppState();
+  // Ticks "Check its best dig time" on the getting-started checklist.
+  useEffect(() => {
+    if (!settings.openedForecast) updateSettings({ openedForecast: true });
+  }, [settings.openedForecast, updateSettings]);
   const { isPro } = usePro();
   const toggleSaved = useSaveBeach();
   // Free: scores for the first saved beach only. The tide chart is always free.

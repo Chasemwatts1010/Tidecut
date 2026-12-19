@@ -7,12 +7,17 @@ appId: app.tidecut
     permissions:
       all: deny
 - extendedWaitUntil:
-    visible: "Every low tide gets a score from 1 to 10"
+    visible: "Welcome to Tidecut"
     timeout: 90000
-- takeScreenshot: shots/01-intro-score
-- tapOn: "Next"
+- tapOn: "Your first name"
+- inputText: "Sam"
+- hideKeyboard
+- tapOn: "Coins"
+- tapOn: "Just starting"
+- takeScreenshot: shots/01-intro-welcome
+- tapOn: ".*Nice to meet you.*"
 - extendedWaitUntil:
-    visible: "Where do you hunt most?"
+    visible: ".*Where do you hunt most.*"
     timeout: 20000
 - scrollUntilVisible:
     element:
@@ -20,21 +25,20 @@ appId: app.tidecut
     direction: DOWN
     timeout: 60000
 - tapOn: ".*Vero Beach, FL.*"
-- scrollUntilVisible:
-    element:
-      text: ".*Save as home beach.*"
-    direction: DOWN
-    timeout: 10000
 - takeScreenshot: shots/02-intro-home
-- tapOn: ".*Save as home beach.*"
-- takeScreenshot: shots/03-intro-pro
-- tapOn: ".*Maybe later.*"
+- tapOn: ".*Save Vero Beach.*"
+- extendedWaitUntil:
+    visible: "How Tidecut works"
+    timeout: 20000
+- takeScreenshot: shots/03-intro-how
+- tapOn: "Got it"
+- tapOn: ".*Start with Free.*"
 - extendedWaitUntil:
     visible: "Where are we hunting?"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 8000
-- takeScreenshot: shots/04-beaches-map
+- takeScreenshot: shots/04-beaches-home
 - openLink: tidecut://beach/vero-beach-fl
 - tapOn:
     text: "Open"

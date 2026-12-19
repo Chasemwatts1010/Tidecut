@@ -21,7 +21,16 @@ export interface Settings {
   units: Units;
   daylightOnly: boolean; // best window ignores night-time lows
   onboarded?: boolean; // finished (or skipped) the first-launch intro
+  // From the intro, to make the app feel like theirs. All optional, all on the phone only.
+  name?: string; // what to call them in greetings
+  hunting?: HuntTarget[]; // what they hunt for
+  experience?: Experience; // how long they've been detecting
+  openedForecast?: boolean; // has opened a beach's forecast (for the getting-started checklist)
+  checklistDone?: boolean; // finished or hid the getting-started checklist
 }
+
+export type HuntTarget = 'coins' | 'jewelry' | 'relics' | 'everything';
+export type Experience = 'new' | 'some' | 'seasoned';
 
 export { DEFAULT_SERVER_URL, DEV_SERVER_URL };
 

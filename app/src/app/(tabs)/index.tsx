@@ -1,9 +1,11 @@
-// Screen 1: find beaches on the map, search for any US beach, and save them.
+// Screen 1: your beaches and their best dig times, then search and the map to find more.
+// One scrolling page, so "Your beaches" is always reachable on small phones; the map has a
+// fixed height below it. New users also see a short getting-started checklist.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { FONTS, Text, TextInput } from '../../components/Text';
 
 import { BeachMap, type MapBeach } from '../../components/BeachMap';
@@ -11,6 +13,8 @@ import { BeachTile } from '../../components/BeachTile';
 import { Card, FreshnessBar, usePalette } from '../../components/ui';
 import { ApiError, searchPlaces } from '../../lib/api';
 import { useAppState } from '../../lib/AppState';
+import { useFinds } from '../../lib/finds/FindsContext';
+import { gettingStarted, greeting } from '../../lib/onboarding';
 import { FREE_SAVED_BEACHES, scoresUnlocked } from '../../lib/pro/plan';
 import { usePro } from '../../lib/pro/ProContext';
 import { useSaveBeach } from '../../lib/pro/useSaveBeach';
@@ -19,7 +23,10 @@ import { useBeachList } from '../../lib/useOfflineData';
 
 export default function BeachesScreen() {
   const p = usePalette();
-  const { saved, savedInfo, isSaved, settings } = useAppState();
+  const { saved, savedInfo, isSaved, settings, updateSettings } = useAppState();
+  const { finds } = useFinds();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const mapY = useRef(0);
   const { isPro } = usePro();
   const toggleSaved = useSaveBeach();
   const list = useBeachList();
@@ -71,14 +78,26 @@ export default function BeachesScreen() {
     setSearchError(null);
   }
 
+  const steps = gettingStarted({ savedCount: saved.length, openedForecast: settings.openedForecast, findCount: finds.length });
+  const showChecklist = !settings.checklistDone && steps.some((st) => !st.done);
+  const doneCount = steps.filter((st) => st.done).length;
+
+  function runStep(id: 'beach' | 'forecast' | 'find') {
+    if (id === 'beach') scroll.current?.scrollTo({ y: mapY.current, animated: true });
+    else if (id === 'forecast' && saved[0]) open(saved[0]);
+    else if (id === 'find') router.push('/finds/new');
+  }
+
   return (
-    <View style={[styles.screen, { backgroundColor: p.bg }]}>
+    <ScrollView ref={scroll} style={{ backgroundColor: p.bg }} contentContainerStyle={styles.page}
+      keyboardShouldPersistTaps="handled">
       <View style={styles.greeting}>
-        <Text style={[styles.hello, { color: p.muted }]}>{greeting(new Date().getHours())}</Text>
-        <Text style={[styles.ask, { color: p.text }]}>Where are we hunting?</Text>
+        <Text style={[styles.hello, { color: p.muted }]}>{greeting(new Date().getHours(), settings.name)}</Text>
+        <Text style={[styles.ask, { color: p.text }]} accessibilityRole="header">Where are we hunting?</Text>
       </View>
+
       <View style={[styles.searchBar, { backgroundColor: p.card, borderColor: p.border }]}>
-        <Ionicons name="search" size={18} color={p.muted} />
+        <Ionicons name="search" size={20} color={p.muted} />
         <TextInput
           value={query}
           onChangeText={setQuery}
@@ -91,29 +110,94 @@ export default function BeachesScreen() {
           accessibilityLabel="Search for a beach"
         />
         {searching ? <ActivityIndicator /> : query ? (
-          <Pressable onPress={clearSearch} hitSlop={10} accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={18} color={p.muted} />
+          <Pressable onPress={clearSearch} hitSlop={12} accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={20} color={p.muted} />
           </Pressable>
         ) : null}
       </View>
 
       {results || searchError ? (
         <View style={[styles.results, { backgroundColor: p.card, borderColor: p.border }]}>
-          {searchError ? <Text style={{ color: p.errText, padding: 12 }}>{searchError}</Text> : null}
+          {searchError ? <Text style={{ color: p.errText, padding: 14 }}>{searchError}</Text> : null}
           {results && !results.length ? (
-            <Text style={{ color: p.muted, padding: 12 }}>Nothing found. Try a town name, or tap the map.</Text>
+            <Text style={{ color: p.muted, padding: 14 }}>Nothing found. Try a town name, or tap the map below.</Text>
           ) : null}
           {results?.map((r) => (
             <Pressable key={`${r.latitude},${r.longitude}`} onPress={() => { clearSearch(); addAt(r.latitude, r.longitude, r.name); }}
-              style={[styles.result, { borderColor: p.border }]} accessibilityRole="button">
-              <Ionicons name={r.kind === 'beach' ? 'umbrella-outline' : 'location-outline'} size={18} color={p.accent} />
-              <Text style={{ color: p.text, flex: 1 }} numberOfLines={2}>{r.label}</Text>
-              <Ionicons name="add-circle-outline" size={20} color={p.accent} />
+              style={[styles.result, { borderColor: p.border }]} accessibilityRole="button" accessibilityLabel={`Add ${r.label}`}>
+              <Ionicons name={r.kind === 'beach' ? 'umbrella-outline' : 'location-outline'} size={20} color={p.accent} />
+              <Text style={{ color: p.text, flex: 1, fontSize: 16 }} numberOfLines={2}>{r.label}</Text>
+              <Ionicons name="add-circle" size={24} color={p.accent} />
             </Pressable>
           ))}
           {results?.length ? <Text style={[styles.attribution, { color: p.muted }]}>{attribution}</Text> : null}
         </View>
       ) : null}
+
+      <View style={styles.section}>
+        <FreshnessBar status={list.status} downloadedAt={list.downloadedAt} error={list.error} onRetry={list.refresh} />
+
+        {showChecklist ? (
+          <Card style={{ gap: 4 }}>
+            <View style={styles.checkHead}>
+              <Text style={[styles.checkTitle, { color: p.text }]}>Getting started · {doneCount} of {steps.length}</Text>
+              <Pressable onPress={() => updateSettings({ checklistDone: true })} hitSlop={12}
+                accessibilityRole="button" accessibilityLabel="Hide getting started">
+                <Ionicons name="close" size={20} color={p.muted} />
+              </Pressable>
+            </View>
+            {steps.map((st) => (
+              <Pressable key={st.id} onPress={() => runStep(st.id)} disabled={st.done || (st.id === 'forecast' && !saved.length)}
+                accessibilityRole="button" accessibilityState={{ checked: st.done }}
+                style={styles.checkRow}>
+                <Ionicons name={st.done ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={st.done ? p.tide : p.muted} />
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.checkStep, { color: st.done ? p.muted : p.text },
+                    st.done && { textDecorationLine: 'line-through' }]}>{st.title}</Text>
+                  {!st.done ? <Text style={{ color: p.muted }}>{st.text}</Text> : null}
+                </View>
+                {!st.done ? <Ionicons name="chevron-forward" size={20} color={p.muted} /> : null}
+              </Pressable>
+            ))}
+          </Card>
+        ) : null}
+
+        <Text style={[styles.heading, { color: p.text }]} accessibilityRole="header">Your beaches</Text>
+        {list.status === 'error' && !featured.length ? (
+          <Card>
+            <Text style={{ color: p.text, fontWeight: '600' }}>Couldn’t load beaches</Text>
+            <Text style={{ color: p.muted, marginTop: 4 }}>
+              {list.error} Check your connection, then tap the bar above to try again.
+            </Text>
+          </Card>
+        ) : null}
+        {savedBeaches.length ? (
+          savedBeaches.map((item) => (
+            <BeachTile key={item.id} id={item.id} name={item.name} unlocked={scoresUnlocked(isPro, saved, item.id)}
+              onOpen={() => open(item.id)} onRemove={() => toggleSaved(item.id)} />
+          ))
+        ) : (
+          <Card style={styles.empty}>
+            <Ionicons name="location-outline" size={32} color={p.accent} />
+            <Text style={[styles.emptyTitle, { color: p.text }]}>No beaches yet</Text>
+            <Text style={{ color: p.muted, textAlign: 'center' }}>
+              Search for your beach above, or pick one on the map below. Its best dig times show up here.
+            </Text>
+            <Pressable onPress={() => runStep('beach')} accessibilityRole="button"
+              style={[styles.bigButton, { backgroundColor: p.accent }]}>
+              <Text style={{ color: p.onAccent, fontWeight: '800', fontSize: 16 }}>Show me the map</Text>
+            </Pressable>
+          </Card>
+        )}
+        {!isPro && saved.length >= FREE_SAVED_BEACHES ? (
+          <Text style={{ color: p.muted, fontSize: 13 }}>Free plan: 1 saved beach. Tidecut Pro saves as many as you like.</Text>
+        ) : null}
+
+        <View onLayout={(e) => { mapY.current = e.nativeEvent.layout.y; }}>
+          <Text style={[styles.heading, { color: p.text }]} accessibilityRole="header">Find more beaches</Text>
+          <Text style={{ color: p.muted, marginTop: 2 }}>Tap a pin to see its forecast, or tap the coast to add your own spot.</Text>
+        </View>
+      </View>
 
       <View style={styles.map}>
         <BeachMap
@@ -132,31 +216,20 @@ export default function BeachesScreen() {
         />
       </View>
 
-      <View style={styles.body}>
-        <FreshnessBar status={list.status} downloadedAt={list.downloadedAt} error={list.error} onRetry={list.refresh} />
-
-        {list.status === 'error' && !featured.length ? (
-          <Card>
-            <Text style={{ color: p.text, fontWeight: '600' }}>Couldn’t load beaches</Text>
-            <Text style={{ color: p.muted, marginTop: 4 }}>
-              {list.error} Check the backend address in Settings, then tap the bar above to try again.
-            </Text>
-          </Card>
-        ) : null}
-
+      <View style={styles.section}>
         {pending ? (
           <Card style={styles.selected}>
-            <Ionicons name="location" size={22} color="#e8890c" />
+            <Ionicons name="location" size={24} color="#e8890c" />
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: p.text }]}>New spot</Text>
               <Text style={{ color: p.muted }}>{pending.latitude.toFixed(4)}, {pending.longitude.toFixed(4)}</Text>
             </View>
             <Pressable onPress={() => { addAt(pending.latitude, pending.longitude); setPending(null); }}
               style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
-              <Text style={{ color: '#1A1206', fontWeight: '600' }}>Add beach here</Text>
+              <Text style={{ color: p.onAccent, fontWeight: '700' }}>Add beach here</Text>
             </Pressable>
-            <Pressable onPress={() => setPending(null)} hitSlop={10} accessibilityLabel="Cancel">
-              <Ionicons name="close" size={20} color={p.muted} />
+            <Pressable onPress={() => setPending(null)} hitSlop={12} accessibilityLabel="Cancel">
+              <Ionicons name="close" size={22} color={p.muted} />
             </Pressable>
           </Card>
         ) : selected ? (
@@ -170,62 +243,41 @@ export default function BeachesScreen() {
               style={[styles.button, { borderColor: p.accent, backgroundColor: isSaved(selected.id) ? p.accent : 'transparent' }]}
               accessibilityRole="button"
             >
-              <Text style={{ color: isSaved(selected.id) ? '#fff' : p.accent, fontWeight: '600' }}>
+              <Text style={{ color: isSaved(selected.id) ? p.onAccent : p.accent, fontWeight: '700' }}>
                 {isSaved(selected.id) ? 'Saved' : 'Save'}
               </Text>
             </Pressable>
             <Pressable onPress={() => open(selected.id)} style={[styles.button, { borderColor: p.accent }]} accessibilityRole="button">
-              <Text style={{ color: p.accent, fontWeight: '600' }}>Open</Text>
+              <Text style={{ color: p.accent, fontWeight: '700' }}>Open</Text>
             </Pressable>
           </Card>
-        ) : (
-          <Text style={{ color: p.muted }}>Tap a pin for its forecast, or tap the coast to add your own spot.</Text>
-        )}
-
-        <Text style={[styles.heading, { color: p.text }]}>Your beaches</Text>
-        <FlatList
-          data={savedBeaches}
-          keyExtractor={(b) => b.id}
-          ListEmptyComponent={<Text style={{ color: p.muted }}>No beaches yet. Save one from the map and its best days show up here.</Text>}
-          ListFooterComponent={!isPro && saved.length >= FREE_SAVED_BEACHES ? (
-            <Text style={{ color: p.muted, fontSize: 12 }}>Free plan: 1 saved beach. Tidecut Pro saves as many as you like.</Text>
-          ) : undefined}
-          contentContainerStyle={{ gap: 12, paddingBottom: 24 }}
-          renderItem={({ item }) => (
-            <BeachTile id={item.id} name={item.name} unlocked={scoresUnlocked(isPro, saved, item.id)}
-              onOpen={() => open(item.id)} onRemove={() => toggleSaved(item.id)} />
-          )}
-        />
+        ) : null}
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
-/** "Good morning" and friends, by the hour on the phone. */
-function greeting(hour: number): string {
-  if (hour < 5) return 'Up early? Good luck out there';
-  if (hour < 12) return 'Good morning';
-  if (hour < 17) return 'Good afternoon';
-  return 'Good evening';
-}
-
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
+  page: { paddingBottom: 40 },
   greeting: { paddingHorizontal: 16, paddingTop: 14 },
-  hello: { fontSize: 15, fontWeight: '700' },
-  ask: { fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 12, marginBottom: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, minHeight: 46 },
-  searchInput: { flex: 1, fontSize: 16, paddingVertical: 10 },
-  results: { marginHorizontal: 12, marginBottom: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
-  result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  hello: { fontSize: 16, fontWeight: '700' },
+  ask: { fontSize: 28, fontWeight: '900', letterSpacing: -0.5 },
+  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, margin: 16, marginBottom: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, minHeight: 52 },
+  searchInput: { flex: 1, fontSize: 17, paddingVertical: 12 },
+  results: { marginHorizontal: 16, marginBottom: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   attribution: { fontSize: 11, padding: 8, textAlign: 'right' },
-  map: { flex: 1, minHeight: 220 },
-  body: { flex: 1, padding: 16, gap: 10 },
+  section: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
+  map: { height: 300, marginTop: 12 },
   selected: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 17, fontWeight: '600' },
-  button: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5 },
-  heading: { fontSize: 26, fontFamily: FONTS.display, letterSpacing: 0.8, marginTop: 8 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
-  rowIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  rowText: { flex: 1, fontSize: 16, fontWeight: '600' },
+  button: { paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', borderRadius: 22, borderWidth: 1.5 },
+  heading: { fontSize: 28, fontFamily: FONTS.display, letterSpacing: 0.8, marginTop: 8 },
+  checkHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  checkTitle: { fontSize: 17, fontWeight: '800' },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingVertical: 6 },
+  checkStep: { fontSize: 16, fontWeight: '700' },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 22 },
+  emptyTitle: { fontSize: 18, fontWeight: '800' },
+  bigButton: { marginTop: 6, paddingHorizontal: 22, minHeight: 48, borderRadius: 24, justifyContent: 'center' },
 });

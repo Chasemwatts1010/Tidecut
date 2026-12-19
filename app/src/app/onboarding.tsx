@@ -1,50 +1,74 @@
-// First-launch intro, three pages: what the score means, pick a home beach, what Pro adds.
+// First-launch intro, a few short steps:
+//   1. About you: a name to greet with, what they hunt, how long they've been at it (all optional)
+//   2. Home beach: nearest first if they share their location
+//   3. How Tidecut works: the score in three bands, the tabs, and a tip picked for them
+//   4. Pro (skipped for Pro members)
 // Shown once (settings.onboarded); Settings → About → "Show the intro again" replays it.
 // It asks for nothing up front: location only if the person taps "Use my location".
 
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from '../components/Text';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { FONTS, Text, TextInput } from '../components/Text';
 
 import { OCEAN, OceanBackground } from '../components/Ocean';
-import { ScoreBadge, usePalette } from '../components/ui';
+import { ScoreBadge } from '../components/ui';
 import { useAppState } from '../lib/AppState';
 import { getPosition, LocationError, type Position } from '../lib/finds/location';
-import { milesLabel, nearestFirst, SCORE_BANDS } from '../lib/onboarding';
+import {
+  cleanName, EXPERIENCE_OPTIONS, HUNT_OPTIONS, milesLabel, nearestFirst, personalTip, SCORE_BANDS,
+} from '../lib/onboarding';
 import { openPaywall } from '../lib/pro/openPaywall';
 import { PRO_FEATURES } from '../lib/pro/plan';
 import { usePro } from '../lib/pro/ProContext';
 import { useSaveBeach } from '../lib/pro/useSaveBeach';
+import type { Experience, HuntTarget } from '../lib/storage';
 import { useBeachList } from '../lib/useOfflineData';
 
-const PAGES = 3;
 const ICON = require('../../assets/icon.png');
+/** With a location, the nearest few beaches are plenty to choose from. */
+const NEAREST_SHOWN = 6;
 
-const ON_OCEAN = {
-  bg: 'transparent', card: 'rgba(255,255,255,0.09)', text: '#ffffff', muted: 'rgba(255,255,255,0.74)',
-  border: 'rgba(255,255,255,0.18)', accent: OCEAN.sand, errText: '#ffb4b4',
+const C = {
+  text: '#F4EFE6', muted: 'rgba(244,239,230,0.72)', card: 'rgba(255,255,255,0.07)',
+  border: 'rgba(255,255,255,0.16)', gold: OCEAN.sand, onGold: '#1A1206', err: '#ffb4b4',
 };
 
+const TABS = [
+  { icon: 'map-marker-radius', title: 'Beaches', text: 'Your beaches and their best dig times this week.' },
+  { icon: 'treasure-chest', title: 'Finds', text: 'Log what you dig up with a photo and the spot. Not sure what it is? Tap “Identify a find”.' },
+  { icon: 'cog', title: 'Settings', text: 'Units, alerts, your account, and this intro again.' },
+] as const;
+
 export default function OnboardingScreen() {
-  // White on deep water, sand for highlights.
-  const p = { ...usePalette(), ...ON_OCEAN };
-  const { saved, updateSettings } = useAppState();
+  const { saved, settings, updateSettings } = useAppState();
   const saveBeach = useSaveBeach();
   const { isPro } = usePro();
   const list = useBeachList();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const pages = isPro ? 3 : 4;
   const [page, setPage] = useState(0);
+
+  // About you (prefilled on a replay)
+  const [name, setName] = useState(settings.name ?? '');
+  const [hunting, setHunting] = useState<HuntTarget[]>(settings.hunting ?? []);
+  const [experience, setExperience] = useState<Experience | undefined>(settings.experience);
+  const first = cleanName(name);
+
+  // Home beach
   const [pos, setPos] = useState<Position | null>(null);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
   // undefined: not chosen yet, so suggest the nearest beach once we know where the person is.
   const [picked, setHome] = useState<string | null | undefined>(saved[0]);
-
-  const rows = nearestFirst(list.data ?? [], pos);
+  const allRows = nearestFirst(list.data ?? [], pos);
+  const rows = pos ? allRows.slice(0, NEAREST_SHOWN) : allRows;
   const home = picked !== undefined ? picked : pos && rows.length ? rows[0].beach.id : null;
+  const homeName = allRows.find((r) => r.beach.id === home)?.beach.name;
 
   // If the person already allowed location (a replay, or a reinstall), suggest the nearest beach
   // without asking anything.
@@ -54,6 +78,8 @@ export default function OnboardingScreen() {
       .then((perm) => (perm.status === 'granted' ? locate() : undefined))
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [page]);
 
   async function locate() {
     setLocating(true);
@@ -69,6 +95,14 @@ export default function OnboardingScreen() {
     }
   }
 
+  function toggleHunt(id: HuntTarget) {
+    setHunting((h) => (h.includes(id) ? h.filter((x) => x !== id) : [...h, id]));
+  }
+
+  function saveAboutYou() {
+    updateSettings({ name: first || undefined, hunting, experience });
+  }
+
   /** False if the free plan is full and the paywall opened instead. */
   function saveHome(): boolean {
     // A replay with the home beach already saved changes nothing.
@@ -76,139 +110,226 @@ export default function OnboardingScreen() {
     return saveBeach(home);
   }
 
-  function finish(then?: 'pro' | 'search') {
-    updateSettings({ onboarded: true });
+  function finish(then?: 'pro') {
+    updateSettings({ onboarded: true, name: first || undefined, hunting, experience });
     if (router.canGoBack()) router.back();
     else router.replace('/');
     if (then === 'pro') setTimeout(() => openPaywall('settings'), 350);
   }
 
-  const next = () => setPage((n) => Math.min(PAGES - 1, n + 1));
+  const next = () => setPage((n) => Math.min(pages - 1, n + 1));
+  const back = () => setPage((n) => Math.max(0, n - 1));
+  const last = page === pages - 1;
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: OCEAN.deep }]} edges={['top', 'bottom']}>
-      <OceanBackground from={OCEAN.deep} to={OCEAN.teal} height={800} />
+      <OceanBackground from={OCEAN.deep} to={OCEAN.navy} height={900} />
       <Stack.Screen options={{ headerShown: false, gestureEnabled: false }} />
+
       <View style={styles.topBar}>
-        <View style={styles.dots} accessibilityLabel={`Page ${page + 1} of ${PAGES}`}>
-          {Array.from({ length: PAGES }, (_, i) => (
-            <View key={i} style={[styles.dot, { backgroundColor: i === page ? p.accent : p.border }]} />
-          ))}
-        </View>
-        <Pressable onPress={() => finish()} hitSlop={12} accessibilityRole="button">
-          <Text style={{ color: p.muted, fontWeight: '600' }}>Skip</Text>
+        {page > 0 ? (
+          <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.topBtn}>
+            <Ionicons name="chevron-back" size={22} color={C.text} />
+            <Text style={styles.topText}>Back</Text>
+          </Pressable>
+        ) : <View style={styles.topBtn} />}
+        <Text style={styles.step} accessibilityRole="text">Step {page + 1} of {pages}</Text>
+        <Pressable onPress={() => finish()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Skip the intro"
+          style={[styles.topBtn, { justifyContent: 'flex-end' }]}>
+          <Text style={styles.topText}>Skip</Text>
         </Pressable>
       </View>
+      <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={[styles.progressFill, { width: `${((page + 1) / pages) * 100}%` }]} />
+      </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {page === 0 ? (
           <>
             <Image source={ICON} style={styles.icon} accessibilityIgnoresInvertColors />
-            <Text style={[styles.kicker, { color: p.accent }]}>WELCOME TO TIDECUT</Text>
-            <Text style={[styles.title, { color: p.text }]}>Every low tide gets a score from 1 to 10</Text>
-            <Text style={[styles.body, { color: p.muted }]}>
-              The score weighs how low the tide drops, how much surf has cut away the sand, the wind, and whether
-              it’s daylight. Higher means more of the beach is exposed.
+            <Text style={styles.title} accessibilityRole="header">Welcome to Tidecut</Text>
+            <Text style={styles.body}>
+              We’ll tell you the best time to hunt your beach. Three quick questions so it fits you. All optional.
             </Text>
-            <View style={[styles.glass, { gap: 14 }]}>
-              {SCORE_BANDS.map((b) => (
-                <View key={b.title} style={styles.row}>
-                  <ScoreBadge score={b.score} size={40} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={[styles.rowTitle, { color: p.text }]}>{b.title}</Text>
-                    <Text style={{ color: p.muted }}>{b.text}</Text>
-                  </View>
-                </View>
-              ))}
+
+            <Text style={styles.label}>What should we call you?</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Your first name"
+              placeholderTextColor={C.muted}
+              style={styles.input}
+              autoCapitalize="words"
+              autoComplete="given-name"
+              textContentType="givenName"
+              returnKeyType="done"
+              maxLength={24}
+              accessibilityLabel="Your first name"
+            />
+
+            <Text style={styles.label}>What do you hunt for?</Text>
+            <Text style={styles.hint}>Pick any.</Text>
+            <View style={styles.chips}>
+              {HUNT_OPTIONS.map((o) => {
+                const on = hunting.includes(o.id);
+                return (
+                  <Pressable key={o.id} onPress={() => toggleHunt(o.id)} accessibilityRole="checkbox"
+                    accessibilityState={{ checked: on }} style={[styles.chip, on && styles.chipOn]}>
+                    <MaterialCommunityIcons name={o.icon as never} size={20} color={on ? C.onGold : C.gold} />
+                    <Text style={[styles.chipText, on && { color: C.onGold }]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
-            <Text style={[styles.small, { color: p.muted }]}>
-              Scores are forecasts and can’t promise finds. Always follow local detecting rules.
-            </Text>
+
+            <Text style={styles.label}>How long have you been detecting?</Text>
+            <View style={styles.chips}>
+              {EXPERIENCE_OPTIONS.map((o) => {
+                const on = experience === o.id;
+                return (
+                  <Pressable key={o.id} onPress={() => setExperience(on ? undefined : o.id)} accessibilityRole="radio"
+                    accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
+                    <Text style={[styles.chipText, on && { color: C.onGold }]}>{o.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </>
         ) : page === 1 ? (
           <>
-            <Text style={[styles.kicker, { color: p.accent }]}>YOUR HOME BEACH</Text>
-            <Text style={[styles.title, { color: p.text }]}>Where do you hunt most?</Text>
-            <Text style={[styles.body, { color: p.muted }]}>
-              It goes at the top of your list. You can add any US beach later from the Beaches tab.
+            <Text style={styles.title} accessibilityRole="header">
+              {first ? `Where do you hunt most, ${first}?` : 'Where do you hunt most?'}
+            </Text>
+            <Text style={styles.body}>
+              Pick your home beach. It goes at the top of your list. You can add any US beach later.
             </Text>
             {Platform.OS !== 'web' ? (
               <Pressable onPress={locate} disabled={locating} accessibilityRole="button"
-                style={[styles.outline, { borderColor: p.accent }]}>
-                {locating ? <ActivityIndicator color={p.accent} /> : <Ionicons name="locate" size={18} color={p.accent} />}
-                <Text style={{ color: p.accent, fontWeight: '600' }}>{pos ? 'Nearest first' : 'Use my location'}</Text>
+                style={[styles.outline, pos && { opacity: 0.85 }]}>
+                {locating ? <ActivityIndicator color={C.gold} /> : <Ionicons name="locate" size={20} color={C.gold} />}
+                <Text style={styles.outlineText}>{pos ? 'Showing beaches near you' : 'Find beaches near me'}</Text>
               </Pressable>
             ) : null}
-            {locError ? <Text style={{ color: p.errText }}>{locError}</Text> : null}
-            {list.data === null && list.status !== 'error' ? <ActivityIndicator style={{ marginTop: 20 }} /> : null}
+            {locError ? <Text style={{ color: C.err }}>{locError}</Text> : null}
+            {list.data === null && list.status !== 'error' ? <ActivityIndicator color={C.gold} style={{ marginTop: 20 }} /> : null}
             {list.status === 'error' && !list.data ? (
-              <Text style={{ color: p.muted }}>Couldn’t load beaches. You can pick one later from the Beaches tab.</Text>
+              <Text style={styles.body}>Couldn’t load beaches right now. You can pick one later from the Beaches tab.</Text>
             ) : null}
-            <View style={{ gap: 8 }}>
+            <View style={{ gap: 10 }}>
               {rows.map(({ beach, miles }, i) => {
                 const on = home === beach.id;
                 return (
                   <Pressable key={beach.id} onPress={() => setHome(on ? null : beach.id)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
-                    style={[styles.choice, { backgroundColor: p.card, borderColor: on ? p.accent : p.border }]}>
-                    <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={22} color={on ? p.accent : p.muted} />
+                    accessibilityLabel={`${beach.name}${miles !== null ? `, ${milesLabel(miles)}` : ''}`}
+                    style={[styles.choice, on && { borderColor: C.gold, backgroundColor: 'rgba(242,179,61,0.12)' }]}>
+                    <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? C.gold : C.muted} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.rowTitle, { color: p.text }]}>{beach.name}</Text>
+                      <Text style={styles.choiceTitle}>{beach.name}</Text>
                       {miles !== null ? (
-                        <Text style={{ color: p.muted }}>{milesLabel(miles)}{i === 0 ? ' · nearest' : ''}</Text>
+                        <Text style={styles.hint}>{milesLabel(miles)}{i === 0 ? ' · closest' : ''}</Text>
                       ) : null}
                     </View>
                   </Pressable>
                 );
               })}
             </View>
+            <View style={styles.note}>
+              <Ionicons name="search" size={18} color={C.muted} />
+              <Text style={[styles.hint, { flex: 1 }]}>
+                Don’t see yours? Skip this, then search any beach or town from the Beaches tab.
+              </Text>
+            </View>
           </>
-        ) : (
+        ) : page === 2 ? (
           <>
-            <Text style={[styles.kicker, { color: p.accent }]}>TIDECUT PRO</Text>
-            <Text style={[styles.title, { color: p.text }]}>
-              {isPro ? 'You have Tidecut Pro' : 'Hunt more beaches with Pro'}
+            <Text style={styles.title} accessibilityRole="header">How Tidecut works</Text>
+            <Text style={styles.body}>
+              Every low tide gets a dig score from 1 to 10. It mixes how low the tide drops, how much surf cut the sand,
+              the wind, and daylight.
             </Text>
-            <Text style={[styles.body, { color: p.muted }]}>
-              Free gives you scores for one beach, tide charts everywhere, your finds log and 3 find scans a month.
-            </Text>
-            <View style={[styles.glass, { gap: 14 }]}>
-              {PRO_FEATURES.map((f) => (
-                <View key={f.title} style={styles.row}>
-                  <Ionicons name={f.icon} size={24} color={p.accent} />
+            <View style={styles.glass}>
+              {SCORE_BANDS.map((b) => (
+                <View key={b.title} style={styles.row}>
+                  <ScoreBadge score={b.score} size={44} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.rowTitle, { color: p.text }]}>{f.title}</Text>
-                    <Text style={{ color: p.muted }}>{f.text}</Text>
+                    <Text style={styles.choiceTitle}>{b.title}</Text>
+                    <Text style={styles.hint}>{b.text}</Text>
                   </View>
                 </View>
               ))}
             </View>
+
+            <Text style={styles.label}>Getting around</Text>
+            <View style={styles.glass}>
+              {TABS.map((t) => (
+                <View key={t.title} style={styles.row}>
+                  <View style={styles.tabIcon}>
+                    <MaterialCommunityIcons name={t.icon} size={22} color={C.gold} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.choiceTitle}>{t.title}</Text>
+                    <Text style={styles.hint}>{t.text}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+
+            <View style={[styles.glass, styles.tip]}>
+              <Ionicons name="bulb" size={22} color={C.gold} />
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={[styles.choiceTitle, { color: C.gold }]}>{first ? `A tip for you, ${first}` : 'A tip for you'}</Text>
+                <Text style={styles.hint}>{personalTip(experience, hunting)}</Text>
+              </View>
+            </View>
+            <Text style={styles.small}>Scores are forecasts and can’t promise finds. Always follow local detecting rules.</Text>
+          </>
+        ) : (
+          <>
+            <Text style={styles.title} accessibilityRole="header">Want more beaches?</Text>
+            <Text style={styles.body}>
+              Free covers one beach’s scores, tide charts everywhere, your finds log and 3 scans a month. Pro adds:
+            </Text>
+            <View style={styles.glass}>
+              {PRO_FEATURES.map((f) => (
+                <View key={f.title} style={styles.row}>
+                  <Ionicons name={f.icon} size={24} color={C.gold} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.choiceTitle}>{f.title}</Text>
+                    <Text style={styles.hint}>{f.text}</Text>
+                  </View>
+                </View>
+              ))}
+            </View>
+            <Text style={styles.small}>You can try Pro free for 3 days, or decide later from Settings.</Text>
           </>
         )}
       </ScrollView>
 
       <View style={styles.footer}>
         {page === 0 ? (
-          <Primary label="Next" onPress={next} />
+          <Primary label={first ? `Nice to meet you, ${first}` : 'Continue'} onPress={() => { saveAboutYou(); next(); }} />
         ) : page === 1 ? (
+          <Primary
+            label={homeName ? `Save ${homeName}` : 'Continue'}
+            onPress={() => { if (saveHome()) next(); }}
+          />
+        ) : !last ? (
+          <Primary label="Got it" onPress={next} />
+        ) : isPro ? null : (
           <>
-            <Primary label={home ? 'Save as home beach' : 'Next'} onPress={() => { if (saveHome()) next(); }} />
-            {home ? (
-              <Pressable onPress={next} accessibilityRole="button" style={styles.secondary}>
-                <Text style={{ color: p.muted, fontWeight: '600' }}>Not now</Text>
-              </Pressable>
-            ) : null}
-          </>
-        ) : isPro ? (
-          <Primary label="Start" onPress={() => finish()} />
-        ) : (
-          <>
-            <Primary label="See Pro and the free trial" onPress={() => finish('pro')} />
+            <Primary label="Try Pro free for 3 days" onPress={() => finish('pro')} />
             <Pressable onPress={() => finish()} accessibilityRole="button" style={styles.secondary}>
-              <Text style={{ color: p.muted, fontWeight: '600' }}>Maybe later</Text>
+              <Text style={styles.secondaryText}>Start with Free</Text>
             </Pressable>
           </>
         )}
+        {last && isPro ? <Primary label={first ? `Let’s go, ${first}` : 'Start hunting'} onPress={() => finish()} /> : null}
+        {page === 1 && home ? (
+          <Pressable onPress={() => { setHome(null); next(); }} accessibilityRole="button" style={styles.secondary}>
+            <Text style={styles.secondaryText}>I’ll pick later</Text>
+          </Pressable>
+        ) : null}
       </View>
     </SafeAreaView>
   );
@@ -216,30 +337,60 @@ export default function OnboardingScreen() {
 
 function Primary({ label, onPress }: { label: string; onPress: () => void }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={[styles.primary, { backgroundColor: OCEAN.sand }]}>
-      <Text style={styles.primaryText}>{label}</Text>
+    <Pressable onPress={onPress} accessibilityRole="button"
+      style={({ pressed }) => [styles.primary, pressed && { opacity: 0.85 }]}>
+      <Text style={styles.primaryText} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingVertical: 12 },
-  dots: { flexDirection: 'row', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
-  content: { padding: 20, gap: 16, paddingBottom: 32 },
-  kicker: { fontSize: 13, fontWeight: '800', letterSpacing: 1.4 },
-  title: { fontSize: 32, fontWeight: '900', letterSpacing: -0.6, lineHeight: 38 },
-  body: { fontSize: 16, lineHeight: 22 },
-  small: { fontSize: 13 },
-  row: { flexDirection: 'row', gap: 12, alignItems: 'center' },
-  rowTitle: { fontSize: 16, fontWeight: '700' },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 12, borderWidth: 2 },
-  outline: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 12, borderRadius: 12, borderWidth: 1.5 },
-  footer: { paddingHorizontal: 20, paddingBottom: 12, gap: 4 },
-  primary: { padding: 16, borderRadius: 14, alignItems: 'center' },
-  primaryText: { color: OCEAN.deep, fontSize: 17, fontWeight: '800' },
-  glass: { backgroundColor: 'rgba(255,255,255,0.09)', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.14)' },
-  icon: { width: 64, height: 64, borderRadius: 16, marginBottom: 4 },
-  secondary: { padding: 12, alignItems: 'center' },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 },
+  topBtn: { flexDirection: 'row', alignItems: 'center', gap: 2, minWidth: 76, minHeight: 44 },
+  topText: { color: C.text, fontSize: 16, fontFamily: FONTS.bold },
+  step: { color: C.muted, fontSize: 14, fontFamily: FONTS.bold },
+  progress: { height: 4, marginHorizontal: 20, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.12)', overflow: 'hidden' },
+  progressFill: { height: 4, borderRadius: 2, backgroundColor: C.gold },
+  content: { padding: 20, gap: 14, paddingBottom: 32 },
+  icon: { width: 72, height: 72, borderRadius: 18 },
+  title: { color: C.text, fontSize: 30, fontFamily: FONTS.black, letterSpacing: -0.5, lineHeight: 36 },
+  body: { color: C.muted, fontSize: 17, lineHeight: 24 },
+  label: { color: C.text, fontSize: 18, fontFamily: FONTS.extrabold, marginTop: 10 },
+  hint: { color: C.muted, fontSize: 15, lineHeight: 21 },
+  small: { color: C.muted, fontSize: 13, lineHeight: 18 },
+  input: {
+    color: C.text, fontSize: 18, paddingHorizontal: 16, paddingVertical: 14, borderRadius: 14,
+    borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card, minHeight: 52,
+  },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  chip: {
+    flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, minHeight: 48,
+    borderRadius: 24, borderWidth: 1.5, borderColor: C.border, backgroundColor: C.card,
+  },
+  chipOn: { backgroundColor: C.gold, borderColor: C.gold },
+  chipText: { color: C.text, fontSize: 16, fontFamily: FONTS.bold },
+  outline: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52,
+    borderRadius: 14, borderWidth: 1.5, borderColor: C.gold,
+  },
+  outlineText: { color: C.gold, fontSize: 16, fontFamily: FONTS.bold },
+  choice: {
+    flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, minHeight: 64, borderRadius: 14,
+    borderWidth: 2, borderColor: C.border, backgroundColor: C.card,
+  },
+  choiceTitle: { color: C.text, fontSize: 17, fontFamily: FONTS.bold },
+  note: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', marginTop: 4 },
+  glass: { backgroundColor: C.card, borderRadius: 18, padding: 16, gap: 16, borderWidth: 1, borderColor: C.border },
+  row: { flexDirection: 'row', gap: 14, alignItems: 'center' },
+  tabIcon: {
+    width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center',
+    backgroundColor: 'rgba(242,179,61,0.12)',
+  },
+  tip: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, borderColor: 'rgba(242,179,61,0.4)' },
+  footer: { paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12, gap: 2 },
+  primary: { minHeight: 56, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16, backgroundColor: C.gold },
+  primaryText: { color: C.onGold, fontSize: 18, fontFamily: FONTS.extrabold },
+  secondary: { minHeight: 48, alignItems: 'center', justifyContent: 'center' },
+  secondaryText: { color: C.muted, fontSize: 16, fontFamily: FONTS.bold },
 });
