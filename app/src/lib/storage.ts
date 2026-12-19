@@ -20,6 +20,7 @@ export interface Settings {
   backendUrl: string;
   units: Units;
   daylightOnly: boolean; // best window ignores night-time lows
+  onboarded?: boolean; // finished (or skipped) the first-launch intro
 }
 
 export { DEFAULT_SERVER_URL, DEV_SERVER_URL };

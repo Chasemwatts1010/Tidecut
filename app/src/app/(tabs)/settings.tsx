@@ -2,6 +2,7 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 
@@ -182,9 +183,13 @@ export default function SettingsScreen() {
 
       <Text style={[styles.section, { color: p.muted }]}>ABOUT</Text>
       <Card style={{ gap: 0, paddingVertical: 4 }}>
-        {[['Privacy Policy', PRIVACY_URL], ['Terms of Use', TERMS_URL]].map(([label, url], i) => (
+        <Pressable onPress={() => router.push('/onboarding')} accessibilityRole="button" style={styles.aboutRow}>
+          <Text style={[styles.label, { color: p.text, flex: 1 }]}>Show the intro again</Text>
+          <Ionicons name="chevron-forward" size={18} color={p.muted} />
+        </Pressable>
+        {[['Privacy Policy', PRIVACY_URL], ['Terms of Use', TERMS_URL]].map(([label, url]) => (
           <Pressable key={label} onPress={() => Linking.openURL(url)} accessibilityRole="link"
-            style={[styles.aboutRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: p.border }]}>
+            style={[styles.aboutRow, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: p.border }]}>
             <Text style={[styles.label, { color: p.text, flex: 1 }]}>{label}</Text>
             <Ionicons name="open-outline" size={18} color={p.muted} />
           </Pressable>

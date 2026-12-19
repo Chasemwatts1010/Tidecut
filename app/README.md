@@ -84,4 +84,5 @@ npx expo start --web # web preview: same screens, but a list replaces the map
 
 - Times are shown in the phone's time zone.
 - The tide curve is drawn smoothly between NOAA's high and low predictions, the standard way tide charts are drawn.
-- `app.json` allows plain `http://` so the app can reach a backend on your own network. Use `https://` once the backend is hosted publicly, and then remove `NSAllowsArbitraryLoads`.
+- Only development builds allow plain `http://` servers on your network (`app.config.js`, from `APP_VARIANT` in `eas.json`). Preview and production builds need HTTPS.
+- First launch shows a three-page intro (`src/app/onboarding.tsx`): what the score means, pick a home beach (nearest first if the person taps "Use my location"), and what Pro adds. It asks for no permissions up front, shows once (`settings.onboarded`), and is skipped for installs that already saved a beach. **Settings → About → Show the intro again** replays it.

@@ -1,7 +1,13 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Tabs } from 'expo-router';
+import { Redirect, Tabs } from 'expo-router';
+
+import { useAppState } from '../../lib/AppState';
+import { needsOnboarding } from '../../lib/onboarding';
 
 export default function TabsLayout() {
+  const { ready, settings, saved } = useAppState();
+  // First launch: the intro, once. Wait until settings are read so returning users never see a flash of it.
+  if (ready && needsOnboarding(settings.onboarded, saved.length)) return <Redirect href="/onboarding" />;
   return (
     <Tabs>
       <Tabs.Screen
