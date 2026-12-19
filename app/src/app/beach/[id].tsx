@@ -180,11 +180,12 @@ export default function BeachScreen() {
                     <Text style={[styles.bestDay, { color: p.onBrand }]}>{formatDay(ms(view.best.low.time), tz)}</Text>
                   </View>
                 </View>
-                <Text style={[styles.bestTime, { color: p.onBrand }]} numberOfLines={1} adjustsFontSizeToFit>
-                  {formatTime(view.best.start, tz)} – {formatTime(view.best.end, tz)}{zone ? ` ${zone}` : ''}
+                <Text style={[styles.bestTime, { color: p.onBrand }]}>
+                  {formatTime(view.best.start, tz)} – {formatTime(view.best.end, tz)}
                 </Text>
                 <Text style={{ color: p.onBrandMuted }}>
                   Low tide {formatTime(ms(view.best.low.time), tz)}, {formatHeight(view.best.low.height_ft, settings.units, 2)}
+                  {zone ? ` · times in ${zone}` : ''}
                   {view.best.daylight === false ? ' · at night' : ''}
                 </Text>
                 <View style={[styles.heroReasons, { borderColor: 'rgba(255,255,255,0.14)' }]}>
