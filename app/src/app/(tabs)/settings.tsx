@@ -38,7 +38,7 @@ export default function SettingsScreen() {
   const proLine = !pro.isPro
     ? 'Free plan: scores for 1 saved beach, tide charts, finds log, 3 find scans a month.'
     : !sub || !endDate
-      ? 'Every beach and unlimited find scans are unlocked.'
+      ? 'Everything in Pro is unlocked: every beach, unlimited scans, alerts and insights.'
       : sub.inTrial
         ? `Free trial${sub.willRenew ? `, then your subscription starts on ${endDate}` : ` ends on ${endDate}`}.`
         : sub.willRenew ? `Renews on ${endDate}.` : `Ends on ${endDate}. It won’t renew.`;
