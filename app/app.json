@@ -68,6 +68,18 @@
     "scheme": "tidecut",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "appVariant": "development",
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "37149d07-fa61-4c8f-a02c-4b0a121bfe46"
+      }
+    },
+    "owner": "hockeydude20"
   }
 }
