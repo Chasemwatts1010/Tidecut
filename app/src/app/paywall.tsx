@@ -86,7 +86,7 @@ export default function PaywallScreen() {
         {pro.isPro ? (
           <Card style={{ gap: 10 }}>
             <View style={styles.row}>
-              <Ionicons name="checkmark-circle" size={24} color="#1a9850" />
+              <Ionicons name="checkmark-circle" size={24} color="#F2B33D" />
               <Text style={[styles.feature, { color: p.text }]}>You have Tidecut Pro</Text>
             </View>
             <Text style={{ color: p.muted }}>Every beach, unlimited find scans, alerts and insights are unlocked.</Text>

@@ -34,7 +34,7 @@ export default function ShareBeachScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Share best window' }} />
+      <Stack.Screen options={{ title: 'Share best dig' }} />
       {data ? (
         <SharePreview cardRef={ref} message={shareMessage('beach', data)} card={<BeachShareCard ref={ref} data={data} />} />
       ) : (

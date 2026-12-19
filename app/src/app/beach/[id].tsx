@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
   bestHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   bestDay: { fontSize: 22, fontWeight: '900' },
   bestTime: { fontSize: 50, lineHeight: 52, fontFamily: FONTS.display, marginTop: 16, letterSpacing: 0.5 },
-  hero: { borderRadius: 20, padding: 20, shadowColor: '#0B3B66', shadowOpacity: 0.25, shadowRadius: 16,
+  hero: { borderRadius: 20, padding: 20, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   heroLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   heroReasons: { marginTop: 14, paddingTop: 14, borderTopWidth: 1, gap: 8 },

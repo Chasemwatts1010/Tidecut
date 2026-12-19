@@ -155,7 +155,7 @@ function FindRow({ find, beach, units, onPress }: { find: Find; beach: string | 
         <Ionicons
           name={sync.done ? 'cloud-done-outline' : 'cloud-upload-outline'}
           size={20}
-          color={sync.done ? '#1a9850' : p.warnText}
+          color={sync.done ? '#4FD1C5' : p.warnText}
           accessibilityLabel={sync.text}
         />
       </Card>

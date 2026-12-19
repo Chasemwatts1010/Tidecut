@@ -84,7 +84,7 @@ export default function SettingsScreen() {
       <Card style={{ gap: 10 }}>
         <View style={styles.row}>
           <Text style={[styles.label, { color: p.text, fontWeight: '600' }]}>{pro.isPro ? 'Tidecut Pro' : 'Free'}</Text>
-          {pro.isPro ? <Text style={{ color: '#1a9850', fontWeight: '600' }}>Active</Text> : null}
+          {pro.isPro ? <Text style={{ color: '#4FD1C5', fontWeight: '600' }}>Active</Text> : null}
         </View>
         <Text style={{ color: p.muted }}>{proLine}</Text>
         {sub?.billingIssue ? (
@@ -131,7 +131,7 @@ export default function SettingsScreen() {
           style={[styles.button, { backgroundColor: p.accent, opacity: checking ? 0.6 : 1 }]} accessibilityRole="button">
           <Text style={styles.buttonText}>{checking ? 'Checking…' : dirty ? 'Save & test connection' : 'Test connection'}</Text>
         </Pressable>
-        {check ? <Text style={{ color: check.ok ? '#1a9850' : p.errText }}>{check.text}</Text> : null}
+        {check ? <Text style={{ color: check.ok ? '#4FD1C5' : p.errText }}>{check.text}</Text> : null}
         {settings.backendUrl !== DEFAULT_SERVER_URL ? (
           <Pressable onPress={() => {
             setUrl(DEFAULT_SERVER_URL);

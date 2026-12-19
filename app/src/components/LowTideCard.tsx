@@ -3,7 +3,7 @@ import { Text } from './Text';
 
 import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type Units } from '../lib/forecast';
 import type { ScoredLow } from '../lib/types';
-import { Card, ScoreBadge, usePalette } from './ui';
+import { Card, ScoreBadge, scoreTier, usePalette } from './ui';
 
 export function LowTideCard({ low, units, highlight, timeZone, zone }: {
   low: ScoredLow; units: Units; highlight?: boolean;
@@ -21,7 +21,7 @@ export function LowTideCard({ low, units, highlight, timeZone, zone }: {
             {formatDay(t, timeZone)} · {formatTime(t, timeZone)}{zone ? ` ${zone}` : ''}
           </Text>
           <Text style={{ color: p.muted }}>
-            {scoreLabel(low.score)} · low tide {formatHeight(low.height_ft, units, 2)}
+            {scoreTier(low.score)} dig · {scoreLabel(low.score)} · low tide {formatHeight(low.height_ft, units, 2)}
             {highlight ? ' · best this week' : ''}
           </Text>
         </View>
@@ -29,7 +29,7 @@ export function LowTideCard({ low, units, highlight, timeZone, zone }: {
       <View style={styles.reasons}>
         {low.reasons.map((r, i) => {
           const { points, text } = splitReason(r);
-          const color = points === null ? p.muted : points > 0 ? '#1a9850' : '#d73027';
+          const color = points === null ? p.muted : points > 0 ? '#FFC83D' : '#E0524A';
           return (
             <View key={i} style={styles.reason}>
               <Text style={[styles.points, { color }]}>{points === null ? '•' : points > 0 ? `+${points}` : points}</Text>

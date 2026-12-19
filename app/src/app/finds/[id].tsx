@@ -165,7 +165,7 @@ export default function FindDetailScreen() {
         <Pressable onPress={syncNow} accessibilityRole="button">
           <Card style={styles.syncRow}>
             <Ionicons name={sync.done ? 'cloud-done-outline' : 'cloud-upload-outline'} size={20}
-              color={sync.done ? '#1a9850' : p.warnText} />
+              color={sync.done ? '#4FD1C5' : p.warnText} />
             <Text style={{ color: sync.done ? p.text : p.warnText, flex: 1 }}>{sync.text}</Text>
             {!sync.done ? <Text style={{ color: p.accent, fontWeight: '600' }}>Retry</Text> : null}
           </Card>

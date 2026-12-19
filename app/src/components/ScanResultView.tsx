@@ -9,9 +9,9 @@ import type { ScanResult } from '../lib/scanner/types';
 import { Card, usePalette } from './ui';
 
 const CONFIDENCE = {
-  high: { label: 'High confidence', color: '#1a9850' },
-  medium: { label: 'Medium confidence', color: '#d9a520' },
-  low: { label: 'Low confidence', color: '#d73027' },
+  high: { label: 'High confidence', color: '#1F8A70' },
+  medium: { label: 'Medium confidence', color: '#A86B12' },
+  low: { label: 'Low confidence', color: '#C53030' },
 } as const;
 
 const CATEGORY_LABEL: Record<ScanResult['category'], string> = {
