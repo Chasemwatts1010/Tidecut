@@ -1,0 +1,135 @@
+# Shipping Tidecut to the App Store
+
+This file has everything to paste into App Store Connect, plus the steps only you can do there. The app's build settings are in `app/eas.json` and `app/app.config.js`.
+
+## Build profiles (`app/eas.json`)
+
+| Profile | Who it's for | Server | Plain-HTTP servers |
+| --- | --- | --- | --- |
+| `development` | You, with the dev client and Metro | `http://localhost:8000` unless you set `EXPO_PUBLIC_API_URL` | Allowed, so a laptop on your Wi-Fi works |
+| `preview` | Testers' phones (internal distribution) | `https://tidecut-api.onrender.com` | Blocked (HTTPS only, plus localhost) |
+| `production` | App Store / TestFlight | `https://tidecut-api.onrender.com` | Blocked |
+
+If Render gave your service a different address (for example `tidecut-api-x1y2.onrender.com`), change `EXPO_PUBLIC_API_URL` in both `preview` and `production`, and `HOSTED_SERVER_URL` in `app/src/lib/server.ts`.
+
+Each profile also needs the RevenueCat key. Add it once as an EAS environment variable rather than in the file:
+
+```bash
+cd app && npx eas-cli env:create --name EXPO_PUBLIC_REVENUECAT_IOS_KEY --value appl_xxx --environment production --environment preview --visibility plaintext
+```
+
+Build and send to TestFlight:
+
+```bash
+cd app && npx eas-cli build --platform ios --profile production
+```
+
+```bash
+cd app && npx eas-cli submit --platform ios --latest
+```
+
+## Listing
+
+**Name** (30 max): `Tidecut: Beach Detecting`
+
+**Subtitle** (30 max): `Best tides to metal detect`
+
+**Promotional text** (170 max):
+> Know the best hour to hit the beach. Tidecut scores every low tide from 1 to 10 using surf, wind and storms, so you detect when the sand is cut and finds are exposed.
+
+**Description:**
+
+> Tidecut tells beach metal detectorists when to go.
+>
+> Every low tide gets a score from 1 to 10. The score looks at how low the tide drops, recent surf and swell that cut away sand, wind direction, and whether it's daylight, using the direction your beach faces. A 9 after a storm means heavy erosion at a low tide in daylight. A 2 means a calm, high-sand day.
+>
+> FEATURES
+> • Scores for every upcoming low tide, with the best window of the week
+> • Tide chart, sunrise and sunset, surf height and wind
+> • Add any US beach from the map or by name, matched to the nearest NOAA tide station
+> • Set the direction your beach faces for better scores
+> • Log your finds with photos, depth, detector reading and location
+> • Identify a find from photos with AI: coins, jewelry, relics and more
+> • Works offline with your last forecast
+>
+> TIDECUT PRO
+> • Unlimited saved beaches
+> • Storm alerts: one notification when a storm has cut a beach and a good low tide follows
+> • Unlimited find scans
+>
+> Tidecut Pro is $39.99 a year with a 3-day free trial. Payment is charged to your Apple ID when you confirm after the trial. It renews automatically unless you turn it off at least 24 hours before the end of the period. Manage or cancel in your Apple ID settings.
+>
+> Scores are forecasts and can't promise finds. Always follow local rules on beach metal detecting.
+>
+> Terms of Use: https://tidecut-api.onrender.com/terms
+> Privacy Policy: https://tidecut-api.onrender.com/privacy
+
+**Keywords** (100 max, no spaces after commas):
+`metal detecting,detector,beachcombing,tide chart,low tide,treasure,coins,relic,surf,erosion,storm`
+
+**Category:** Primary: Sports. Secondary: Weather.
+
+**Age rating:** 4+ (answer "None" to every question).
+
+**Support URL:** a page with your contact email. The privacy page works if you have nothing else: `https://tidecut-api.onrender.com/privacy` (its Contact section lists Tide.cut1@gmail.com).
+
+**Privacy Policy URL:** `https://tidecut-api.onrender.com/privacy`
+
+**Copyright:** `2026 <your name or company>`
+
+**Screenshots:** 6.9" iPhone (1320 × 2868) are required. Good choices: the beach list with scores, a beach's detail with chart and best window, the find log, a scan result, the paywall. Take them in the Simulator from a production build (`Cmd+S`).
+
+## App Privacy ("nutrition label")
+
+Tidecut doesn't track anyone and has no ads or analytics. Answer **"Yes, we collect data"**, then mark these. For every item: **Linked to the user: Yes. Used for tracking: No.**
+
+| Data type | Collected because | Purpose to select |
+| --- | --- | --- |
+| Contact Info → Email Address | Sign in with Apple shares one (can be a relay address) | App Functionality |
+| Location → Precise Location | Saved with each find and marked spot | App Functionality |
+| User Content → Photos or Videos | Find photos, and photos sent for a scan | App Functionality |
+| User Content → Other User Content | Find notes, depth, beach names you add | App Functionality |
+| Identifiers → User ID | Account ID (guest or Apple) | App Functionality |
+| Identifiers → Device ID | Push notification token (storm alerts) | App Functionality |
+| Purchases → Purchase History | Pro status from RevenueCat | App Functionality |
+
+Don't select Diagnostics, Usage Data or Browsing History: the app sends none.
+
+**Encryption:** the app only uses standard HTTPS, so `ITSAppUsesNonExemptEncryption` is set to `false` in the build and App Store Connect won't ask about export compliance for each build.
+
+## Review notes (App Review Information → Notes)
+
+> Tidecut works without signing in: the app creates a guest account on first launch, so every feature can be reviewed without credentials.
+>
+> SIGN IN WITH APPLE: Settings → Account → Sign in with Apple. It upgrades the guest account and keeps all data. Settings → Account → Delete my account removes the account and all its data from our server, and revokes the Apple sign-in.
+>
+> IN-APP PURCHASE: Tidecut Pro (auto-renewable, 1 year, $39.99, 3-day free trial). To open the paywall: Settings → Tidecut Pro, or try to save a second beach on the Beaches tab. "Restore Purchases" is at the bottom of the paywall and in Settings → Tidecut Pro. Terms and privacy links are on the paywall.
+>
+> FIND SCANNER: tap Scan on the Finds tab and take or choose a photo of a coin, ring or other metal object (any coin from your pocket works). The photo is sent to our server, which identifies it with Anthropic's Claude and returns the result in about 10–20 seconds. Free accounts get 3 scans a month; Pro is unlimited.
+>
+> LOCATION is asked for only when you log a find or mark a spot. NOTIFICATIONS are asked for only when you turn on storm alerts (Pro).
+>
+> Scores come from NOAA tide predictions and Open-Meteo marine forecasts.
+
+Leave the demo account fields empty and untick "Sign-in required".
+
+## What you must do yourself
+
+In **Apple Developer** (developer.apple.com → Certificates, Identifiers & Profiles):
+
+1. Make sure the identifier `app.tidecut` exists with **Sign In with Apple** and **Push Notifications** turned on. `eas build` offers to create it and the certificates for you the first time; say yes.
+2. Create an **APNs key** (Keys → +, Apple Push Notifications service) if EAS didn't. Upload it to Expo with `npx eas-cli credentials` so push notifications work.
+
+In **App Store Connect** (appstoreconnect.apple.com):
+
+1. **Apps → + → New App**: platform iOS, name "Tidecut: Beach Detecting", bundle ID `app.tidecut`, SKU `tidecut`.
+2. **Agreements, Tax, and Banking**: sign the Paid Apps agreement and add bank and tax details. Subscriptions can't be tested or sold until this is active.
+3. **Subscriptions**: create a group "Tidecut Pro" and an auto-renewable subscription `tidecut_pro_annual`, 1 year, $39.99. Add an introductory offer: Free, 3 days, new subscribers. Add its display name, description and a review screenshot of the paywall. Then link it in RevenueCat to the `pro` entitlement (see `app/README.md`, "Tidecut Pro").
+4. **App Store Server Notifications**: paste the URL RevenueCat gives you (RevenueCat → app settings → Apple Server Notifications), for both Production and Sandbox.
+5. **In-App Purchase key**: Users and Access → Integrations → In-App Purchase → generate a key and upload it to RevenueCat.
+6. Fill in the **listing**, **App Privacy**, **age rating** and **review notes** above, and upload screenshots.
+7. Under the version, choose the build from TestFlight, and **add the subscription** in the "In-App Purchases and Subscriptions" section. The first subscription must be submitted together with an app version.
+8. Create a **Sandbox tester** (Users and Access → Sandbox) and test buying, the trial and Restore on a TestFlight build before you submit.
+9. **Submit for Review.**
+
+Before submitting, check that the server is up and has its secrets set (see `DEPLOY.md`): the review team will scan a find, and the scan needs `TIDECUT_ANTHROPIC_API_KEY` on Render.
