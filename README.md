@@ -73,6 +73,7 @@ All times in answers are UTC. Each beach also has a `timezone` (IANA, e.g. `Amer
 | GET | `/me` | The signed-in account |
 | DELETE | `/me` | Delete the account and everything it owns |
 | GET, PUT | `/me/beaches` | The account's saved beaches (PUT: the whole list plus when it changed; an older list never replaces a newer one) |
+| GET, PUT | `/me/alert-prefs` | Great-window alert settings (see "Great window alerts") |
 | GET | `/me/scans` | The account's find scan history (newest first, up to 200) |
 | PUT, DELETE | `/me/scans/{uuid}` | Upload a scan kept on the phone (safe to repeat), or delete one |
 | PUT, DELETE | `/me/push-token` | Register (or remove) this phone for storm alerts (JSON: Expo `token`, optional IANA `timezone`) |
@@ -153,6 +154,17 @@ A Tidecut Pro feature: one push notification per beach per storm, when a saved b
 - **Settings:** `TIDECUT_STORM_ALERTS=0` turns alerts off. `TIDECUT_EXPO_ACCESS_TOKEN` is needed only if "enhanced push security" is on for the project at expo.dev.
 - **Accounts:** deleting an account removes its phones and alert history. Signing in on a phone moves that phone's token to the new account.
 
+## Great window alerts
+
+Also Tidecut Pro: "Great detecting tomorrow at Vero Beach", the evening before a daylight low tide that scores at least the account's minimum (8 unless changed). Code: `tidecut/great_window.py`.
+
+- **When it runs:** after every scheduled refresh, straight after storm alerts, for each Pro account with a registered phone and great-window alerts on, on each saved beach with alerts on (the same per-beach switch as storm alerts).
+- **When it's sent:** between 5 and 10 PM on the account's clock (the time zone of its most recently registered phone), and not during its quiet hours. The cron job runs every 3 hours, so every evening has at least one run.
+- **Which low:** tomorrow's best low tide (the beach's calendar day) that scores at least the minimum and falls in daylight (within an hour of sunrise or sunset, as in the score). The score uses the user's own facing.
+- **Limits:** at most one per beach per day. A window a storm alert already covered never gets a great-window alert, and the storm alerter skips a window a great-window alert already covered (lows within 4 hours count as the same window).
+- **Settings:** `GET`/`PUT /me/alert-prefs` (JSON: `great_windows`, `min_score` 1–10, `quiet_start` and `quiet_end` as hours 0–23 or both `null`). The app shows them in Settings → Storm alerts, with a minimum of 5–10. `TIDECUT_GREAT_WINDOW_ALERTS=0` turns them off for the whole server.
+- **Accounts:** deleting an account removes its settings and alert history; signing in merges a guest's settings only if the account had none.
+
 ## Detecting scores
 
 `GET /beaches/{id}/scores` scores every low tide in the next 7 days. Each low tide starts at 5 and gets points added or taken away. All thresholds and points are in **`scoring.toml`**, so you can tune them there. Restart the server after editing it, or point `TIDECUT_SCORING` at a different file.
@@ -213,6 +225,7 @@ The beach's "median" wave height comes from the stored data, which covers about 
 | `TIDECUT_NEW_BEACHES_PER_DAY` | `20` (per account) |
 | `TIDECUT_APPLE_BUNDLE_ID` | `app.tidecut` (Sign in with Apple tokens must be for this app) |
 | `TIDECUT_STORM_ALERTS` | `1` (`0` turns storm alerts off) |
+| `TIDECUT_GREAT_WINDOW_ALERTS` | `1` (`0` turns great-window alerts off) |
 | `TIDECUT_EXPO_ACCESS_TOKEN` | none (only if enhanced push security is on at expo.dev) |
 | `TIDECUT_APPLE_TEAM_ID`, `TIDECUT_APPLE_KEY_ID`, `TIDECUT_APPLE_PRIVATE_KEY_FILE` | none (optional; needed to revoke Sign in with Apple when an account is deleted) |
 | `TIDECUT_FETCH_ON_DEMAND` | `1` (download a stale beach when a phone opens it) |

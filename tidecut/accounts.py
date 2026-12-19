@@ -34,6 +34,7 @@ from pydantic import BaseModel, Field, field_validator
 from .apple_auth import AppleAuth, AppleAuthError, AppleUnavailable
 from .config import Settings
 from .db import Database, upsert, utcnow
+from .great_window import AlertPrefs, load_prefs, save_prefs
 from .photos import PhotoStore
 from .subscriptions import ProChecker
 
@@ -94,6 +95,13 @@ class SavedBeachesIn(BaseModel):
 
 
 EXPO_TOKEN_RE = re.compile(r"^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]{10,200}\]$")
+
+
+class AlertPrefsIn(BaseModel):
+    great_windows: bool = True
+    min_score: int = Field(default=8, ge=1, le=10)
+    quiet_start: int | None = Field(default=None, ge=0, le=23)
+    quiet_end: int | None = Field(default=None, ge=0, le=23)
 
 
 class PushTokenIn(BaseModel):
@@ -228,6 +236,12 @@ class Accounts:
             # This phone's push token, and the storms it was already alerted about.
             conn.execute("UPDATE push_tokens SET user_id=? WHERE user_id=?", (target_id, guest_id))
             conn.execute("UPDATE storm_alerts SET user_id=? WHERE user_id=?", (target_id, guest_id))
+            conn.execute("UPDATE window_alerts SET user_id=? WHERE user_id=? AND NOT EXISTS (SELECT 1 FROM window_alerts w "
+                         "WHERE w.user_id=? AND w.beach_id=window_alerts.beach_id AND w.day=window_alerts.day)",
+                         (target_id, guest_id, target_id))
+            # Alert settings: the account's own, or the guest's if the account never set any.
+            conn.execute("UPDATE alert_prefs SET user_id=? WHERE user_id=? AND NOT EXISTS "
+                         "(SELECT 1 FROM alert_prefs a WHERE a.user_id=?)", (target_id, guest_id, target_id))
         # Photos of the finds that moved.
         self.photos.move(guest_id, target_id, [photo for _, photo in moved if photo])
         self._delete_local_data(guest_id)
@@ -236,7 +250,7 @@ class Accounts:
     def _delete_local_data(self, user_id: str) -> None:
         with self.db.connect() as conn:
             for table in ("finds", "scans", "saved_beaches", "saved_beaches_version", "scan_usage", "sessions",
-                          "push_tokens", "storm_alerts"):
+                          "push_tokens", "storm_alerts", "window_alerts", "alert_prefs"):
                 conn.execute(f"DELETE FROM {table} WHERE user_id=?", (user_id,))
             conn.execute("UPDATE beaches SET created_by=NULL WHERE created_by=?", (user_id,))
             conn.execute("DELETE FROM users WHERE id=?", (user_id,))
@@ -387,6 +401,19 @@ def create_accounts_router(accounts: Accounts) -> APIRouter:
                  for i, b in enumerate(body.beaches)])
             conn.execute(upsert("saved_beaches_version", ["user_id", "updated_at"], ["user_id"]), (user["id"], body.updated_at))
         return {**get_beaches(user), "accepted": True}
+
+    @router.get("/me/alert-prefs")
+    def get_alert_prefs(user: dict = current):
+        """Great-window alert settings (Tidecut Pro): on/off, minimum score, quiet hours."""
+        return load_prefs(db, user["id"]).as_dict()
+
+    @router.put("/me/alert-prefs")
+    def put_alert_prefs(body: AlertPrefsIn, user: dict = current):
+        if (body.quiet_start is None) != (body.quiet_end is None):
+            raise HTTPException(422, "set both quiet_start and quiet_end, or neither")
+        prefs = AlertPrefs(body.great_windows, body.min_score, body.quiet_start, body.quiet_end)
+        save_prefs(db, user["id"], prefs)
+        return prefs.as_dict()
 
     @router.put("/me/push-token")
     def put_push_token(body: PushTokenIn, user: dict = current):

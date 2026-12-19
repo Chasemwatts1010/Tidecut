@@ -49,8 +49,10 @@ export async function setUpStormAlerts(baseUrl: string, authToken: string, ask: 
   return { status: 'registered', pushToken };
 }
 
-/** The beach a tapped storm alert is about, if it is one. */
+const BEACH_ALERTS = new Set(['storm_alert', 'great_window']);
+
+/** The beach a tapped storm or great-window alert is about, if it is one. */
 export function beachFromNotification(data: unknown): string | null {
   const d = data as { type?: unknown; beachId?: unknown } | null | undefined;
-  return d && d.type === 'storm_alert' && typeof d.beachId === 'string' && d.beachId ? d.beachId : null;
+  return d && typeof d.type === 'string' && BEACH_ALERTS.has(d.type) && typeof d.beachId === 'string' && d.beachId ? d.beachId : null;
 }

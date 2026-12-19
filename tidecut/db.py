@@ -247,6 +247,25 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
     # The beach's IANA time zone (e.g. America/New_York), from Open-Meteo, so phones and alerts
     # can show the beach's own clock. NULL until the first weather download.
     (2, "beach time zone", ["ALTER TABLE beaches ADD COLUMN timezone TEXT"]),
+    # Great-window alerts (great_window.py): each account's settings, and what was sent.
+    (3, "great-window alerts", [
+        """CREATE TABLE IF NOT EXISTS alert_prefs (
+            user_id TEXT PRIMARY KEY,
+            great_windows INTEGER NOT NULL DEFAULT 1,  -- send great-window alerts (Pro)
+            min_score INTEGER NOT NULL DEFAULT 8,      -- only for lows scoring at least this
+            quiet_start INTEGER,                       -- quiet hours on the account's clock (0-23), or NULL
+            quiet_end INTEGER,
+            updated_at TEXT NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS window_alerts (
+            user_id TEXT NOT NULL,
+            beach_id TEXT NOT NULL,
+            day TEXT NOT NULL,                         -- the low's day on the beach's clock
+            low_time TEXT NOT NULL,
+            sent_at TEXT NOT NULL,
+            PRIMARY KEY (user_id, beach_id, day)
+        )""",
+    ]),
 ]
 
 

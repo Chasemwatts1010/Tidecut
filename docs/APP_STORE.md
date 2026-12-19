@@ -55,6 +55,7 @@ cd app && npx eas-cli submit --platform ios --latest
 > TIDECUT PRO
 > • Unlimited saved beaches
 > • Storm alerts: one notification when a storm has cut a beach and a good low tide follows
+> • Great window alerts: a heads-up the evening before a daylight low tide that scores 8 or more
 > • Unlimited find scans
 >
 > Tidecut Pro is $39.99 a year with a 3-day free trial. Payment is charged to your Apple ID when you confirm after the trial. It renews automatically unless you turn it off at least 24 hours before the end of the period. Manage or cancel in your Apple ID settings.
@@ -107,7 +108,7 @@ Don't select Diagnostics, Usage Data or Browsing History: the app sends none.
 >
 > FIND SCANNER: tap Scan on the Finds tab and take or choose a photo of a coin, ring or other metal object (any coin from your pocket works). The photo is sent to our server, which identifies it with Anthropic's Claude and returns the result in about 10–20 seconds. Free accounts get 3 scans a month; Pro is unlimited.
 >
-> LOCATION is asked for only when you log a find or mark a spot. NOTIFICATIONS are asked for only when you turn on storm alerts (Pro).
+> LOCATION is asked for only when you log a find or mark a spot. NOTIFICATIONS are asked for only when you turn on storm alerts (Pro). Settings → Storm alerts also holds great-window alert settings (minimum score, quiet hours).
 >
 > Scores come from NOAA tide predictions and Open-Meteo marine forecasts.
 

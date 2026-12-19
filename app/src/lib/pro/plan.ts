@@ -11,6 +11,7 @@ export const PRO_FEATURES = [
   { icon: 'star', title: 'Unlimited beaches', text: 'Save every beach you hunt and see its scores and best window.' },
   { icon: 'sparkles', title: 'Unlimited find scans', text: 'Identify every find with Claude, with no monthly limit.' },
   { icon: 'thunderstorm', title: 'Storm alerts', text: 'A notification when storm surf builds at a saved beach, with the best calm low tide after it.' },
+  { icon: 'notifications', title: 'Great window alerts', text: 'A heads-up the evening before a daylight low tide that scores 8 or more.' },
 ] as const;
 
 export const FREE_FEATURES = [

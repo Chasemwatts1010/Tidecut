@@ -1,10 +1,15 @@
-// Settings → Storm alerts (Tidecut Pro): notifications on/off, and a switch per saved beach.
+// Settings → Storm alerts (Tidecut Pro): notifications on/off, great-window alerts (minimum score, quiet
+// hours), and a switch per saved beach that covers both kinds of alert.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Switch, Text, View } from 'react-native';
 
 import { useAuth } from '../lib/account/AuthContext';
+import { getAlertPrefsRemote, putAlertPrefsRemote, type AlertPrefs } from '../lib/api';
+import {
+  DEFAULT_QUIET, MIN_SCORE_RANGE, hourLabel, quietBlocksEvening, stepHour, stepScore,
+} from '../lib/alerts/prefs';
 import { setUpStormAlerts, type PushSetup } from '../lib/alerts/push';
 import { useAppState } from '../lib/AppState';
 import { openPaywall } from '../lib/pro/openPaywall';
@@ -20,6 +25,9 @@ export function StormAlertsCard() {
   const known = useKnownBeaches();
   const [setup, setSetup] = useState<PushSetup | null>(null);
   const [busy, setBusy] = useState(false);
+  // Great-window settings live on the account; null until loaded (or if this server is too old).
+  const [prefs, setPrefs] = useState<AlertPrefs | null>(null);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
 
   const check = useCallback(async (ask: boolean) => {
     if (!token) return;
@@ -45,6 +53,31 @@ export function StormAlertsCard() {
       cancelled = true;
     };
   }, [isPro, token, app.settings.backendUrl]);
+
+  useEffect(() => {
+    if (!isPro || !token) return;
+    let cancelled = false;
+    getAlertPrefsRemote(app.settings.backendUrl, token)
+      .then((r) => !cancelled && setPrefs(r))
+      .catch(() => !cancelled && setPrefs(null));
+    return () => {
+      cancelled = true;
+    };
+  }, [isPro, token, app.settings.backendUrl]);
+
+  async function changePrefs(patch: Partial<AlertPrefs>) {
+    if (!prefs || !token) return;
+    const before = prefs;
+    const next = { ...prefs, ...patch };
+    setPrefs(next); // show it right away; put it back if the server says no
+    setPrefsError(null);
+    try {
+      setPrefs(await putAlertPrefsRemote(app.settings.backendUrl, token, next));
+    } catch {
+      setPrefs(before);
+      setPrefsError('Couldn’t save that. Check your connection and try again.');
+    }
+  }
 
   const name = (id: string) => app.savedInfo[id]?.name ?? known.find((b) => b.id === id)?.name ?? id;
 
@@ -80,23 +113,90 @@ export function StormAlertsCard() {
         <Text style={{ color: p.warnText }}>{setup.message}</Text>
       ) : null}
 
+      {isPro && prefs ? (
+        <View style={{ gap: 8, borderTopWidth: 1, borderColor: p.border, paddingTop: 10 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ color: p.text, fontWeight: '600' }}>Great window alerts</Text>
+              <Text style={{ color: p.muted, fontSize: 13 }}>
+                The evening before a daylight low tide that scores {prefs.min_score} or more. At most one a day per beach.
+              </Text>
+            </View>
+            <Switch value={prefs.great_windows} onValueChange={(on) => changePrefs({ great_windows: on })}
+              accessibilityLabel="Great window alerts" />
+          </View>
+          {prefs.great_windows ? (
+            <>
+              <Stepper label="Minimum score" value={String(prefs.min_score)}
+                onMinus={prefs.min_score > MIN_SCORE_RANGE.min ? () => changePrefs({ min_score: stepScore(prefs.min_score, -1) }) : undefined}
+                onPlus={prefs.min_score < MIN_SCORE_RANGE.max ? () => changePrefs({ min_score: stepScore(prefs.min_score, 1) }) : undefined} />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <Text style={{ color: p.text, flex: 1 }}>Quiet hours</Text>
+                <Switch value={prefs.quiet_start !== null}
+                  onValueChange={(on) => changePrefs(on ? { quiet_start: DEFAULT_QUIET.start, quiet_end: DEFAULT_QUIET.end }
+                    : { quiet_start: null, quiet_end: null })}
+                  accessibilityLabel="Quiet hours" />
+              </View>
+              {prefs.quiet_start !== null && prefs.quiet_end !== null ? (
+                <>
+                  <Stepper label="From" value={hourLabel(prefs.quiet_start)}
+                    onMinus={() => changePrefs({ quiet_start: stepHour(prefs.quiet_start!, -1) })}
+                    onPlus={() => changePrefs({ quiet_start: stepHour(prefs.quiet_start!, 1) })} />
+                  <Stepper label="Until" value={hourLabel(prefs.quiet_end)}
+                    onMinus={() => changePrefs({ quiet_end: stepHour(prefs.quiet_end!, -1) })}
+                    onPlus={() => changePrefs({ quiet_end: stepHour(prefs.quiet_end!, 1) })} />
+                  {quietBlocksEvening(prefs) ? (
+                    <Text style={{ color: p.warnText, fontSize: 13 }}>
+                      Great window alerts go out between 5 and 10 PM, so these quiet hours block all of them.
+                    </Text>
+                  ) : null}
+                </>
+              ) : null}
+            </>
+          ) : null}
+          {prefsError ? <Text style={{ color: p.errText, fontSize: 13 }}>{prefsError}</Text> : null}
+        </View>
+      ) : null}
+
       {isPro ? (
         app.saved.length ? (
-          <View style={{ gap: 4 }}>
+          <View style={{ gap: 4, borderTopWidth: 1, borderColor: p.border, paddingTop: 10 }}>
+            <Text style={{ color: p.muted, fontSize: 13 }}>Alerts for each beach</Text>
             {app.saved.map((id) => (
               <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
                 <Text style={{ color: p.text, flex: 1 }}>{name(id)}</Text>
                 <Switch value={app.alertsOn(id)} onValueChange={(on) => {
                   app.setAlerts(id, on);
                   if (on && setup?.status === 'undetermined') check(true);
-                }} accessibilityLabel={`Storm alerts for ${name(id)}`} />
+                }} accessibilityLabel={`Alerts for ${name(id)}`} />
               </View>
             ))}
           </View>
         ) : (
-          <Text style={{ color: p.muted }}>Save a beach to get storm alerts for it.</Text>
+          <Text style={{ color: p.muted }}>Save a beach to get alerts for it.</Text>
         )
       ) : null}
     </Card>
+  );
+}
+
+function Stepper({ label, value, onMinus, onPlus }: {
+  label: string; value: string; onMinus?: () => void; onPlus?: () => void;
+}) {
+  const p = usePalette();
+  const btn = (icon: 'remove' | 'add', onPress: (() => void) | undefined, a11y: string) => (
+    <Pressable onPress={onPress} disabled={!onPress} hitSlop={8} accessibilityRole="button" accessibilityLabel={a11y}
+      style={{ width: 34, height: 34, borderRadius: 17, borderWidth: 1.5, borderColor: onPress ? p.accent : p.border,
+        alignItems: 'center', justifyContent: 'center' }}>
+      <Ionicons name={icon} size={18} color={onPress ? p.accent : p.muted} />
+    </Pressable>
+  );
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+      <Text style={{ color: p.text, flex: 1 }}>{label}</Text>
+      {btn('remove', onMinus, `${label}: less`)}
+      <Text style={{ color: p.text, fontWeight: '600', minWidth: 52, textAlign: 'center' }}>{value}</Text>
+      {btn('add', onPlus, `${label}: more`)}
+    </View>
   );
 }

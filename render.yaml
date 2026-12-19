@@ -89,6 +89,8 @@ envVarGroups:
         value: "3"
       - key: TIDECUT_STORM_ALERTS
         value: "1"
+      - key: TIDECUT_GREAT_WINDOW_ALERTS
+        value: "1"
       - key: TIDECUT_APPLE_BUNDLE_ID
         value: app.tidecut
       - key: TIDECUT_S3_BUCKET

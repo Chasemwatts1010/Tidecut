@@ -332,6 +332,28 @@ export async function registerPushTokenRemote(baseUrl: string, token: string, pu
   });
 }
 
+/** Great-window alert settings (Tidecut Pro), kept on the account. Quiet hours are 0-23 on the phone's clock. */
+export interface AlertPrefs {
+  great_windows: boolean;
+  min_score: number;
+  quiet_start: number | null;
+  quiet_end: number | null;
+}
+
+export async function getAlertPrefsRemote(baseUrl: string, token: string): Promise<AlertPrefs> {
+  const res = await send(baseUrl, '/me/alert-prefs', { headers: authHeaders(token) });
+  return (await res.json()) as AlertPrefs;
+}
+
+export async function putAlertPrefsRemote(baseUrl: string, token: string, prefs: AlertPrefs): Promise<AlertPrefs> {
+  const res = await send(baseUrl, '/me/alert-prefs', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    body: JSON.stringify(prefs),
+  });
+  return (await res.json()) as AlertPrefs;
+}
+
 export interface RemoteSavedBeaches {
   beaches: RemoteSavedBeach[];
   updated_at: string | null;

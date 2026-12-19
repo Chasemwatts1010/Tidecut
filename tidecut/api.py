@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 
 from .accounts import Accounts, create_accounts_router
 from .alerts import ExpoPush, StormAlerter
+from .great_window import GreatWindowAlerter
 from .apple_auth import AppleAuth
 from .beaches import SOURCES, ForecastCache, beach_summary, create_beaches_router
 from .coastline import CoastlineService
@@ -105,7 +106,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     async def locked_refresh():
         """One refresh cycle (see jobs.py), never two at once."""
         async with lock:
-            await run_cycle(db, settings, beaches, stations, cache, app.state.alerter)
+            await run_cycle(db, settings, beaches, stations, cache, app.state.alerter, app.state.window_alerter)
 
     async def scheduler():
         interval = settings.refresh_hours * 3600
@@ -141,9 +142,10 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     photos = photo_store or make_photo_store(settings)
     accounts = Accounts(db, settings, apple_auth or _apple_auth(settings), pro, photos)
     app.state.accounts = accounts
-    app.state.alerter = StormAlerter(
-        db, scoring_cfg, pro, push or ExpoPush(settings.expo_access_token),
-        {b.id: b.median_wave_ft for b in beaches if b.median_wave_ft is not None})
+    push = push or ExpoPush(settings.expo_access_token)
+    overrides = {b.id: b.median_wave_ft for b in beaches if b.median_wave_ft is not None}
+    app.state.alerter = StormAlerter(db, scoring_cfg, pro, push, overrides)
+    app.state.window_alerter = GreatWindowAlerter(db, scoring_cfg, pro, push, overrides)
     app.include_router(create_accounts_router(accounts))
     app.include_router(create_legal_router(settings))
     app.include_router(create_finds_router(db, settings, accounts.require_user, photos))

@@ -85,6 +85,7 @@ echo 'EXPO_PUBLIC_API_URL=https://tidecut-api.onrender.com' >> .env.local
 | `TIDECUT_REFRESH_ON_START` | no | ✓ | | Blueprint | `0` |
 | `TIDECUT_REFRESH_HOURS` | no | ✓ | ✓ | Blueprint | `3`. How old a forecast may get before it's downloaded again. Keep it in step with the cron schedule |
 | `TIDECUT_STORM_ALERTS` | no | ✓ | ✓ | Blueprint | `1`; `0` turns storm alerts off |
+| `TIDECUT_GREAT_WINDOW_ALERTS` | no | ✓ | ✓ | Blueprint | `1`; `0` turns great-window alerts off |
 | `TIDECUT_LOG_LEVEL` | no | ✓ | ✓ | Blueprint | `INFO` |
 | `PORT` | no | ✓ | | Render | The web service listens on it (`--port $PORT`) |
 | `PYTHON_VERSION` | no | | | `.python-version` | The repo pins Python 3.13 |

@@ -3,7 +3,8 @@
 1. Keep NOAA's station list current (downloaded weekly).
 2. Refresh the beaches worth keeping fresh (featured ones, ones opened recently, and saved
    beaches with storm alerts on), skipping any refreshed in the last half interval.
-3. Send any storm alerts that are due.
+3. Send any storm alerts that are due, then any great-window alerts (storm alerts first, so
+   a window a storm alert covered never gets a second notification).
 
 Run once from the command line:  python -m tidecut.jobs
 (exit status 1 only if every source failed for every beach refreshed).
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
 from .alerts import ExpoPush, StormAlerter
+from .great_window import GreatWindowAlerter
 from .beaches import ForecastCache
 from .config import Beach, Settings, beach_from_row, load_beaches
 from .db import Database
@@ -32,6 +34,7 @@ log = logging.getLogger("tidecut.jobs")
 class CycleResult:
     refreshed: dict[str, dict[str, bool]] = field(default_factory=dict)
     alerts_sent: int = 0
+    window_alerts_sent: int = 0
     stations_ok: bool = True
 
     @property
@@ -40,7 +43,8 @@ class CycleResult:
 
 
 async def run_cycle(db: Database, settings: Settings, featured: list[Beach], stations: StationIndex,
-                    cache: ForecastCache, alerter: StormAlerter | None) -> CycleResult:
+                    cache: ForecastCache, alerter: StormAlerter | None,
+                    window_alerter: GreatWindowAlerter | None = None) -> CycleResult:
     result = CycleResult()
     medians = {b.id: b.median_wave_ft for b in featured}
     try:
@@ -63,6 +67,13 @@ async def run_cycle(db: Database, settings: Settings, featured: list[Beach], sta
                 log.info("storm alerts: %d sent", result.alerts_sent)
         except Exception:
             log.exception("storm alert check failed; will try again after the next refresh")
+    if window_alerter and settings.great_window_alerts:
+        try:
+            result.window_alerts_sent = len(await asyncio.to_thread(window_alerter.run))
+            if result.window_alerts_sent:
+                log.info("great-window alerts: %d sent", result.window_alerts_sent)
+        except Exception:
+            log.exception("great-window alert check failed; will try again after the next refresh")
     return result
 
 
@@ -75,11 +86,14 @@ def main() -> None:
     medians = {b.id: b.median_wave_ft for b in featured}
     cache = ForecastCache(db, settings, median_for=medians.get)
     pro = ProChecker(settings.revenuecat_secret_key, settings.pro_entitlement)
-    alerter = StormAlerter(db, load_scoring_config(), pro, ExpoPush(settings.expo_access_token),
-                           {k: v for k, v in medians.items() if v is not None})
-    result = asyncio.run(run_cycle(db, settings, featured, StationIndex(db), cache, alerter))
+    cfg, push = load_scoring_config(), ExpoPush(settings.expo_access_token)
+    overrides = {k: v for k, v in medians.items() if v is not None}
+    alerter = StormAlerter(db, cfg, pro, push, overrides)
+    window_alerter = GreatWindowAlerter(db, cfg, pro, push, overrides)
+    result = asyncio.run(run_cycle(db, settings, featured, StationIndex(db), cache, alerter, window_alerter))
     db.close()
-    log.info("cycle done: %d beaches refreshed, %d storm alerts sent", len(result.refreshed), result.alerts_sent)
+    log.info("cycle done: %d beaches refreshed, %d storm alerts and %d great-window alerts sent",
+             len(result.refreshed), result.alerts_sent, result.window_alerts_sent)
     if result.all_failed:
         raise SystemExit(1)
 

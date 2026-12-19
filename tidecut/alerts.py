@@ -10,7 +10,7 @@ allowing for the forecast shifting) isn't alerted again.
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -126,6 +126,14 @@ class StormAlerter:
         return any(same_storm(_t(r["storm_start"]), _t(r["storm_end"]), alert.storm.start, alert.storm.end, self.cfg)
                    for r in rows)
 
+    def _window_alerted(self, user_id: str, beach_id: str, alert: StormAlert) -> bool:
+        """A great-window alert (great_window.py) already covered this window: don't send both."""
+        low = _t(alert.low.time)
+        with self.db.connect() as conn:
+            rows = conn.execute("SELECT low_time FROM window_alerts WHERE user_id=? AND beach_id=?",
+                                (user_id, beach_id)).fetchall()
+        return any(abs(_t(r["low_time"]) - low) <= timedelta(hours=4) for r in rows)
+
     def run(self, now: datetime | None = None) -> list[dict]:
         """Check every eligible beach and send what's due. Returns what was sent."""
         now = now or datetime.now(timezone.utc)
@@ -146,7 +154,7 @@ class StormAlerter:
                 detections[key] = detect_storm_alert(marine=marine, lows=lows, now=now, cfg=self.cfg,
                                                      median_ft=beach_median_ft(marine, override))
             alert = detections[key]
-            if not alert or self._already_alerted(uid, bid, alert):
+            if not alert or self._already_alerted(uid, bid, alert) or self._window_alerted(uid, bid, alert):
                 continue
             if self._send(uid, bid, t["name"] or t["beach_name"], alert, t["beach_tz"]):
                 sent.append({"user_id": uid, "beach_id": bid, "low_time": alert.low.time, "score": alert.low.score})

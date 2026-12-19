@@ -77,6 +77,7 @@ class Settings:
     # Storm alerts (push notifications through Expo's push service). The access token is only
     # needed if "enhanced push security" is turned on for the project at expo.dev.
     storm_alerts: bool = os.environ.get("TIDECUT_STORM_ALERTS", "1") == "1"
+    great_window_alerts: bool = os.environ.get("TIDECUT_GREAT_WINDOW_ALERTS", "1") == "1"
     expo_access_token: str | None = field(default=os.environ.get("TIDECUT_EXPO_ACCESS_TOKEN"), repr=False)
 
     # The privacy policy and terms (GET /privacy, /terms): who runs Tidecut and how to reach them.
