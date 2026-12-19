@@ -3,7 +3,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../../components/Text';
 
 import { FindsMap } from '../../components/FindsMap';
 import { SyncBar, findSyncLabel } from '../../components/SyncBadge';

@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 
 import { timeAgo } from '../lib/forecast';
 import { useFinds } from '../lib/finds/FindsContext';

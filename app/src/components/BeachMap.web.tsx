@@ -1,6 +1,7 @@
 // react-native-maps has no web version; a plain list keeps the web preview usable.
 
-import { Pressable, ScrollView, Text } from 'react-native';
+import { Pressable, ScrollView } from 'react-native';
+import { Text } from './Text';
 
 import type { BeachMapProps } from './BeachMap';
 import { usePalette } from './ui';

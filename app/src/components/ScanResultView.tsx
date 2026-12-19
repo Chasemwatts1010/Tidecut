@@ -2,7 +2,8 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Linking from 'expo-linking';
-import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 
 import type { ScanResult } from '../lib/scanner/types';
 import { Card, usePalette } from './ui';

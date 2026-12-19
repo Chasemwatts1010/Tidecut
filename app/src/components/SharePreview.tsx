@@ -2,7 +2,8 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ReactNode, type RefObject } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 
 import { CAN_SHARE_IMAGES, shareCard } from '../lib/shareImage';
 import type { CardRef } from './ShareCards';

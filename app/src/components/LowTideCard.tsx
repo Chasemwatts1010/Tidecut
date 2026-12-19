@@ -1,4 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 
 import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type Units } from '../lib/forecast';
 import type { ScoredLow } from '../lib/types';

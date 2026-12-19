@@ -3,7 +3,8 @@
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useRef } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Text } from '../../components/Text';
 
 import { LowTideCard } from '../../components/LowTideCard';
 import { TideChart } from '../../components/TideChart';
@@ -92,39 +93,6 @@ export default function BeachScreen() {
           </Card>
         ) : null}
 
-        {s ? (
-          <Card style={{ gap: 8 }}>
-            <View style={styles.infoRow}>
-              <Ionicons name="water-outline" size={18} color={p.accent} />
-              <Text style={{ color: p.text, flex: 1 }}>
-                Tides from NOAA station {station?.name ?? s.detail.beach.noaa_station}
-                {station?.distance_mi != null ? `, ${station.distance_mi} mi away` : ''}
-              </Text>
-            </View>
-            {station?.far ? (
-              <Text style={{ color: p.warnText }}>
-                ⚠︎ That’s more than 15 miles from this beach, so tide times and heights here may be less accurate.
-              </Text>
-            ) : null}
-            {facing != null ? (
-              <View style={styles.infoRow}>
-                <Ionicons name="navigate-outline" size={18} color={p.accent} style={{ transform: [{ rotate: `${facing - 45}deg` }] }} />
-                <Text style={{ color: p.text, flex: 1 }}>
-                  Faces {facingLabel(facing)}{facingFor(id) != null ? ' (your setting)' : ''}
-                </Text>
-                <Pressable
-                  onPress={() => router.push({
-                    pathname: '/beach/facing',
-                    params: { id, name, lat: String(s.detail.beach.latitude), lon: String(s.detail.beach.longitude),
-                      deg: String(facing), defaultDeg: String(defaultFacing) },
-                  })}
-                  hitSlop={8} accessibilityRole="button">
-                  <Text style={{ color: p.accent, fontWeight: '600' }}>Change</Text>
-                </Pressable>
-              </View>
-            ) : null}
-          </Card>
-        ) : null}
 
         {view?.warnings.length ? (
           <View style={[styles.warn, { backgroundColor: p.warnBg }]}>
@@ -157,7 +125,7 @@ export default function BeachScreen() {
 
         {s && view && !unlocked ? (
           <>
-            <Text style={[styles.h2, { color: p.text }]}>Tide & surf, next 7 days</Text>
+            <Text style={[styles.h2, { color: p.text }]}>The week ahead</Text>
             <Card style={{ paddingHorizontal: 6 }}>
               <TideChart tides={s.detail.tides} marine={s.detail.marine_hourly} sun={s.detail.sun}
                 lows={[]} best={null} units={settings.units} now={now} timeZone={tz} />
@@ -170,7 +138,7 @@ export default function BeachScreen() {
 
         {s && view && unlocked ? (
           <>
-            <Text style={[styles.h2, { color: p.text }]}>Best window this week</Text>
+            <Text style={[styles.h2, { color: p.text }]}>Your best shot this week</Text>
             {view.best ? (
               <OceanPanel {...scoreGradient(view.best.low.score)}>
                 <View style={styles.bestHead}>
@@ -209,7 +177,7 @@ export default function BeachScreen() {
               <Card><Text style={{ color: p.muted }}>No upcoming low tides in this forecast. Pull down to refresh.</Text></Card>
             )}
 
-            <Text style={[styles.h2, { color: p.text }]}>Tide & surf, next 7 days</Text>
+            <Text style={[styles.h2, { color: p.text }]}>The week ahead</Text>
             <Card style={{ paddingHorizontal: 6 }}>
               <TideChart
                 tides={s.detail.tides}
@@ -230,7 +198,7 @@ export default function BeachScreen() {
               {timesNote} Scroll the chart sideways; tap a score to jump to it below.
             </Text>
 
-            <Text style={[styles.h2, { color: p.text }]}>Every low tide ({view.lows.length})</Text>
+            <Text style={[styles.h2, { color: p.text }]}>Every low tide this week</Text>
             <View style={{ gap: 10 }} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
               {view.lows.map((l) => (
                 <View key={l.time} onLayout={(e) => (cardY.current[l.time] = e.nativeEvent.layout.y)}>
@@ -239,6 +207,42 @@ export default function BeachScreen() {
                 </View>
               ))}
             </View>
+          </>
+        ) : null}
+        {s ? (
+          <>
+          <Text style={[styles.h2, { color: p.text }]}>About this forecast</Text>
+          <Card style={{ gap: 8 }}>
+            <View style={styles.infoRow}>
+              <Ionicons name="water-outline" size={18} color={p.accent} />
+              <Text style={{ color: p.text, flex: 1 }}>
+                Tides from NOAA station {station?.name ?? s.detail.beach.noaa_station}
+                {station?.distance_mi != null ? `, ${station.distance_mi} mi away` : ''}
+              </Text>
+            </View>
+            {station?.far ? (
+              <Text style={{ color: p.warnText }}>
+                ⚠︎ That’s more than 15 miles from this beach, so tide times and heights here may be less accurate.
+              </Text>
+            ) : null}
+            {facing != null ? (
+              <View style={styles.infoRow}>
+                <Ionicons name="navigate-outline" size={18} color={p.accent} style={{ transform: [{ rotate: `${facing - 45}deg` }] }} />
+                <Text style={{ color: p.text, flex: 1 }}>
+                  Faces {facingLabel(facing)}{facingFor(id) != null ? ' (your setting)' : ''}
+                </Text>
+                <Pressable
+                  onPress={() => router.push({
+                    pathname: '/beach/facing',
+                    params: { id, name, lat: String(s.detail.beach.latitude), lon: String(s.detail.beach.longitude),
+                      deg: String(facing), defaultDeg: String(defaultFacing) },
+                  })}
+                  hitSlop={8} accessibilityRole="button">
+                  <Text style={{ color: p.accent, fontWeight: '600' }}>Change</Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </Card>
           </>
         ) : null}
       </ScrollView>

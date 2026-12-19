@@ -3,7 +3,8 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, Switch, View } from 'react-native';
+import { Text } from './Text';
 
 import { useAuth } from '../lib/account/AuthContext';
 import { getAlertPrefsRemote, putAlertPrefsRemote, type AlertPrefs } from '../lib/api';

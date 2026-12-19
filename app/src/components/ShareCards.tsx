@@ -3,7 +3,8 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { forwardRef, type ComponentRef } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 
 import { scoreColor } from '../lib/forecast';
 import type { BeachCardData, FindCardData } from '../lib/share';

@@ -1,7 +1,8 @@
 // Set the direction a beach faces: drag the arrow (or use the buttons) so it points out to sea.
 
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { Pressable, StyleSheet, View, type GestureResponderEvent } from 'react-native';
+import { Text } from './Text';
 import Svg, { Circle, G, Line, Polygon, Text as SvgText } from 'react-native-svg';
 
 import { bearingFromTouch, facingLabel, normalizeDeg, pointAt } from '../lib/facing';

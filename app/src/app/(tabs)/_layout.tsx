@@ -3,6 +3,7 @@ import { Redirect, Tabs } from 'expo-router';
 
 import { usePalette } from '../../components/ui';
 import { OCEAN, OceanBackground } from '../../components/Ocean';
+import { FONTS } from '../../components/Text';
 import { useAppState } from '../../lib/AppState';
 import { needsOnboarding } from '../../lib/onboarding';
 
@@ -16,13 +17,13 @@ export default function TabsLayout() {
       headerStyle: { backgroundColor: p.brand },
       headerBackground: () => <OceanBackground from={OCEAN.deep} to={OCEAN.blue} waves={false} height={100} />,
       headerTintColor: p.onBrand,
-      headerTitleStyle: { fontWeight: '800', fontSize: 20 },
+      headerTitleStyle: { fontFamily: FONTS.black, fontSize: 22 },
       headerTitleAlign: 'left',
       headerShadowVisible: false,
       tabBarActiveTintColor: p.accent,
       tabBarInactiveTintColor: p.muted,
       tabBarStyle: { backgroundColor: p.card, borderTopColor: p.border },
-      tabBarLabelStyle: { fontWeight: '600' },
+      tabBarLabelStyle: { fontFamily: FONTS.bold },
       sceneStyle: { backgroundColor: p.bg },
     }}>
       <Tabs.Screen

@@ -3,7 +3,8 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, Text, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View, useColorScheme } from 'react-native';
+import { Text } from './Text';
 
 import { ApiError } from '../lib/api';
 import { confirmAsync } from '../lib/confirm';

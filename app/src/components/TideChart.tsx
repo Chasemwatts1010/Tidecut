@@ -1,7 +1,8 @@
 // 7-day tide + surf chart. Scrolls sideways; tap a score dot to jump to that low tide.
 
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
 import {

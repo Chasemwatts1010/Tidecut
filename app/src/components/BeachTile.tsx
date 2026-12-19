@@ -2,7 +2,8 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 
 import { useAppState } from '../lib/AppState';
 import { bestWindow, daylightSpans, formatDay, formatTime, ms, scoreLabel } from '../lib/forecast';

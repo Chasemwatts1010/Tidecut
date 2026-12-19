@@ -3,7 +3,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../../components/Text';
 
 import { BeachMap, type MapBeach } from '../../components/BeachMap';
 import { BeachTile } from '../../components/BeachTile';
@@ -72,6 +73,10 @@ export default function BeachesScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
+      <View style={styles.greeting}>
+        <Text style={[styles.hello, { color: p.muted }]}>{greeting(new Date().getHours())}</Text>
+        <Text style={[styles.ask, { color: p.text }]}>Where are we hunting?</Text>
+      </View>
       <View style={[styles.searchBar, { backgroundColor: p.card, borderColor: p.border }]}>
         <Ionicons name="search" size={18} color={p.muted} />
         <TextInput
@@ -174,14 +179,14 @@ export default function BeachesScreen() {
             </Pressable>
           </Card>
         ) : (
-          <Text style={{ color: p.muted }}>Tap a pin to see its forecast. Tap anywhere on the coast, or search, to add any US beach.</Text>
+          <Text style={{ color: p.muted }}>Tap a pin for its forecast, or tap the coast to add your own spot.</Text>
         )}
 
-        <Text style={[styles.heading, { color: p.text }]}>Saved beaches</Text>
+        <Text style={[styles.heading, { color: p.text }]}>Your beaches</Text>
         <FlatList
           data={savedBeaches}
           keyExtractor={(b) => b.id}
-          ListEmptyComponent={<Text style={{ color: p.muted }}>None yet. Save one from the map, or add your own.</Text>}
+          ListEmptyComponent={<Text style={{ color: p.muted }}>No beaches yet. Save one from the map and its best days show up here.</Text>}
           ListFooterComponent={!isPro && saved.length >= FREE_SAVED_BEACHES ? (
             <Text style={{ color: p.muted, fontSize: 12 }}>Free plan: 1 saved beach. Tidecut Pro saves as many as you like.</Text>
           ) : undefined}
@@ -196,8 +201,19 @@ export default function BeachesScreen() {
   );
 }
 
+/** "Good morning" and friends, by the hour on the phone. */
+function greeting(hour: number): string {
+  if (hour < 5) return 'Up early? Good luck out there';
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  greeting: { paddingHorizontal: 16, paddingTop: 14 },
+  hello: { fontSize: 15, fontWeight: '700' },
+  ask: { fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
   searchBar: { flexDirection: 'row', alignItems: 'center', gap: 8, margin: 12, marginBottom: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, minHeight: 46 },
   searchInput: { flex: 1, fontSize: 16, paddingVertical: 10 },
   results: { marginHorizontal: 12, marginBottom: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },

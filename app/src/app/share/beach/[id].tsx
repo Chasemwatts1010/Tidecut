@@ -2,7 +2,8 @@
 
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
+import { Text } from '../../../components/Text';
 
 import { BeachShareCard, type CardRef } from '../../../components/ShareCards';
 import { SharePreview } from '../../../components/SharePreview';

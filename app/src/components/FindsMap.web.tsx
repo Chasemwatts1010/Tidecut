@@ -1,6 +1,7 @@
 // react-native-maps has no web version; show a simple placeholder in the web preview.
 
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
+import { Text } from './Text';
 
 import type { FindsMapProps } from './FindsMap';
 import { usePalette } from './ui';

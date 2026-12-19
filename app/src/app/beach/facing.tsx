@@ -2,7 +2,8 @@
 
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text } from 'react-native';
+import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Text } from '../../components/Text';
 
 import { FacingPicker } from '../../components/FacingPicker';
 import { MiniMap } from '../../components/MiniMap';
