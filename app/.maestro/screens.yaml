@@ -17,11 +17,11 @@ appId: app.tidecut
     timeout: 60000
 - tapOn: "Vero Beach, FL"
 - takeScreenshot: shots/02-intro-home
-- tapOn: "Next"
+- tapOn: "Save as home beach"
 - takeScreenshot: shots/03-intro-pro
 - tapOn: "Maybe later"
 - extendedWaitUntil:
-    visible: "Saved beaches"
+    visible: "Your beaches"
     timeout: 30000
 - waitForAnimationToEnd:
     timeout: 8000
@@ -31,7 +31,7 @@ appId: app.tidecut
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Best window this week"
+    visible: "Your best shot this week"
     timeout: 90000
 - waitForAnimationToEnd:
     timeout: 5000
@@ -67,4 +67,3 @@ appId: app.tidecut
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: shots/10-pro
-# touch to rerun
