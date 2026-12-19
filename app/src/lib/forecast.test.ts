@@ -1,5 +1,5 @@
 import {
-  HOUR, bestWindow, daylightSpans, forecastUpdatedAt, formatHeight, isDaylight, sourceWarnings,
+  HOUR, bestWindow, dayKey, dayName, daylightSpans, daysFromNow, groupByDay, whenLabel, forecastUpdatedAt, formatHeight, isDaylight, sourceWarnings,
   splitReason, tideCurve, tideHeightAt, timeAgo, waveHeight,
 } from './forecast';
 import type { ScoredLow, SourceStatus, SunDay, TidePoint } from './types';
@@ -152,5 +152,39 @@ describe('formatting', () => {
     expect(splitReason('+2: Big surf.')).toEqual({ points: 2, text: 'Big surf.' });
     expect(splitReason('-3: Storms.')).toEqual({ points: -3, text: 'Storms.' });
     expect(splitReason('Nothing stands out.')).toEqual({ points: null, text: 'Nothing stands out.' });
+  });
+});
+
+describe('days at the beach', () => {
+  const tz = 'America/New_York';
+  // Sat Dec 19 2026, 9 PM in New York (Dec 20 02:00 UTC)
+  const now = Date.parse('2026-12-20T02:00:00Z');
+
+  it('uses the beach calendar, not UTC', () => {
+    expect(dayKey(now, tz)).toBe('2026-12-19');
+    expect(dayKey(now, 'UTC')).toBe('2026-12-20');
+  });
+
+  it('counts days from today', () => {
+    expect(daysFromNow(Date.parse('2026-12-20T03:30:00Z'), now, tz)).toBe(0); // 10:30 PM Sat
+    expect(daysFromNow(Date.parse('2026-12-20T15:00:00Z'), now, tz)).toBe(1);
+    expect(daysFromNow(Date.parse('2026-12-24T18:00:00Z'), now, tz)).toBe(5);
+  });
+
+  it('names days in plain words', () => {
+    expect(dayName(Date.parse('2026-12-20T03:30:00Z'), now, tz)).toBe('Today');
+    expect(dayName(Date.parse('2026-12-20T15:00:00Z'), now, tz)).toBe('Tomorrow');
+    expect(dayName(Date.parse('2026-12-20T15:00:00Z'), now, tz, true)).toBe('Tmrw');
+    expect(dayName(Date.parse('2026-12-24T18:00:00Z'), now, tz)).toBe('Thursday');
+    expect(whenLabel(Date.parse('2026-12-24T18:00:00Z'), now, tz)).toBe('In 5 days');
+    expect(whenLabel(Date.parse('2026-12-20T15:00:00Z'), now, tz)).toBe('Tomorrow');
+  });
+
+  it('groups lows by beach day', () => {
+    const items = ['2026-12-20T03:30:00Z', '2026-12-20T15:00:00Z', '2026-12-21T03:00:00Z', '2026-12-21T16:00:00Z']
+      .map((time) => ({ time }));
+    expect(groupByDay(items, tz).map((g) => [g.key, g.items.length])).toEqual([
+      ['2026-12-19', 1], ['2026-12-20', 2], ['2026-12-21', 1],
+    ]);
   });
 });

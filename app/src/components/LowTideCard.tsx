@@ -5,8 +5,10 @@ import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type 
 import type { ScoredLow } from '../lib/types';
 import { Card, ScoreBadge, scoreTier, usePalette } from './ui';
 
-export function LowTideCard({ low, units, highlight, timeZone, zone }: {
+export function LowTideCard({ low, units, highlight, timeZone, zone, showDay = true }: {
   low: ScoredLow; units: Units; highlight?: boolean;
+  /** False under a day heading: the card shows just the time. */
+  showDay?: boolean;
   /** The beach's IANA zone, and its short name when it differs from the phone's (e.g. "PST"). */
   timeZone?: string | null; zone?: string | null;
 }) {
@@ -18,10 +20,10 @@ export function LowTideCard({ low, units, highlight, timeZone, zone }: {
         <ScoreBadge score={low.score} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: p.text }]}>
-            {formatDay(t, timeZone)} · {formatTime(t, timeZone)}{zone ? ` ${zone}` : ''}
+            {showDay ? `${formatDay(t, timeZone)} · ` : 'Low tide '}{formatTime(t, timeZone)}{zone ? ` ${zone}` : ''}
           </Text>
           <Text style={{ color: p.muted }}>
-            {scoreTier(low.score)} dig · {scoreLabel(low.score)} · low tide {formatHeight(low.height_ft, units, 2)}
+            {scoreTier(low.score)} dig · {scoreLabel(low.score)} · {formatHeight(low.height_ft, units, 2)}
             {highlight ? ' · best this week' : ''}
           </Text>
         </View>

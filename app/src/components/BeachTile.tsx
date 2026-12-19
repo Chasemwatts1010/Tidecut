@@ -6,7 +6,7 @@ import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { FONTS, Text } from './Text';
 
 import { useAppState } from '../lib/AppState';
-import { bestWindow, daylightSpans, formatDay, formatTime, ms } from '../lib/forecast';
+import { bestWindow, dayName, daylightSpans, formatTime, ms, shortDate, whenLabel } from '../lib/forecast';
 import { useBeachSnapshot } from '../lib/useOfflineData';
 import { zoneLabel } from '../lib/zone';
 import { OCEAN, OceanPanel, scoreGradient } from './Ocean';
@@ -50,8 +50,11 @@ export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
           <View style={styles.row}>
             <ScoreBadge score={best.low.score} size={58} />
             <View style={{ flex: 1 }}>
-              <Text style={[styles.label, { color: scoreNeon(best.low.score) }]}>BEST DIG · {scoreTier(best.low.score).toUpperCase()}</Text>
-              <Text style={styles.when}>{formatDay(ms(best.low.time), tz)}</Text>
+              <View style={styles.labelRow}>
+                <Text style={[styles.label, { color: scoreNeon(best.low.score) }]}>BEST DIG · {scoreTier(best.low.score).toUpperCase()}</Text>
+                <View style={styles.pill}><Text style={styles.pillText}>{whenLabel(ms(best.low.time), now, tz).toUpperCase()}</Text></View>
+              </View>
+              <Text style={styles.when}>{dayName(ms(best.low.time), now, tz)} · {shortDate(ms(best.low.time), tz)}</Text>
               <Text style={styles.time}>
                 {formatTime(best.start, tz)} – {formatTime(best.end, tz)}{zone ? ` ${zone}` : ''}
               </Text>
@@ -75,7 +78,10 @@ const styles = StyleSheet.create({
   name: { flex: 1, color: '#fff', fontSize: 28, fontFamily: FONTS.display, letterSpacing: 0.8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   label: { color: OCEAN.sand, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
-  when: { color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 2 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
+  pill: { backgroundColor: 'rgba(255,255,255,0.16)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 8 },
+  pillText: { color: '#fff', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 },
+  when: { color: '#fff', fontSize: 19, fontWeight: '900', marginTop: 4 },
   time: { color: 'rgba(255,248,235,0.85)', fontSize: 15, fontWeight: '700', marginTop: 1 },
   lock: { width: 58, height: 58, borderRadius: 29, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
 });

@@ -12,7 +12,7 @@ import { Card, FreshnessBar, ScoreBadge, scoreNeon, scoreTier, useNow, usePalett
 import { useAppState } from '../../lib/AppState';
 import { facingLabel } from '../../lib/facing';
 import {
-  bestWindow, daylightSpans, forecastUpdatedAt, formatDay, formatHeight, formatTime, ms,
+  bestWindow, dayName, daylightSpans, forecastUpdatedAt, formatHeight, formatTime, groupByDay, ms, shortDate, whenLabel,
   scoreLabel, sourceWarnings, splitReason,
 } from '../../lib/forecast';
 import { openPaywall } from '../../lib/pro/openPaywall';
@@ -38,8 +38,9 @@ export default function BeachScreen() {
   const unlocked = scoresUnlocked(isPro, saved, id);
   const snap = useBeachSnapshot(id);
   const scrollRef = useRef<ScrollViewInstance>(null);
-  const cardY = useRef<Record<string, number>>({});
+  const cardY = useRef<Record<string, { y: number; day: string }>>({});
   const listY = useRef(0);
+  const dayY = useRef<Record<string, number>>({});
 
   const s = snap.data;
   const view = useMemo(() => {
@@ -47,8 +48,10 @@ export default function BeachScreen() {
     const spans = daylightSpans(s.detail.sun);
     // Lows from a saved forecast may have passed; only show what's still ahead.
     const lows = s.scores.low_tides.filter((l) => ms(l.time) + 2 * 3600_000 >= now);
+    const tzone = s.detail.beach.timezone ?? null;
     return {
       lows,
+      days: groupByDay(lows, tzone).map((d) => ({ ...d, top: Math.max(...d.items.map((l) => l.score)) })),
       best: bestWindow(lows, spans, now, settings.daylightOnly),
       warnings: sourceWarnings(s.scores.sources),
       forecastAt: forecastUpdatedAt(s.scores.sources),
@@ -152,7 +155,12 @@ export default function BeachScreen() {
                     <Text style={[styles.heroLabel, { color: scoreNeon(view.best.low.score) }]}>
                       {scoreTier(view.best.low.score).toUpperCase()} DIG · {scoreLabel(view.best.low.score).toUpperCase()}
                     </Text>
-                    <Text style={[styles.bestDay, { color: p.onBrand }]}>{formatDay(ms(view.best.low.time), tz)}</Text>
+                    <Text style={[styles.bestDay, { color: p.onBrand }]}>
+                      {dayName(ms(view.best.low.time), now, tz)} · {shortDate(ms(view.best.low.time), tz)}
+                    </Text>
+                    <View style={[styles.whenPill, { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
+                      <Text style={styles.whenPillText}>{whenLabel(ms(view.best.low.time), now, tz).toUpperCase()}</Text>
+                    </View>
                   </View>
                 </View>
                 <Text style={[styles.bestTime, { color: p.onBrand }]}>
@@ -184,6 +192,28 @@ export default function BeachScreen() {
               <Card><Text style={{ color: p.muted }}>No upcoming low tides in this forecast. Pull down to refresh.</Text></Card>
             )}
 
+            <Text style={[styles.h2, { color: p.text }]}>Day by day</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
+              {view.days.map((d) => {
+                const isBest = view.best ? d.items.some((l) => l.time === view.best!.low.time) : false;
+                return (
+                  <Pressable key={d.key} accessibilityRole="button"
+                    accessibilityLabel={`${dayName(d.t, now, tz)}, best score ${d.top}`}
+                    onPress={() => {
+                      const y = dayY.current[d.key];
+                      if (y !== undefined) scrollRef.current?.scrollTo({ y: listY.current + y - 8, animated: true });
+                    }}
+                    style={[styles.dayChip, { backgroundColor: p.card, borderColor: isBest ? scoreNeon(d.top) : p.border }]}>
+                    <Text style={[styles.dayChipName, { color: p.text }]}>{dayName(d.t, now, tz, true)}</Text>
+                    <Text style={{ color: p.muted, fontSize: 12 }}>{shortDate(d.t, tz)}</Text>
+                    <ScoreBadge score={d.top} size={40} />
+                    <Text style={{ color: scoreNeon(d.top), fontSize: 11, fontWeight: '800' }}>{scoreTier(d.top).toUpperCase()}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            <Text style={{ color: p.muted, fontSize: 12 }}>Each day’s best low tide. Tap a day for the details.</Text>
+
             <Text style={[styles.h2, { color: p.text }]}>The week ahead</Text>
             <Card style={{ paddingHorizontal: 6 }}>
               <TideChart
@@ -196,8 +226,9 @@ export default function BeachScreen() {
                 now={now}
                 timeZone={tz}
                 onSelectLow={(t) => {
-                  const y = cardY.current[t];
-                  if (y !== undefined) scrollRef.current?.scrollTo({ y: listY.current + y - 8, animated: true });
+                  const c = cardY.current[t];
+                  const dy = c ? dayY.current[c.day] : undefined;
+                  if (c && dy !== undefined) scrollRef.current?.scrollTo({ y: listY.current + dy + c.y - 8, animated: true });
                 }}
               />
             </Card>
@@ -205,12 +236,20 @@ export default function BeachScreen() {
               {timesNote} Scroll the chart sideways; tap a score to jump to it below.
             </Text>
 
-            <Text style={[styles.h2, { color: p.text }]}>Every low tide this week</Text>
-            <View style={{ gap: 10 }} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
-              {view.lows.map((l) => (
-                <View key={l.time} onLayout={(e) => (cardY.current[l.time] = e.nativeEvent.layout.y)}>
-                  <LowTideCard low={l} units={settings.units} highlight={view.best?.low.time === l.time}
-                    timeZone={tz} zone={zone} />
+            <Text style={[styles.h2, { color: p.text }]}>Every low tide</Text>
+            <View style={{ gap: 18 }} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
+              {view.days.map((d) => (
+                <View key={d.key} style={{ gap: 10 }} onLayout={(e) => (dayY.current[d.key] = e.nativeEvent.layout.y)}>
+                  <View style={styles.dayHead}>
+                    <Text style={[styles.dayHeadName, { color: p.text }]}>{dayName(d.t, now, tz)}</Text>
+                    <Text style={{ color: p.muted, fontSize: 15, fontWeight: '700' }}>{shortDate(d.t, tz)}</Text>
+                  </View>
+                  {d.items.map((l) => (
+                    <View key={l.time} onLayout={(e) => (cardY.current[l.time] = { y: e.nativeEvent.layout.y, day: d.key })}>
+                      <LowTideCard low={l} units={settings.units} highlight={view.best?.low.time === l.time}
+                        timeZone={tz} zone={zone} showDay={false} />
+                    </View>
+                  ))}
                 </View>
               ))}
             </View>
@@ -263,6 +302,13 @@ const styles = StyleSheet.create({
   warn: { padding: 10, borderRadius: 10, gap: 4 },
   bestHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   bestDay: { fontSize: 22, fontWeight: '900' },
+  whenPill: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: 10, marginTop: 6 },
+  whenPillText: { color: '#fff', fontSize: 11, fontWeight: '900', letterSpacing: 1 },
+  strip: { gap: 10, paddingVertical: 2 },
+  dayChip: { width: 78, alignItems: 'center', gap: 4, paddingVertical: 12, borderRadius: 16, borderWidth: 2 },
+  dayChipName: { fontSize: 15, fontWeight: '800' },
+  dayHead: { flexDirection: 'row', alignItems: 'baseline', gap: 8, marginTop: 4 },
+  dayHeadName: { fontSize: 22, fontWeight: '900' },
   bestTime: { fontSize: 50, lineHeight: 52, fontFamily: FONTS.display, marginTop: 16, letterSpacing: 0.5 },
   hero: { borderRadius: 20, padding: 20, shadowColor: '#000', shadowOpacity: 0.25, shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 }, elevation: 4 },

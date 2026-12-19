@@ -27,6 +27,7 @@ export interface Settings {
   experience?: Experience; // how long they've been detecting
   openedForecast?: boolean; // has opened a beach's forecast (for the getting-started checklist)
   checklistDone?: boolean; // finished or hid the getting-started checklist
+  freeBeach?: { id: string; at: number }; // the free plan's beach and when it was picked (swap limit)
 }
 
 export type HuntTarget = 'coins' | 'jewelry' | 'relics' | 'everything';

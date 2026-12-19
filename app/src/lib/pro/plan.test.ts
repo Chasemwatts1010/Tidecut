@@ -1,4 +1,4 @@
-import { canSaveAnother, periodLabel, priceLabel, scoresUnlocked, trialDuration, trialLabel } from './plan';
+import { canSaveAnother, freeSwapAllowedAt, nextFreePick, periodLabel, priceLabel, scoresUnlocked, trialDuration, trialLabel } from './plan';
 
 describe('free vs Pro limits', () => {
   it('free users see scores only for their first saved beach', () => {
@@ -44,5 +44,28 @@ describe('price wording', () => {
     expect(trialDuration({ price: 0, periodUnit: 'DAY', periodNumberOfUnits: 3 })).toBe('3 days');
     expect(trialDuration({ price: 0, periodUnit: 'WEEK', periodNumberOfUnits: 1 })).toBe('1 week');
     expect(trialDuration({ price: 1.99, periodUnit: 'DAY', periodNumberOfUnits: 3 })).toBeNull();
+  });
+});
+
+describe('switching the free beach', () => {
+  const DAY = 86_400_000;
+  const t0 = Date.parse('2026-12-01T12:00:00Z');
+  const pick = { id: 'vero', at: t0 };
+
+  it('allows the first pick and re-saving the same beach', () => {
+    expect(freeSwapAllowedAt(undefined, 'vero', t0)).toBeNull();
+    expect(freeSwapAllowedAt(pick, 'vero', t0 + DAY)).toBeNull();
+  });
+
+  it('allows a correction within the first hour', () => {
+    expect(freeSwapAllowedAt(pick, 'palm', t0 + 30 * 60_000)).toBeNull();
+    // ...without restarting the week
+    expect(nextFreePick(pick, 'palm', t0 + 30 * 60_000)).toEqual({ id: 'palm', at: t0 });
+  });
+
+  it('blocks a different beach until 7 days have passed', () => {
+    expect(freeSwapAllowedAt(pick, 'palm', t0 + 2 * DAY)).toBe(t0 + 7 * DAY);
+    expect(freeSwapAllowedAt(pick, 'palm', t0 + 7 * DAY)).toBeNull();
+    expect(nextFreePick(pick, 'palm', t0 + 8 * DAY)).toEqual({ id: 'palm', at: t0 + 8 * DAY });
   });
 });

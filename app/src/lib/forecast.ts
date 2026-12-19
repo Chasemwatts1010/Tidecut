@@ -164,6 +164,53 @@ export function formatDay(t: number, tz?: string | null): string {
   return new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', timeZone: usableZone(tz) });
 }
 
+/** The calendar day in the beach's time zone, as "2026-12-24", for grouping and comparing days. */
+export function dayKey(t: number, tz?: string | null): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: usableZone(tz) })
+    .formatToParts(new Date(t));
+  const get = (type: string) => parts.find((x) => x.type === type)?.value ?? '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+/** Whole calendar days from `now` to `t` at the beach: 0 today, 1 tomorrow, -1 yesterday. */
+export function daysFromNow(t: number, now: number, tz?: string | null): number {
+  const a = Date.parse(`${dayKey(now, tz)}T00:00:00Z`);
+  const b = Date.parse(`${dayKey(t, tz)}T00:00:00Z`);
+  return Math.round((b - a) / 86_400_000);
+}
+
+/** "Today", "Tomorrow", or the weekday ("Thursday"). `short` gives "Today", "Tmrw", "Thu". */
+export function dayName(t: number, now: number, tz?: string | null, short = false): string {
+  const d = daysFromNow(t, now, tz);
+  if (d === 0) return 'Today';
+  if (d === 1) return short ? 'Tmrw' : 'Tomorrow';
+  return new Date(t).toLocaleDateString([], { weekday: short ? 'short' : 'long', timeZone: usableZone(tz) });
+}
+
+/** "Dec 24" */
+export function shortDate(t: number, tz?: string | null): string {
+  return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: usableZone(tz) });
+}
+
+/** "Today", "Tomorrow", "In 5 days". */
+export function whenLabel(t: number, now: number, tz?: string | null): string {
+  const d = daysFromNow(t, now, tz);
+  return d <= 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`;
+}
+
+/** Items with a time, grouped by calendar day at the beach, in order. */
+export function groupByDay<T extends { time: string }>(items: readonly T[], tz?: string | null): { key: string; t: number; items: T[] }[] {
+  const out: { key: string; t: number; items: T[] }[] = [];
+  for (const it of items) {
+    const t = ms(it.time);
+    const key = dayKey(t, tz);
+    const last = out[out.length - 1];
+    if (last && last.key === key) last.items.push(it);
+    else out.push({ key, t, items: [it] });
+  }
+  return out;
+}
+
 export function formatDayTime(t: number, tz?: string | null): string {
   return `${formatDay(t, tz)}, ${formatTime(t, tz)}`;
 }

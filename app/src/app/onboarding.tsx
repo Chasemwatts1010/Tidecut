@@ -63,14 +63,13 @@ export default function OnboardingScreen() {
   const [pos, setPos] = useState<Position | null>(null);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
-  // undefined: not chosen yet, so suggest the nearest beach once we know where the person is.
-  const [picked, setHome] = useState<string | null | undefined>(saved[0]);
+  // Nothing is picked for them: they tap the beach they want (or pick later).
+  const [home, setHome] = useState<string | null>(saved[0] ?? null);
   const allRows = nearestFirst(list.data ?? [], pos);
   const rows = pos ? allRows.slice(0, NEAREST_SHOWN) : allRows;
-  const home = picked !== undefined ? picked : pos && rows.length ? rows[0].beach.id : null;
   const homeName = allRows.find((r) => r.beach.id === home)?.beach.name;
 
-  // If the person already allowed location (a replay, or a reinstall), suggest the nearest beach
+  // If the person already allowed location (a replay, or a reinstall), sort nearest first
   // without asking anything.
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -87,7 +86,6 @@ export default function OnboardingScreen() {
     try {
       const here = await getPosition();
       setPos(here);
-      setHome(undefined); // suggest the nearest
     } catch (e) {
       setLocError(e instanceof LocationError ? e.message : 'Couldn’t get your location.');
     } finally {
@@ -201,7 +199,7 @@ export default function OnboardingScreen() {
               {first ? `Where do you hunt most, ${first}?` : 'Where do you hunt most?'}
             </Text>
             <Text style={styles.body}>
-              Pick your home beach. It goes at the top of your list. You can add any US beach later.
+              Tap your home beach to save it. Not sure yet? Skip it. You can pick any US beach later.
             </Text>
             {Platform.OS !== 'web' ? (
               <Pressable onPress={locate} disabled={locating} accessibilityRole="button"
@@ -311,7 +309,7 @@ export default function OnboardingScreen() {
           <Primary label={first ? `Nice to meet you, ${first}` : 'Continue'} onPress={() => { saveAboutYou(); next(); }} />
         ) : page === 1 ? (
           <Primary
-            label={homeName ? `Save ${homeName}` : 'Continue'}
+            label={homeName ? `Save ${homeName}` : 'I’ll pick one later'}
             onPress={() => { if (saveHome()) next(); }}
           />
         ) : !last ? (

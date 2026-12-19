@@ -10,6 +10,7 @@ import { FONTS, Text, TextInput } from '../../components/Text';
 
 import { BeachMap, type MapBeach } from '../../components/BeachMap';
 import { BeachTile } from '../../components/BeachTile';
+import { OceanBackground } from '../../components/Ocean';
 import { Card, FreshnessBar, usePalette } from '../../components/ui';
 import { ApiError, searchPlaces } from '../../lib/api';
 import { useAppState } from '../../lib/AppState';
@@ -91,28 +92,41 @@ export default function BeachesScreen() {
   return (
     <ScrollView ref={scroll} style={{ backgroundColor: p.bg }} contentContainerStyle={styles.page}
       keyboardShouldPersistTaps="handled">
-      <View style={styles.greeting}>
-        <Text style={[styles.hello, { color: p.muted }]}>{greeting(new Date().getHours(), settings.name)}</Text>
-        <Text style={[styles.ask, { color: p.text }]} accessibilityRole="header">Where are we hunting?</Text>
-      </View>
-
-      <View style={[styles.searchBar, { backgroundColor: p.card, borderColor: p.border }]}>
-        <Ionicons name="search" size={20} color={p.muted} />
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={search}
-          returnKeyType="search"
-          placeholder="Search any US beach or town"
-          placeholderTextColor={p.muted}
-          style={[styles.searchInput, { color: p.text }]}
-          autoCorrect={false}
-          accessibilityLabel="Search for a beach"
-        />
-        {searching ? <ActivityIndicator /> : query ? (
-          <Pressable onPress={clearSearch} hitSlop={12} accessibilityLabel="Clear search">
-            <Ionicons name="close-circle" size={20} color={p.muted} />
-          </Pressable>
+      <View style={styles.hero}>
+        <OceanBackground from="#2B1E07" to="#0E3532" height={260} />
+        <Text style={styles.hello}>{greeting(new Date().getHours(), settings.name).toUpperCase()}</Text>
+        <Text style={styles.ask} accessibilityRole="header">Where are we hunting?</Text>
+        <View style={styles.searchBar}>
+          <Ionicons name="search" size={20} color="rgba(255,248,235,0.7)" />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={search}
+            returnKeyType="search"
+            placeholder="Search any US beach or town"
+            placeholderTextColor="rgba(255,248,235,0.6)"
+            style={styles.searchInput}
+            autoCorrect={false}
+            accessibilityLabel="Search for a beach"
+          />
+          {searching ? <ActivityIndicator color="#fff" /> : query ? (
+            <Pressable onPress={clearSearch} hitSlop={12} accessibilityLabel="Clear search">
+              <Ionicons name="close-circle" size={20} color="rgba(255,248,235,0.7)" />
+            </Pressable>
+          ) : null}
+        </View>
+        {saved.length || finds.length ? (
+          <View style={styles.stats}>
+            <View style={styles.stat}>
+              <Text style={styles.statNum}>{saved.length}</Text>
+              <Text style={styles.statLabel}>{saved.length === 1 ? 'BEACH' : 'BEACHES'}</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.stat}>
+              <Text style={styles.statNum}>{finds.filter((f) => f.kind !== 'spot').length}</Text>
+              <Text style={styles.statLabel}>FINDS LOGGED</Text>
+            </View>
+          </View>
         ) : null}
       </View>
 
@@ -162,7 +176,16 @@ export default function BeachesScreen() {
           </Card>
         ) : null}
 
-        <Text style={[styles.heading, { color: p.text }]} accessibilityRole="header">Your beaches</Text>
+        <View style={styles.headRow}>
+          <Text style={[styles.heading, { color: p.text, flex: 1 }]} accessibilityRole="header">Your beaches</Text>
+          {saved.length ? (
+            <Pressable onPress={() => runStep('beach')} accessibilityRole="button" accessibilityLabel="Add a beach"
+              style={[styles.addBtn, { borderColor: p.accent }]}>
+              <Ionicons name="add" size={18} color={p.accent} />
+              <Text style={{ color: p.accent, fontWeight: '800' }}>Add</Text>
+            </Pressable>
+          ) : null}
+        </View>
         {list.status === 'error' && !featured.length ? (
           <Card>
             <Text style={{ color: p.text, fontWeight: '600' }}>Couldn’t load beaches</Text>
@@ -259,12 +282,22 @@ export default function BeachesScreen() {
 
 const styles = StyleSheet.create({
   page: { paddingBottom: 40 },
-  greeting: { paddingHorizontal: 16, paddingTop: 14 },
-  hello: { fontSize: 16, fontWeight: '700' },
-  ask: { fontSize: 28, fontWeight: '900', letterSpacing: -0.5 },
-  searchBar: { flexDirection: 'row', alignItems: 'center', gap: 10, margin: 16, marginBottom: 8, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, minHeight: 52 },
-  searchInput: { flex: 1, fontSize: 17, paddingVertical: 12 },
-  results: { marginHorizontal: 16, marginBottom: 8, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
+  hero: { overflow: 'hidden', paddingHorizontal: 16, paddingTop: 22, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  hello: { color: '#F2B33D', fontSize: 15, fontWeight: '900', letterSpacing: 1.4 },
+  ask: { color: '#FFF8EB', fontSize: 44, lineHeight: 46, fontFamily: FONTS.display, letterSpacing: 0.6, marginTop: 4 },
+  searchBar: {
+    flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, paddingHorizontal: 14, borderRadius: 16,
+    borderWidth: 1, borderColor: 'rgba(255,248,235,0.22)', backgroundColor: 'rgba(0,0,0,0.28)', minHeight: 52,
+  },
+  searchInput: { flex: 1, fontSize: 17, paddingVertical: 12, color: '#FFF8EB' },
+  stats: { flexDirection: 'row', alignItems: 'center', marginTop: 16, gap: 18 },
+  stat: { alignItems: 'flex-start' },
+  statNum: { color: '#FFF8EB', fontSize: 32, lineHeight: 34, fontFamily: FONTS.display },
+  statLabel: { color: 'rgba(255,248,235,0.7)', fontSize: 11, fontWeight: '900', letterSpacing: 1.2 },
+  statDivider: { width: 1, height: 34, backgroundColor: 'rgba(255,248,235,0.2)' },
+  headRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
+  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, minHeight: 40, borderRadius: 20, borderWidth: 1.5, marginBottom: 2 },
+  results: { marginHorizontal: 16, marginTop: 10, borderRadius: 12, borderWidth: 1, overflow: 'hidden' },
   result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   attribution: { fontSize: 11, padding: 8, textAlign: 'right' },
   section: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },

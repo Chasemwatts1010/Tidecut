@@ -38,6 +38,28 @@ export function scoresUnlocked(isPro: boolean, saved: readonly string[], beachId
   return isPro || saved.slice(0, FREE_SAVED_BEACHES).includes(beachId);
 }
 
+/** On the free plan, the beach can be switched this often. */
+export const FREE_SWAP_DAYS = 7;
+/** A change within this long of picking is a correction, not a switch. */
+export const FREE_SWAP_GRACE_MS = 60 * 60 * 1000;
+
+/**
+ * When a free user may next make `id` their free beach, or null if they may now.
+ * Re-saving the same beach is always fine, and so is changing it within an hour of picking.
+ */
+export function freeSwapAllowedAt(pick: { id: string; at: number } | undefined, id: string, now: number): number | null {
+  if (!pick || pick.id === id || now - pick.at <= FREE_SWAP_GRACE_MS) return null;
+  const next = pick.at + FREE_SWAP_DAYS * 86_400_000;
+  return now >= next ? null : next;
+}
+
+/** The free-beach record after saving `id`: a correction within the grace hour keeps the original time. */
+export function nextFreePick(pick: { id: string; at: number } | undefined, id: string, now: number): { id: string; at: number } {
+  if (pick?.id === id) return pick;
+  if (pick && now - pick.at <= FREE_SWAP_GRACE_MS) return { id, at: pick.at };
+  return { id, at: now };
+}
+
 /** Whether the user may save one more beach. */
 export function canSaveAnother(isPro: boolean, savedCount: number): boolean {
   return isPro || savedCount < FREE_SAVED_BEACHES;
