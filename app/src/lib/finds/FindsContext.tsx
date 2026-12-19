@@ -30,7 +30,7 @@ interface FindsState {
   pending: number;
   status: SyncStatus;
   add: (f: NewFind) => Find;
-  update: (id: string, patch: Partial<Pick<Find, 'notes' | 'beachId' | 'depthIn' | 'detectorReading'>>) => void;
+  update: (id: string, patch: Partial<Pick<Find, 'notes' | 'beachId' | 'depthIn' | 'detectorReading' | 'category' | 'title' | 'shared'>>) => void;
   remove: (id: string) => void;
   syncNow: () => void;
   get: (id: string) => Find | undefined;

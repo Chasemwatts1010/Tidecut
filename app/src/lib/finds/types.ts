@@ -30,6 +30,8 @@ export interface FindConditions {
   wind_mph: number | null;
 }
 
+export type FindCategory = 'coin' | 'jewelry' | 'relic' | 'other';
+
 export interface Find {
   id: string; // UUID made on the phone
   kind: FindKind;
@@ -41,6 +43,11 @@ export interface Find {
   depthIn: number | null;
   detectorReading: string | null;
   notes: string | null;
+  /** What it was, for the log and the community feed. */
+  category?: FindCategory | null;
+  title?: string | null;
+  /** Shown to Tidecut Pro members at nearby beaches (never the exact spot). Finds only, never spots. */
+  shared?: boolean;
   /** File name inside the app's photo folder (not a full path: iOS moves the app folder on updates). */
   photoFile: string | null;
   updatedAt: string;

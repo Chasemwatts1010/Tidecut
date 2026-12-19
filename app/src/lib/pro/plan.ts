@@ -8,6 +8,8 @@ export const FREE_SAVED_BEACHES = 1;
 
 /** Shown on the paywall. Only list features that exist in the app (App Review guideline 2.3.1). */
 export const PRO_FEATURES = [
+  { icon: 'people', title: 'See what others are finding', text: 'Photos, finds and the exact conditions other hunters shared at your beaches in the last 30 days.' },
+  { icon: 'flame', title: 'Hot beaches', text: 'The beaches near you where the most finds are being shared right now.' },
   { icon: 'star', title: 'Unlimited beaches', text: 'Save every beach you hunt and see its scores and best window.' },
   { icon: 'sparkles', title: 'Unlimited find scans', text: 'Identify every find with Claude, with no monthly limit.' },
   { icon: 'thunderstorm', title: 'Storm alerts', text: 'A notification when storm surf builds at a saved beach, with the best calm low tide after it.' },
@@ -22,7 +24,7 @@ export const FREE_FEATURES = [
   '3 find scans a month',
 ] as const;
 
-export type PaywallReason = 'beaches' | 'scores' | 'scans' | 'alerts' | 'insights' | 'settings';
+export type PaywallReason = 'beaches' | 'scores' | 'scans' | 'alerts' | 'insights' | 'community' | 'settings';
 
 export const PAYWALL_HEADLINE: Record<PaywallReason, string> = {
   beaches: 'Save more than one beach with Pro',
@@ -30,6 +32,7 @@ export const PAYWALL_HEADLINE: Record<PaywallReason, string> = {
   scans: 'Get unlimited find scans with Pro',
   alerts: 'Get storm alerts with Pro',
   insights: 'See your personal insights with Pro',
+  community: 'See what hunters are finding at your beach',
   settings: 'Tidecut Pro',
 };
 

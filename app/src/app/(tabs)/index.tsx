@@ -10,6 +10,7 @@ import { FONTS, Text, TextInput } from '../../components/Text';
 
 import { BeachMap, type MapBeach } from '../../components/BeachMap';
 import { BeachTile } from '../../components/BeachTile';
+import { HotBeaches } from '../../components/HotBeaches';
 import { OceanBackground } from '../../components/Ocean';
 import { Card, FreshnessBar, usePalette } from '../../components/ui';
 import { ApiError, searchPlaces } from '../../lib/api';
@@ -215,6 +216,8 @@ export default function BeachesScreen() {
         {!isPro && saved.length >= FREE_SAVED_BEACHES ? (
           <Text style={{ color: p.muted, fontSize: 13 }}>Free plan: 1 saved beach. Tidecut Pro saves as many as you like.</Text>
         ) : null}
+
+        <HotBeaches />
 
         <View onLayout={(e) => { mapY.current = e.nativeEvent.layout.y; }}>
           <Text style={[styles.heading, { color: p.text }]} accessibilityRole="header">Find more beaches</Text>

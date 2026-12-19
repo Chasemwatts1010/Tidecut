@@ -8,6 +8,7 @@ import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, S
 import { Text, TextInput } from '../../components/Text';
 
 import { AccountCard } from '../../components/AccountCard';
+import { CommunityCard } from '../../components/CommunityCard';
 import { StormAlertsCard } from '../../components/StormAlertsCard';
 import { Card, usePalette } from '../../components/ui';
 import { checkServer, normalizeBaseUrl } from '../../lib/api';
@@ -108,6 +109,9 @@ export default function SettingsScreen() {
           <Text style={{ color: p.muted, fontSize: 12 }}>{pro.statusMessage}</Text>
         ) : null}
       </Card>
+
+      <Text style={[styles.section, { color: p.muted }]}>COMMUNITY</Text>
+      <CommunityCard />
 
       <Text style={[styles.section, { color: p.muted }]}>STORM ALERTS</Text>
       <StormAlertsCard />

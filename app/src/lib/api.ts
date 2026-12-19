@@ -1,6 +1,6 @@
 // Talks to the Tidecut backend.
 
-import type { Find, FindConditions } from './finds/types';
+import type { Find, FindCategory, FindConditions } from './finds/types';
 import type { ScanContext, ScanImage, ScanQuota, ScanResult } from './scanner/types';
 import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary, PlaceResult, SpotLookup } from './types';
 
@@ -177,6 +177,9 @@ export async function putFindRemote(baseUrl: string, token: string, f: Find): Pr
       depth_in: f.depthIn,
       detector_reading: f.detectorReading,
       notes: f.notes,
+      category: f.category ?? null,
+      title: f.title ?? null,
+      shared: f.kind === 'find' && !!f.shared,
       updated_at: f.updatedAt,
     }),
   });
@@ -198,6 +201,9 @@ export interface RemoteFind {
   depth_in: number | null;
   detector_reading: string | null;
   notes: string | null;
+  category?: FindCategory | null;
+  title?: string | null;
+  shared?: boolean;
   updated_at: string;
   has_photo: boolean;
   /** Conditions when it was found, worked out by the server (missing on older servers). */

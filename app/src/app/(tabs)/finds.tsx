@@ -10,6 +10,7 @@ import { Text } from '../../components/Text';
 import { FindsMap } from '../../components/FindsMap';
 import { SyncBar, findSyncLabel } from '../../components/SyncBadge';
 import { Card, usePalette } from '../../components/ui';
+import { categoryIcon, categoryLabel } from '../../lib/community';
 import { useAppState } from '../../lib/AppState';
 import { formatDayTime, ms } from '../../lib/forecast';
 import { newFindId, useFinds } from '../../lib/finds/FindsContext';
@@ -131,7 +132,7 @@ function FindRow({ find, beach, units, onPress }: { find: Find; beach: string | 
   const p = usePalette();
   const sync = findSyncLabel(find);
   const uri = find.photoFile ? photoUri(find.photoFile) : null;
-  const title = find.kind === 'spot' ? 'Marked spot' : find.notes?.split('\n')[0] || 'Find';
+  const title = find.kind === 'spot' ? 'Marked spot' : find.title || find.notes?.split('\n')[0] || categoryLabel(find.category);
   const details = [
     beach,
     find.depthIn !== null ? formatDepth(find.depthIn, units) : null,
@@ -144,12 +145,15 @@ function FindRow({ find, beach, units, onPress }: { find: Find; beach: string | 
           <Image source={{ uri }} style={styles.thumb} />
         ) : (
           <View style={[styles.thumb, styles.thumbEmpty, { backgroundColor: find.kind === 'spot' ? p.tide : p.accent }]}>
-            <MaterialCommunityIcons name={find.kind === 'spot' ? 'map-marker-radius' : 'circle-multiple'} size={24} color={p.onAccent} />
+            <MaterialCommunityIcons name={find.kind === 'spot' ? 'map-marker-radius' : categoryIcon(find.category) as never} size={24} color={p.onAccent} />
           </View>
         )}
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={{ color: p.text, fontWeight: '600', fontSize: 16 }}>{title}</Text>
-          <Text style={{ color: p.muted }}>{formatDayTime(ms(find.foundAt))}</Text>
+          <Text style={{ color: p.muted }}>
+            {formatDayTime(ms(find.foundAt))}
+            {find.shared ? <Text style={{ color: p.accent, fontWeight: '700' }}>  · Shared</Text> : null}
+          </Text>
           {details ? <Text numberOfLines={1} style={{ color: p.muted }}>{details}</Text> : null}
         </View>
         <Ionicons

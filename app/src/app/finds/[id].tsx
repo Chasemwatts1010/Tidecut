@@ -1,16 +1,18 @@
 // One find or marked spot: photo, map, details, upload status; edit notes, get directions, delete.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as Linking from 'expo-linking';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 
 import { FindsMap } from '../../components/FindsMap';
 import { findSyncLabel } from '../../components/SyncBadge';
 import { Card, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
+import { CATEGORIES, categoryIcon, categoryLabel } from '../../lib/community';
 import { formatDayTime, formatHeight, ms } from '../../lib/forecast';
 import { useFinds } from '../../lib/finds/FindsContext';
 import { formatAccuracy, formatDepth } from '../../lib/finds/geo';
@@ -96,6 +98,45 @@ export default function FindDetailScreen() {
       }} />
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
         {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="cover" accessibilityLabel="Photo of the find" /> : null}
+
+        {!isSpot ? (
+          <Card style={{ gap: 10 }}>
+            <View style={styles.titleRow}>
+              <View style={[styles.catBadge, { backgroundColor: p.cardHi }]}>
+                <MaterialCommunityIcons name={categoryIcon(find.category) as never} size={22} color={p.accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={{ color: p.text, fontSize: 18, fontWeight: '800' }} numberOfLines={2}>
+                  {find.title || categoryLabel(find.category)}
+                </Text>
+                <Text style={{ color: p.muted, fontSize: 13 }}>{beach ?? 'Find'} · {formatDayTime(ms(find.foundAt))}</Text>
+              </View>
+            </View>
+            <View style={styles.chips}>
+              {CATEGORIES.map((cat) => {
+                const on = find.category === cat.id;
+                return (
+                  <Pressable key={cat.id} onPress={() => update(find.id, { category: on ? null : cat.id })}
+                    accessibilityRole="button" accessibilityState={{ selected: on }}
+                    style={[styles.chip, { borderColor: p.accent, backgroundColor: on ? p.accent : 'transparent' }]}>
+                    <Text style={{ color: on ? p.onAccent : p.accent, fontWeight: '700', fontSize: 13 }}>{cat.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={[styles.rowBetween, { borderTopWidth: 1, borderTopColor: p.border, paddingTop: 10 }]}>
+              <View style={{ flex: 1, paddingRight: 10 }}>
+                <Text style={{ color: p.text, fontWeight: '700' }}>Shared with the community</Text>
+                <Text style={{ color: p.muted, fontSize: 12, lineHeight: 17 }}>
+                  {find.shared ? 'Pro hunters nearby see the photo, what it is and the conditions. Never your exact spot or notes.'
+                    : 'Only you can see this find.'}
+                </Text>
+              </View>
+              <Switch value={!!find.shared} onValueChange={(v) => update(find.id, { shared: v })}
+                trackColor={{ true: p.accent, false: p.border }} thumbColor="#fff" accessibilityLabel="Share with the community" />
+            </View>
+          </Card>
+        ) : null}
 
         {!isSpot ? (
           <Pressable onPress={() => router.push({ pathname: '/scan', params: { findId: find.id } })}
@@ -188,6 +229,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 12 },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   key: { width: 80 },
+  titleRow: { flexDirection: 'row', gap: 12, alignItems: 'center' },
+  catBadge: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14, borderWidth: 1.5 },
   value: { flex: 1 },
   input: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 16, minHeight: 90, textAlignVertical: 'top' },
   syncRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12 },

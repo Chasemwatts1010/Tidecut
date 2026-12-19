@@ -2,14 +2,17 @@
 // Saves on the phone right away; uploading happens in the background.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 
 import { Card, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
+import { CATEGORIES } from '../../lib/community';
+import type { FindCategory } from '../../lib/finds/types';
 import { formatDayTime } from '../../lib/forecast';
 import { newFindId, useFinds } from '../../lib/finds/FindsContext';
 import { distanceKm, formatAccuracy, nearestBeach, parseDepth } from '../../lib/finds/geo';
@@ -25,7 +28,7 @@ interface PickedPhoto {
 
 export default function NewFindScreen() {
   const p = usePalette();
-  const { settings, saved } = useAppState();
+  const { settings, saved, updateSettings } = useAppState();
   const { add } = useFinds();
   const beaches = useKnownBeaches();
 
@@ -40,6 +43,9 @@ export default function NewFindScreen() {
   const [depth, setDepth] = useState('');
   const [reading, setReading] = useState('');
   const [notes, setNotes] = useState('');
+  const [title, setTitle] = useState('');
+  const [category, setCategory] = useState<FindCategory | null>(null);
+  const [shared, setShared] = useState(!!settings.shareFinds);
   const [saving, setSaving] = useState(false);
 
   async function locate() {
@@ -119,7 +125,11 @@ export default function NewFindScreen() {
         detectorReading: reading.trim() || null,
         notes: notes.trim() || null,
         photoFile,
+        title: title.trim() || null,
+        category,
+        shared,
       });
+      if (shared !== !!settings.shareFinds) updateSettings({ shareFinds: shared });
       router.back();
     } catch (e) {
       Alert.alert('Couldn’t save the find', e instanceof Error ? e.message : String(e));
@@ -165,6 +175,43 @@ export default function NewFindScreen() {
                 <Text style={{ color: p.accent, fontWeight: '600' }}>Choose</Text>
               </Pressable>
             </View>
+          </Card>
+
+          {/* What it is */}
+          <Card style={{ gap: 10 }}>
+            <Field label="What did you find?">
+              <TextInput value={title} onChangeText={setTitle} placeholder="e.g. 1964 silver dime" maxLength={80}
+                placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
+            </Field>
+            <View style={styles.chips}>
+              {CATEGORIES.map((c) => {
+                const on = category === c.id;
+                return (
+                  <Pressable key={c.id} onPress={() => setCategory(on ? null : c.id)} accessibilityRole="button" accessibilityState={{ selected: on }}
+                    style={[styles.chip, styles.catChip, { borderColor: p.accent, backgroundColor: on ? p.accent : 'transparent' }]}>
+                    <MaterialCommunityIcons name={c.icon as never} size={16} color={on ? p.onAccent : p.accent} />
+                    <Text style={{ color: on ? p.onAccent : p.accent, fontWeight: '700' }}>{c.label}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </Card>
+
+          {/* Share with the community */}
+          <Card style={{ gap: 6, borderColor: shared ? p.accent : p.border, borderWidth: 1 }}>
+            <View style={styles.rowBetween}>
+              <View style={[styles.inline, { flex: 1 }]}>
+                <MaterialCommunityIcons name="account-group" size={20} color={p.accent} />
+                <Text style={[styles.label, { color: p.text, flex: 1 }]}>Share with the Tidecut community</Text>
+              </View>
+              <Switch value={shared} onValueChange={setShared} trackColor={{ true: p.accent, false: p.border }}
+                thumbColor="#fff" accessibilityLabel="Share with the Tidecut community" />
+            </View>
+            <Text style={{ color: p.muted, fontSize: 13, lineHeight: 18 }}>
+              {shared
+                ? 'Pro hunters near this beach will see the photo, what it is and the conditions. Never your exact spot or your notes.'
+                : 'Off: only you can see this find.'}
+            </Text>
           </Card>
 
           {/* Where & when */}
@@ -233,7 +280,7 @@ function Chip({ label, selected, onPress }: { label: string; selected: boolean; 
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected }}
       style={[styles.chip, { borderColor: p.accent, backgroundColor: selected ? p.accent : 'transparent' }]}>
-      <Text style={{ color: selected ? '#fff' : p.accent, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: selected ? p.onAccent : p.accent, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -260,6 +307,7 @@ const styles = StyleSheet.create({
   inline: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1.5 },
+  catChip: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   input: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 16 },
   notes: { minHeight: 90, textAlignVertical: 'top' },
   save: { borderRadius: 10, padding: 14, alignItems: 'center' },

@@ -53,6 +53,8 @@ cd app && npx eas-cli submit --platform ios --latest
 > • Works offline with your last forecast
 >
 > TIDECUT PRO
+> • See what other hunters are finding: photos, finds and the conditions they were found in, shared near your beaches
+> • Hot beaches: where the most finds are being shared right now
 > • Unlimited saved beaches
 > • Storm alerts: one notification when a storm has cut a beach and a good low tide follows
 > • Great window alerts: a heads-up the evening before a daylight low tide that scores 8 or more
@@ -90,7 +92,7 @@ Tidecut doesn't track anyone and has no ads or analytics. Answer **"Yes, we coll
 | Contact Info → Email Address | Sign in with Apple shares one (can be a relay address) | App Functionality |
 | Location → Precise Location | Saved with each find and marked spot | App Functionality |
 | User Content → Photos or Videos | Find photos, and photos sent for a scan | App Functionality |
-| User Content → Other User Content | Find notes, depth, beach names you add | App Functionality |
+| User Content → Other User Content | Find notes, depth, beach names you add, community name, reports | App Functionality |
 | Identifiers → User ID | Account ID (guest or Apple) | App Functionality |
 | Identifiers → Device ID | Push notification token (storm alerts) | App Functionality |
 | Purchases → Purchase History | Pro status from RevenueCat | App Functionality |
@@ -110,6 +112,8 @@ Don't select Diagnostics, Usage Data or Browsing History: the app sends none.
 > FIND SCANNER: tap Scan on the Finds tab and take or choose a photo of a coin, ring or other metal object (any coin from your pocket works). The photo is sent to our server, which identifies it with Anthropic's Claude and returns the result in about 10–20 seconds. Free accounts get 3 scans a month; Pro is unlimited.
 >
 > LOCATION is asked for only when you log a find or mark a spot. NOTIFICATIONS are asked for only when you turn on storm alerts (Pro). Settings → Storm alerts also holds great-window alert settings (minimum score, quiet hours).
+>
+> COMMUNITY FINDS (user-generated content): a find is shared only if its owner turns on "Share with the Tidecut community" when logging it (or on the find's page). Shared finds never include the exact location or notes. Pro members see shared finds near a beach in "Hunters' finds here" on a beach's page; free users see how many there are. Every shared find has a "…" menu to report it (inappropriate, spam, shows a private spot) or block its author; a reported find disappears for the reporter at once and for everyone after 3 reports. Blocked hunters can be unblocked in Settings → Community. The Terms of Use forbid objectionable content. Every report is recorded on our server and reviewed by the developer within 24 hours; users can also email Tide.cut1@gmail.com.
 >
 > Scores come from NOAA tide predictions and Open-Meteo marine forecasts.
 
@@ -135,3 +139,7 @@ In **App Store Connect** (appstoreconnect.apple.com):
 9. **Submit for Review.**
 
 Before submitting, check that the server is up and has its secrets set (see `DEPLOY.md`): the review team will scan a find, and the scan needs `TIDECUT_ANTHROPIC_API_KEY` on Render.
+
+## Moderating community finds
+
+Apple requires apps with shared content to act on reports within 24 hours (guideline 1.2), and the Terms of Use promise it. Each report writes a line like `community find … reported (spam); 2 report(s)` to the server log. In Render, open **tidecut-api → Logs** and search for `reported` once a day. A find with 3 reports is hidden automatically. To remove a find yourself, open Render's database shell and run `UPDATE finds SET hidden=1 WHERE id='<find id>';`.

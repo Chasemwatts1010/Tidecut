@@ -18,7 +18,7 @@ import { usePro } from '../lib/pro/ProContext';
 
 const APP_ICON = require('../../assets/icon.png');
 
-const REASONS: PaywallReason[] = ['beaches', 'scores', 'scans', 'alerts', 'settings'];
+const REASONS: PaywallReason[] = ['beaches', 'scores', 'scans', 'alerts', 'insights', 'community', 'settings'];
 
 export default function PaywallScreen() {
   const p = usePalette();
@@ -44,7 +44,7 @@ export default function PaywallScreen() {
     const r = await pro.purchase();
     setBusy(null);
     if (r.outcome === 'purchased') {
-      Alert.alert('Welcome to Tidecut Pro', 'Every beach, unlimited find scans and storm alerts are unlocked.', [{ text: 'OK', onPress: close }]);
+      Alert.alert('Welcome to Tidecut Pro', 'Community finds, every beach, unlimited find scans and alerts are unlocked.', [{ text: 'OK', onPress: close }]);
     } else if (r.outcome === 'pending') {
       setNotice({ ok: true, text: r.message ?? '' });
     } else if (r.outcome === 'failed') {
@@ -89,7 +89,7 @@ export default function PaywallScreen() {
               <Ionicons name="checkmark-circle" size={24} color="#F2B33D" />
               <Text style={[styles.feature, { color: p.text }]}>You have Tidecut Pro</Text>
             </View>
-            <Text style={{ color: p.muted }}>Every beach, unlimited find scans, alerts and insights are unlocked.</Text>
+            <Text style={{ color: p.muted }}>Community finds, hot beaches, every beach, unlimited find scans, alerts and insights are unlocked.</Text>
             <Pressable onPress={pro.manageSubscription} accessibilityRole="button">
               <Text style={{ color: p.accent, fontWeight: '600' }}>Manage subscription</Text>
             </Pressable>

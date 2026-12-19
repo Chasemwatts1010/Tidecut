@@ -1,0 +1,128 @@
+// Community finds: labels, and the calls to the server (see tidecut/community.py).
+// Other hunters' finds are part of Tidecut Pro; how many were shared near a beach is free.
+
+import { ApiError, authHeaders, normalizeBaseUrl } from './api';
+import type { FindCategory } from './finds/types';
+
+export const CATEGORIES: readonly { id: FindCategory; label: string; icon: string }[] = [
+  { id: 'coin', label: 'Coin', icon: 'circle-multiple' },
+  { id: 'jewelry', label: 'Jewelry', icon: 'ring' },
+  { id: 'relic', label: 'Relic', icon: 'anchor' },
+  { id: 'other', label: 'Other', icon: 'treasure-chest' },
+];
+
+export function categoryLabel(c: FindCategory | null | undefined): string {
+  return CATEGORIES.find((x) => x.id === c)?.label ?? 'Find';
+}
+
+export function categoryIcon(c: FindCategory | null | undefined): string {
+  return CATEGORIES.find((x) => x.id === c)?.icon ?? 'treasure-chest';
+}
+
+export interface CommunitySummary {
+  beach_id: string;
+  days: number;
+  count: number;
+  hunters: number;
+  categories: Record<FindCategory, number>;
+  avg_score: number | null;
+  pro: boolean;
+}
+
+export interface CommunityFind {
+  id: string;
+  author: string;
+  author_name: string;
+  mine: boolean;
+  category: FindCategory;
+  title: string | null;
+  found_at: string;
+  depth_in: number | null;
+  detector_reading: string | null;
+  has_photo: boolean;
+  conditions: { score: number | null; tide_ft: number | null; surf_ft: number | null;
+    surf_peak_ft: number | null; hours_from_low: number | null } | null;
+}
+
+export interface HotBeach { beach_id: string; name: string; count: number; last_found_at: string }
+
+export interface CommunityProfile { display_name: string | null; default_name: string; shared_count: number; blocked_count: number }
+
+async function call(baseUrl: string, token: string, path: string, init: RequestInit = {}): Promise<Response> {
+  let res: Response;
+  try {
+    res = await fetch(`${normalizeBaseUrl(baseUrl)}${path}`, {
+      ...init,
+      headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...authHeaders(token), ...(init.headers ?? {}) },
+    });
+  } catch {
+    throw new ApiError('No connection to the Tidecut server.', true);
+  }
+  if (!res.ok) {
+    let body: unknown = null;
+    try { body = await res.json(); } catch { /* not JSON */ }
+    const detail = (body as { detail?: unknown } | null)?.detail;
+    const message = typeof detail === 'string' ? detail
+      : (detail as { message?: string } | null)?.message ?? `Server error ${res.status}`;
+    throw new ApiError(message, false, res.status, body);
+  }
+  return res;
+}
+
+/** True when the server said this needs Pro (so the app shows the paywall teaser, not an error). */
+export function isProRequired(e: unknown): boolean {
+  return e instanceof ApiError && e.status === 403;
+}
+
+export const getCommunitySummary = async (url: string, token: string, beachId: string): Promise<CommunitySummary> =>
+  (await call(url, token, `/community/beaches/${encodeURIComponent(beachId)}/summary`)).json();
+
+export const getCommunityFinds = async (url: string, token: string, beachId: string): Promise<CommunityFind[]> =>
+  ((await (await call(url, token, `/community/beaches/${encodeURIComponent(beachId)}/finds`)).json()) as { finds: CommunityFind[] }).finds;
+
+export const getHotBeaches = async (url: string, token: string): Promise<HotBeach[]> =>
+  ((await (await call(url, token, '/community/hot')).json()) as { beaches: HotBeach[] }).beaches;
+
+export const reportCommunityFind = async (url: string, token: string, id: string, reason: string): Promise<void> => {
+  await call(url, token, `/community/finds/${id}/report`, { method: 'POST', body: JSON.stringify({ reason }) });
+};
+
+export const blockAuthor = async (url: string, token: string, author: string): Promise<void> => {
+  await call(url, token, `/community/authors/${author}/block`, { method: 'POST' });
+};
+
+export const unblockAll = async (url: string, token: string): Promise<void> => {
+  await call(url, token, '/community/blocks', { method: 'DELETE' });
+};
+
+export const getCommunityProfile = async (url: string, token: string): Promise<CommunityProfile> =>
+  (await call(url, token, '/community/profile')).json();
+
+export const putCommunityProfile = async (url: string, token: string, name: string): Promise<CommunityProfile> =>
+  (await call(url, token, '/community/profile', { method: 'PUT', body: JSON.stringify({ display_name: name }) })).json();
+
+/** The URL of a shared find's photo (Pro), and the headers to load it with. */
+export function communityPhotoSource(url: string, token: string, id: string): { uri: string; headers: Record<string, string> } {
+  return { uri: `${normalizeBaseUrl(url)}/community/finds/${id}/photo`, headers: authHeaders(token) };
+}
+
+/** "3 coins, 2 jewelry, 1 relic" from a summary's counts, biggest first. */
+export function categorySummary(cats: Partial<Record<FindCategory, number>>): string {
+  const word: Record<FindCategory, [string, string]> = {
+    coin: ['coin', 'coins'], jewelry: ['piece of jewelry', 'pieces of jewelry'], relic: ['relic', 'relics'], other: ['other find', 'other finds'],
+  };
+  return (Object.entries(cats) as [FindCategory, number][])
+    .filter(([, n]) => n > 0)
+    .sort((a, b) => b[1] - a[1])
+    .map(([c, n]) => `${n} ${word[c][n === 1 ? 0 : 1]}`)
+    .join(', ');
+}
+
+/** "Just now", "3 h ago", "Yesterday", "4 days ago" for a shared find's (hour-rounded) time. */
+export function agoLabel(iso: string, now: number): string {
+  const h = (now - Date.parse(iso)) / 3_600_000;
+  if (!Number.isFinite(h) || h < 1) return 'Just now';
+  if (h < 24) return `${Math.floor(h)} h ago`;
+  const d = Math.floor(h / 24);
+  return d === 1 ? 'Yesterday' : `${d} days ago`;
+}

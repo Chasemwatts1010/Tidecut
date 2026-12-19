@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { FONTS, Text } from '../../components/Text';
 
+import { CommunityFinds } from '../../components/CommunityFinds';
 import { LowTideCard } from '../../components/LowTideCard';
 import { TideChart } from '../../components/TideChart';
 import { Card, FreshnessBar, ScoreBadge, scoreNeon, scoreTier, useNow, usePalette } from '../../components/ui';
@@ -235,6 +236,8 @@ export default function BeachScreen() {
             <Text style={{ color: p.muted, fontSize: 12 }}>
               {timesNote} Scroll the chart sideways; tap a score to jump to it below.
             </Text>
+
+            <CommunityFinds beachId={id} />
 
             <Text style={[styles.h2, { color: p.text }]}>Every low tide</Text>
             <View style={{ gap: 18 }} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
