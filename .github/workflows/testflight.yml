@@ -1,0 +1,97 @@
+# Builds the iPhone app on Expo's servers (EAS Build) and sends it to TestFlight.
+# Run it by hand: GitHub → Actions → TestFlight → Run workflow.
+#
+# Repository secrets it needs (Settings → Secrets and variables → Actions):
+#   EXPO_TOKEN        an Expo access token (expo.dev → Account settings → Access tokens)
+#   ASC_KEY_P8        the whole text of the App Store Connect API key file (AuthKey_XXXX.p8)
+#   ASC_KEY_ID        that key's Key ID
+#   ASC_ISSUER_ID     the Issuer ID shown above the key list in App Store Connect
+#   APPLE_TEAM_ID     your 10-character Apple Developer Team ID
+# Optional:
+#   REVENUECAT_IOS_KEY  the RevenueCat public iOS key (appl_...), so Pro can be bought in the build
+# And in app/eas.json, submit.production.ios.ascAppId: the app's Apple ID from App Store Connect.
+
+name: TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      team_type:
+        description: Apple Developer account type
+        type: choice
+        options: [INDIVIDUAL, COMPANY_OR_ORGANIZATION]
+        default: INDIVIDUAL
+
+permissions:
+  contents: write
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: app
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_APPLE_TEAM_TYPE: ${{ inputs.team_type }}
+      EXPO_NO_TELEMETRY: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the secrets are set
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          missing=""
+          for v in EXPO_TOKEN EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID EXPO_APPLE_TEAM_ID ASC_KEY_P8; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then echo "::error::Missing repository secrets:$missing"; exit 1; fi
+
+      - name: Write the App Store Connect key to a file
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/asc_key.p8"
+          echo "EXPO_ASC_API_KEY_PATH=$RUNNER_TEMP/asc_key.p8" >> "$GITHUB_ENV"
+
+      - name: Install app dependencies
+        run: npm ci
+
+      - name: Who am I on Expo
+        run: npx --yes eas-cli@latest whoami
+
+      - name: Link the Expo project (first run creates it)
+        run: |
+          npx --yes eas-cli@latest init --non-interactive --force
+          if ! git diff --quiet -- app.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app.json
+            git commit -m "Link the Expo (EAS) project"
+            git pull --rebase origin "${{ github.ref_name }}"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi
+
+      - name: Give the build the RevenueCat key
+        env:
+          RC_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
+        run: |
+          if [ -z "$RC_KEY" ]; then echo "No REVENUECAT_IOS_KEY secret: Pro won't be purchasable in this build."; exit 0; fi
+          npx --yes eas-cli@latest env:create --name EXPO_PUBLIC_REVENUECAT_IOS_KEY --value "$RC_KEY" \
+            --environment production --visibility plaintext --force --non-interactive
+
+      - name: Build on Expo and send to TestFlight
+        run: npx --yes eas-cli@latest build --platform ios --profile production --non-interactive --auto-submit --wait
