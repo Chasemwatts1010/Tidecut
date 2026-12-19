@@ -186,7 +186,7 @@ export default function ScanScreen() {
           {quota && !unlimited ? (
             <Pressable onPress={() => (isPro ? loadQuota() : openPaywall('scans'))} accessibilityRole="button"
               style={[styles.upgrade, outOfScans ? { backgroundColor: p.accent } : { borderColor: p.accent, borderWidth: 1.5 }]}>
-              <Text style={{ color: outOfScans ? '#fff' : p.accent, fontWeight: '700' }}>
+              <Text style={{ color: outOfScans ? '#1A1206' : p.accent, fontWeight: '700' }}>
                 {isPro ? 'Tidecut Pro is still being confirmed. Tap to check again' : 'Get unlimited scans with Tidecut Pro'}
               </Text>
             </Pressable>
@@ -271,7 +271,7 @@ export default function ScanScreen() {
 
           <Pressable onPress={scan} disabled={!canScan} accessibilityRole="button"
             style={[styles.scan, { backgroundColor: p.accent, opacity: canScan ? 1 : 0.5 }]}>
-            <Ionicons name="search" size={20} color="#fff" />
+            <Ionicons name="search" size={20} color="#1A1206" />
             <Text style={styles.scanText}>{photos.length ? 'Identify' : 'Add a photo to start'}</Text>
           </Pressable>
           <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   notes: { minHeight: 70, textAlignVertical: 'top' },
   error: { padding: 12, borderRadius: 10 },
   scan: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', padding: 14, borderRadius: 10 },
-  scanText: { color: '#fff', fontWeight: '700', fontSize: 17 },
+  scanText: { color: '#1A1206', fontWeight: '700', fontSize: 17 },
   recent: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10 },
   recentThumb: { width: 44, height: 44, borderRadius: 8 },
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 32 },

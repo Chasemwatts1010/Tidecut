@@ -156,7 +156,7 @@ export default function SettingsScreen() {
               <Pressable key={u} onPress={() => updateSettings({ units: u })}
                 style={[styles.segmentItem, settings.units === u && { backgroundColor: p.accent }]}
                 accessibilityRole="button" accessibilityState={{ selected: settings.units === u }}>
-                <Text style={{ color: settings.units === u ? '#fff' : p.accent, fontWeight: '600' }}>
+                <Text style={{ color: settings.units === u ? '#1A1206' : p.accent, fontWeight: '600' }}>
                   {u === 'ft' ? 'Feet' : 'Meters'}
                 </Text>
               </Pressable>
@@ -213,7 +213,7 @@ const styles = StyleSheet.create({
   label: { fontSize: 16 },
   input: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 16 },
   button: { borderRadius: 8, padding: 12, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
+  buttonText: { color: '#1A1206', fontWeight: '600', fontSize: 16 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   segment: { flexDirection: 'row', borderWidth: 1.5, borderRadius: 8, overflow: 'hidden' },
   segmentItem: { paddingHorizontal: 14, paddingVertical: 6 },

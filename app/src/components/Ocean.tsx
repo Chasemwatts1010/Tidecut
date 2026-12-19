@@ -6,26 +6,27 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 export const OCEAN = {
-  deep: '#03081A',
-  navy: '#0A1640',
-  blue: '#3048D9',
-  teal: '#0FA3C4',
-  violet: '#6A3BE0',
+  deep: '#08090B',
+  navy: '#14171C',
+  blue: '#3A4350',
+  teal: '#2B6F6A',
+  violet: '#5A4A2A',
   foam: 'rgba(255,255,255,0.10)',
-  sand: '#FFC857',
+  sand: '#F2B33D',
 };
 
-/** A wave line across a 400-wide box, `y` from the top, `amp` high. */
-function wave(y: number, amp: number, phase: number, h: number): string {
-  let d = `M0 ${y}`;
-  for (let x = 0; x <= 400; x += 50) {
-    const cy = y + Math.sin((x / 400) * Math.PI * 2 + phase) * amp;
-    d += ` S${x - 25} ${cy - amp * 0.4} ${x} ${cy}`;
+/** Topographic contour rings around (cx, cy): the treasure-map texture behind hero panels. */
+function contour(cx: number, cy: number, r: number, seed: number): string {
+  const pts: string[] = [];
+  for (let i = 0; i <= 48; i++) {
+    const a = (i / 48) * Math.PI * 2;
+    const k = 1 + 0.16 * Math.sin(a * 3 + seed) + 0.09 * Math.sin(a * 5 + seed * 1.7);
+    pts.push(`${i ? 'L' : 'M'}${(cx + Math.cos(a) * r * k * 1.35).toFixed(1)} ${(cy + Math.sin(a) * r * k).toFixed(1)}`);
   }
-  return `${d} L400 ${h} L0 ${h} Z`;
+  return `${pts.join('')}Z`;
 }
 
-/** Fills its parent: a diagonal gradient and, optionally, soft waves along the bottom. */
+/** Fills its parent: a diagonal gradient and, optionally, topo contour lines like a treasure map. */
 export function OceanBackground({ from = OCEAN.navy, to = OCEAN.blue, waves = true, height = 200 }: {
   from?: string; to?: string; waves?: boolean; height?: number;
 }) {
@@ -42,9 +43,13 @@ export function OceanBackground({ from = OCEAN.navy, to = OCEAN.blue, waves = tr
         <Rect x="0" y="0" width="400" height={height} fill={`url(#${id})`} />
         {waves ? (
           <>
-            <Path d={wave(height * 0.72, 7, 0.4, height)} fill="rgba(255,255,255,0.06)" />
-            <Path d={wave(height * 0.82, 6, 2.1, height)} fill="rgba(255,255,255,0.07)" />
-            <Path d={wave(height * 0.91, 5, 4.0, height)} fill="rgba(255,255,255,0.08)" />
+            {[30, 58, 86, 114, 142, 170, 198].map((r, i) => (
+              <Path key={r} d={contour(330, height * 0.3, r, 0.6)} fill="none" stroke="rgba(255,240,210,0.08)"
+                strokeWidth={i === 3 ? 1.6 : 1} />
+            ))}
+            {[22, 44, 66].map((r) => (
+              <Path key={`b${r}`} d={contour(40, height * 0.95, r, 2.4)} fill="none" stroke="rgba(255,240,210,0.06)" strokeWidth={1} />
+            ))}
           </>
         ) : null}
       </Svg>
@@ -66,16 +71,17 @@ export function OceanPanel({ children, style, from, to, waves = true }: {
 
 /** Gradient stops for a score: greens for great days, ambers for fair, reds for poor; always deep at the end. */
 export function scoreGradient(score: number | null): { from: string; to: string } {
-  if (score === null) return { from: OCEAN.navy, to: OCEAN.blue };
-  if (score >= 8) return { from: '#02261F', to: '#0BB88A' };
-  if (score >= 5) return { from: '#0A1446', to: '#3B5BFF' };
-  return { from: '#2A0828', to: '#C2335F' };
+  if (score === null) return { from: '#111317', to: '#2A3038' };
+  if (score >= 8) return { from: '#1C1405', to: '#9C6B12' };   // gold
+  if (score >= 6) return { from: '#111418', to: '#4C5866' };   // silver
+  if (score >= 5) return { from: '#1A0E07', to: '#8A4320' };   // copper
+  return { from: '#120E0C', to: '#4A3A30' };                   // iron
 }
 
 const styles = StyleSheet.create({
   panel: {
     borderRadius: 22, overflow: 'hidden', padding: 20,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
-    shadowColor: '#3B5BFF', shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 8,
+    borderWidth: 1, borderColor: 'rgba(255,230,180,0.14)',
+    shadowColor: '#000', shadowOpacity: 0.5, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 8,
   },
 });

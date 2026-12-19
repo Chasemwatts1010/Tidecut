@@ -35,7 +35,7 @@ export function SharePreview({ card, cardRef, message, options }: {
       {CAN_SHARE_IMAGES ? (
         <Pressable onPress={share} disabled={busy} accessibilityRole="button"
           style={[styles.button, { backgroundColor: p.accent, opacity: busy ? 0.7 : 1 }]}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Ionicons name="share-outline" size={20} color="#fff" />}
+          {busy ? <ActivityIndicator color="#1A1206" /> : <Ionicons name="share-outline" size={20} color="#1A1206" />}
           <Text style={styles.buttonText}>Share</Text>
         </Pressable>
       ) : (
@@ -52,5 +52,5 @@ const styles = StyleSheet.create({
     borderRadius: 18 },
   button: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', padding: 16, borderRadius: 14,
     alignSelf: 'stretch' },
-  buttonText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  buttonText: { color: '#1A1206', fontSize: 17, fontWeight: '700' },
 });

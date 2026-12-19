@@ -4,11 +4,11 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo, useRef } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
-import { Text } from '../../components/Text';
+import { FONTS, Text } from '../../components/Text';
 
 import { LowTideCard } from '../../components/LowTideCard';
 import { TideChart } from '../../components/TideChart';
-import { Card, FreshnessBar, ScoreBadge, useNow, usePalette } from '../../components/ui';
+import { Card, FreshnessBar, ScoreBadge, scoreNeon, scoreTier, useNow, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
 import { facingLabel } from '../../lib/facing';
 import {
@@ -50,6 +50,7 @@ export default function BeachScreen() {
       forecastAt: forecastUpdatedAt(s.scores.sources),
     };
   }, [s, now, settings.daylightOnly]);
+  const heroTint = view?.best ? scoreNeon(view.best.low.score) : p.accent;
 
   const name = s?.detail.beach.name ?? id;
   const info = s ? { id, name, latitude: s.detail.beach.latitude, longitude: s.detail.beach.longitude } : undefined;
@@ -138,13 +139,15 @@ export default function BeachScreen() {
 
         {s && view && unlocked ? (
           <>
-            <Text style={[styles.h2, { color: p.text }]}>Your best shot this week</Text>
+            <Text style={[styles.h2, { color: p.text }]}>Best dig this week</Text>
             {view.best ? (
               <OceanPanel {...scoreGradient(view.best.low.score)}>
                 <View style={styles.bestHead}>
                   <ScoreBadge score={view.best.low.score} size={72} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.heroLabel, { color: p.sand }]}>{scoreLabel(view.best.low.score).toUpperCase()}</Text>
+                    <Text style={[styles.heroLabel, { color: scoreNeon(view.best.low.score) }]}>
+                      {scoreTier(view.best.low.score).toUpperCase()} DIG · {scoreLabel(view.best.low.score).toUpperCase()}
+                    </Text>
                     <Text style={[styles.bestDay, { color: p.onBrand }]}>{formatDay(ms(view.best.low.time), tz)}</Text>
                   </View>
                 </View>
@@ -159,15 +162,15 @@ export default function BeachScreen() {
                 <View style={[styles.heroReasons, { borderColor: 'rgba(255,255,255,0.14)' }]}>
                   {view.best.low.reasons.map((r, i) => (
                     <View key={i} style={styles.heroReason}>
-                      <Ionicons name="checkmark-circle" size={16} color={p.sand} style={{ marginTop: 2 }} />
+                      <Ionicons name="checkmark-circle" size={16} color={heroTint} style={{ marginTop: 2 }} />
                       <Text style={{ color: p.onBrand, flex: 1, lineHeight: 20 }}>{splitReason(r).text}</Text>
                     </View>
                   ))}
                 </View>
                 <Pressable onPress={() => router.push({ pathname: '/share/beach/[id]', params: { id } })}
-                  accessibilityRole="button" style={[styles.heroShare, { backgroundColor: 'rgba(255,255,255,0.12)' }]}>
-                  <Ionicons name="share-outline" size={18} color={p.onBrand} />
-                  <Text style={{ color: p.onBrand, fontWeight: '700' }}>Share this window</Text>
+                  accessibilityRole="button" style={[styles.heroShare, { backgroundColor: p.accent }]}>
+                  <Ionicons name="share-outline" size={18} color={p.onAccent} />
+                  <Text style={{ color: p.onAccent, fontWeight: '800' }}>Share this dig</Text>
                 </Pressable>
                 {settings.daylightOnly && view.best.daylight === false ? (
                   <Text style={{ color: p.onBrandMuted, marginTop: 8, fontSize: 12 }}>No daylight low tides this week, so this one is at night.</Text>
@@ -252,11 +255,11 @@ export default function BeachScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 12, paddingBottom: 40 },
-  h2: { fontSize: 19, fontWeight: '800', marginTop: 8 },
+  h2: { fontSize: 24, fontFamily: FONTS.display, letterSpacing: 0.8, marginTop: 10 },
   warn: { padding: 10, borderRadius: 10, gap: 4 },
   bestHead: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  bestDay: { fontSize: 20, fontWeight: '800' },
-  bestTime: { fontSize: 32, fontWeight: '900', marginTop: 18, letterSpacing: -0.8 },
+  bestDay: { fontSize: 22, fontWeight: '900' },
+  bestTime: { fontSize: 50, lineHeight: 52, fontFamily: FONTS.display, marginTop: 16, letterSpacing: 0.5 },
   hero: { borderRadius: 20, padding: 20, shadowColor: '#0B3B66', shadowOpacity: 0.25, shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   heroLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
@@ -267,5 +270,5 @@ const styles = StyleSheet.create({
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   lockTitle: { fontSize: 16, fontWeight: '700', flex: 1 },
   lockButton: { borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
-  lockButtonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  lockButtonText: { color: '#1A1206', fontWeight: '700', fontSize: 16 },
 });

@@ -31,7 +31,7 @@ export function milesLabel(miles: number | null): string | null {
 
 /** What each score band means, for the first intro screen. */
 export const SCORE_BANDS = [
-  { score: 9, title: '8–10: Go', text: 'Storm surf has cut the sand and a low tide falls in daylight. Old drops are exposed.' },
-  { score: 6, title: '5–7: Worth a look', text: 'Some cut or a good low tide. Work the low spots and the waterline.' },
-  { score: 2, title: '1–4: Sand is in', text: 'Calm surf has piled sand on the beach. Finds are buried deep.' },
+  { score: 9, title: '8–10 · Gold: go dig', text: 'Storm surf has cut the sand and a low tide falls in daylight. Old drops are exposed.' },
+  { score: 6, title: '5–7 · Silver & copper: worth a look', text: 'Some cut or a good low tide. Work the low spots and the waterline.' },
+  { score: 2, title: '1–4 · Iron & trash: sand is in', text: 'Calm surf has piled sand on the beach. Finds are buried deep.' },
 ] as const;

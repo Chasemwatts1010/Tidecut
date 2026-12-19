@@ -175,13 +175,13 @@ function ScoreBars({ counts, p }: { counts: number[]; p: Palette }) {
 
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 10, paddingBottom: 40 },
-  h2: { fontSize: 19, fontWeight: '800', marginTop: 8 },
+  h2: { fontSize: 24, fontFamily: FONTS.display, letterSpacing: 0.8, marginTop: 10 },
   kicker: { fontSize: 12, fontWeight: '700', letterSpacing: 1 },
   headline: { fontSize: 22, fontWeight: '800', lineHeight: 28 },
   hero: { borderRadius: 20, padding: 20, gap: 8, shadowColor: '#0B3B66', shadowOpacity: 0.25, shadowRadius: 16,
     shadowOffset: { width: 0, height: 8 }, elevation: 4 },
   button: { borderRadius: 10, padding: 14, alignItems: 'center', marginTop: 6 },
-  buttonText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  buttonText: { color: '#1A1206', fontWeight: '700', fontSize: 16 },
   beachRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rank: { fontSize: 18, fontWeight: '700', width: 20, textAlign: 'center' },
 });

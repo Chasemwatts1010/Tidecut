@@ -12,6 +12,8 @@ export const FONTS = {
   extrabold: 'Nunito_800ExtraBold',
   black: 'Nunito_900Black',
   italic: 'Nunito_400Regular_Italic',
+  /** Tall condensed capitals for big numbers and titles (Bebas Neue). */
+  display: 'BebasNeue_400Regular',
 };
 
 /** The Nunito file for a weight, e.g. '700' or 'bold' -> Nunito_700Bold. */

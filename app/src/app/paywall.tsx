@@ -119,7 +119,7 @@ export default function PaywallScreen() {
               <View style={{ gap: 10 }}>
                 <Pressable onPress={buy} disabled={busy !== null} accessibilityRole="button"
                   style={[styles.cta, { backgroundColor: p.accent, opacity: busy ? 0.6 : 1 }]}>
-                  {busy === 'buy' ? <ActivityIndicator color="#fff" /> : (
+                  {busy === 'buy' ? <ActivityIndicator color="#1A1206" /> : (
                     <Text style={styles.ctaText}>{trialCertain ? `Start ${trial}` : `Subscribe for ${price}`}</Text>
                   )}
                 </Pressable>
@@ -191,7 +191,7 @@ const styles = StyleSheet.create({
   feature: { fontSize: 17, fontWeight: '700' },
   small: { fontSize: 13, lineHeight: 18 },
   cta: { borderRadius: 14, paddingVertical: 16, alignItems: 'center', minHeight: 56, justifyContent: 'center' },
-  ctaText: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  ctaText: { color: '#1A1206', fontSize: 18, fontWeight: '700' },
   priceLine: { fontSize: 15, textAlign: 'center' },
   notice: { padding: 12, borderRadius: 10 },
   restore: { alignItems: 'center', paddingVertical: 10, minHeight: 44, justifyContent: 'center' },

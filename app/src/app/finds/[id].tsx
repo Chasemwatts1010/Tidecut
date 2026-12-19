@@ -100,8 +100,8 @@ export default function FindDetailScreen() {
         {!isSpot ? (
           <Pressable onPress={() => router.push({ pathname: '/scan', params: { findId: find.id } })}
             style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
-            <Ionicons name="search" size={18} color="#fff" />
-            <Text style={{ color: '#fff', fontWeight: '700' }}>Identify this find</Text>
+            <Ionicons name="search" size={18} color="#1A1206" />
+            <Text style={{ color: '#1A1206', fontWeight: '700' }}>Identify this find</Text>
           </Pressable>
         ) : null}
 

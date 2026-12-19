@@ -3,7 +3,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from './Text';
+import { FONTS, Text } from './Text';
 
 import { formatDayTime, timeAgo } from '../lib/forecast';
 import type { LoadStatus } from '../lib/useOfflineData';
@@ -12,16 +12,18 @@ export function usePalette() {
   return NIGHT;
 }
 
-// The Tidecut look: night ocean. Near-black water, glowing cyan tides, electric blue actions, gold highlights.
-// One dark theme everywhere, so the charts and score colours always glow the same way.
+// The Tidecut look: a night dig. Charcoal like a field bag, warm white text, treasure gold for actions,
+// sea teal for the tide. One dark theme everywhere.
 const NIGHT = {
   dark: true,
-  bg: '#050A14', card: '#0C1626', cardHi: '#13213A', text: '#F2F7FF', muted: '#8296B0', border: 'rgba(255,255,255,0.08)',
-  accent: '#4F6BFF', accentBright: '#7A8CFF', tide: '#3EE7FF', tideFill: 'rgba(62,231,255,0.16)', surf: '#B26BFF',
-  night: 'rgba(0,0,0,0.38)', warnBg: '#2E2310', warnText: '#FFCF6B', errBg: '#3B1320', errText: '#FF8FA3',
+  bg: '#0B0D10', card: '#15181D', cardHi: '#1D2128', text: '#F4EFE6', muted: '#9C9585', border: 'rgba(255,236,200,0.09)',
+  accent: '#F2B33D', accentBright: '#FFD36B', tide: '#4FD1C5', tideFill: 'rgba(79,209,197,0.16)', surf: '#8FA3B8',
+  night: 'rgba(0,0,0,0.42)', warnBg: '#2E2310', warnText: '#FFCF6B', errBg: '#3B1613', errText: '#FF9A8A',
   /** Headers and hero panels. */
-  brand: '#050A14', brandDeep: '#03060D', onBrand: '#ffffff', onBrandMuted: 'rgba(255,255,255,0.72)',
-  sand: '#FFC857', accentSoft: 'rgba(79,107,255,0.16)', glow: '#3EE7FF',
+  brand: '#0B0D10', brandDeep: '#060708', onBrand: '#ffffff', onBrandMuted: 'rgba(255,248,235,0.74)',
+  sand: '#F2B33D', accentSoft: 'rgba(242,179,61,0.14)', glow: '#F2B33D',
+  /** Text on a gold button. */
+  onAccent: '#1A1206',
 };
 export type Palette = ReturnType<typeof usePalette>;
 
@@ -35,13 +37,25 @@ export function useNow(intervalMs = 60_000): number {
   return now;
 }
 
-/** Score colours that glow on the dark background (greens great, gold average, coral and red poor). */
+/**
+ * Each score is a metal, the way detectorists rank a signal: 8-10 gold, 6-7 silver, 5 copper,
+ * 3-4 iron, 1-2 trash (pull tabs). These are the colours of those metals.
+ */
 export function scoreNeon(score: number): string {
-  if (score >= 8) return '#2CFFA8';
-  if (score >= 6) return '#A6F34B';
-  if (score >= 5) return '#FFD23F';
-  if (score >= 3) return '#FF8A3D';
-  return '#FF4D6D';
+  if (score >= 8) return '#FFC83D';
+  if (score >= 6) return '#D9E1EA';
+  if (score >= 5) return '#E8834A';
+  if (score >= 3) return '#9A8B7E';
+  return '#E0524A';
+}
+
+/** The metal name for a score: Gold, Silver, Copper, Iron or Trash. */
+export function scoreTier(score: number): string {
+  if (score >= 8) return 'Gold';
+  if (score >= 6) return 'Silver';
+  if (score >= 5) return 'Copper';
+  if (score >= 3) return 'Iron';
+  return 'Trash';
 }
 
 /** A glowing ring with the score inside: dark centre, neon ring and number. */
@@ -50,7 +64,7 @@ export function ScoreBadge({ score, size = 40, ring }: { score: number; size?: n
   return (
     <View style={[styles.badge, { width: size, height: size, borderRadius: size / 2, backgroundColor: 'rgba(5,10,20,0.72)',
       borderWidth: Math.max(2, size / 16), borderColor: ring ?? c, shadowColor: c }]}>
-      <Text style={[styles.badgeText, { fontSize: size * 0.46, color: c }]}>{score}</Text>
+      <Text style={[styles.badgeText, { fontSize: size * 0.6, lineHeight: size * 0.66, color: c, paddingTop: size * 0.06 }]}>{score}</Text>
     </View>
   );
 }
@@ -87,7 +101,7 @@ export function FreshnessBar({
     return (
       <Pressable onPress={onRetry} accessibilityRole="button" accessibilityHint="Downloads the latest forecast"
         style={styles.quiet} hitSlop={8}>
-        {status === 'refreshing' ? <ActivityIndicator size="small" /> : <View style={[styles.dot, { backgroundColor: '#2CFFA8', shadowColor: '#2CFFA8', shadowOpacity: 0.9, shadowRadius: 6 }]} />}
+        {status === 'refreshing' ? <ActivityIndicator size="small" /> : <View style={[styles.dot, { backgroundColor: '#4FD1C5', shadowColor: '#4FD1C5', shadowOpacity: 0.9, shadowRadius: 6 }]} />}
         <Text style={[styles.quietText, { color: p.muted }]}>
           {status === 'refreshing' ? 'Checking the latest tides…' : when ? `Fresh forecast · updated ${timeAgo(when, now)}` : 'Not downloaded yet'}
         </Text>
@@ -135,7 +149,7 @@ export function Kicker({ children, color }: { children: React.ReactNode; color?:
 const styles = StyleSheet.create({
   badge: { alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.7,
     shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 4 },
-  badgeText: { fontWeight: '900' },
+  badgeText: { fontFamily: FONTS.display },
   kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 1.1 },
   quiet: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingVertical: 2 },
   quietText: { fontSize: 13, fontWeight: '600' },

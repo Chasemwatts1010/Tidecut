@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, View } from 'react-native';
-import { Text, TextInput } from '../../components/Text';
+import { FONTS, Text, TextInput } from '../../components/Text';
 
 import { BeachMap, type MapBeach } from '../../components/BeachMap';
 import { BeachTile } from '../../components/BeachTile';
@@ -153,7 +153,7 @@ export default function BeachesScreen() {
             </View>
             <Pressable onPress={() => { addAt(pending.latitude, pending.longitude); setPending(null); }}
               style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
-              <Text style={{ color: '#fff', fontWeight: '600' }}>Add beach here</Text>
+              <Text style={{ color: '#1A1206', fontWeight: '600' }}>Add beach here</Text>
             </Pressable>
             <Pressable onPress={() => setPending(null)} hitSlop={10} accessibilityLabel="Cancel">
               <Ionicons name="close" size={20} color={p.muted} />
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   selected: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 17, fontWeight: '600' },
   button: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, borderWidth: 1.5 },
-  heading: { fontSize: 19, fontWeight: '800', marginTop: 6 },
+  heading: { fontSize: 26, fontFamily: FONTS.display, letterSpacing: 0.8, marginTop: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
   rowIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, fontSize: 16, fontWeight: '600' },

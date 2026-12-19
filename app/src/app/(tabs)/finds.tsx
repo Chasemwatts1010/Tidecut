@@ -1,6 +1,7 @@
 // Finds tab: "Log a find" / "Mark spot", a map of past finds, and the full history.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
@@ -65,7 +66,7 @@ export default function FindsScreen() {
       <View style={styles.actions}>
         <Pressable onPress={() => router.push('/finds/new')} accessibilityRole="button"
           style={[styles.primary, { backgroundColor: p.accent }]}>
-          <Ionicons name="camera" size={18} color="#fff" />
+          <Ionicons name="camera" size={18} color="#1A1206" />
           <Text style={styles.primaryText}>Log a find</Text>
         </Pressable>
         <Pressable onPress={markSpot} disabled={marking} accessibilityRole="button"
@@ -105,7 +106,7 @@ export default function FindsScreen() {
               {(['all', 'find', 'spot'] as const).map((k) => (
                 <Pressable key={k} onPress={() => setFilter(k)} accessibilityRole="button" accessibilityState={{ selected: filter === k }}
                   style={[styles.chip, { borderColor: p.accent, backgroundColor: filter === k ? p.accent : 'transparent' }]}>
-                  <Text style={{ color: filter === k ? '#fff' : p.accent, fontWeight: '600' }}>
+                  <Text style={{ color: filter === k ? '#1A1206' : p.accent, fontWeight: '600' }}>
                     {k === 'all' ? `All (${finds.length})` : k === 'find' ? 'Finds' : 'Spots'}
                   </Text>
                 </Pressable>
@@ -142,8 +143,8 @@ function FindRow({ find, beach, units, onPress }: { find: Find; beach: string | 
         {uri ? (
           <Image source={{ uri }} style={styles.thumb} />
         ) : (
-          <View style={[styles.thumb, styles.thumbEmpty, { backgroundColor: find.kind === 'spot' ? '#3b82f6' : '#f59e0b' }]}>
-            <Ionicons name={find.kind === 'spot' ? 'location' : 'diamond'} size={22} color="#fff" />
+          <View style={[styles.thumb, styles.thumbEmpty, { backgroundColor: find.kind === 'spot' ? p.tide : p.accent }]}>
+            <MaterialCommunityIcons name={find.kind === 'spot' ? 'map-marker-radius' : 'circle-multiple'} size={24} color={p.onAccent} />
           </View>
         )}
         <View style={{ flex: 1 }}>
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
   map: { height: 260 },
   actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 12 },
   primary: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 10 },
-  primaryText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  primaryText: { color: '#1A1206', fontWeight: '700', fontSize: 16 },
   secondary: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', padding: 12, borderRadius: 10, borderWidth: 1.5 },
   secondaryText: { fontWeight: '700', fontSize: 16 },
   identify: { flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: 16, marginTop: 10, padding: 14, borderRadius: 14, borderWidth: StyleSheet.hairlineWidth },

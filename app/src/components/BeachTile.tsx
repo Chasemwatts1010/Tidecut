@@ -3,14 +3,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import { Text } from './Text';
+import { FONTS, Text } from './Text';
 
 import { useAppState } from '../lib/AppState';
-import { bestWindow, daylightSpans, formatDay, formatTime, ms, scoreLabel } from '../lib/forecast';
+import { bestWindow, daylightSpans, formatDay, formatTime, ms } from '../lib/forecast';
 import { useBeachSnapshot } from '../lib/useOfflineData';
 import { zoneLabel } from '../lib/zone';
 import { OCEAN, OceanPanel, scoreGradient } from './Ocean';
-import { ScoreBadge, useNow } from './ui';
+import { ScoreBadge, scoreNeon, scoreTier, useNow } from './ui';
 
 export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
   id: string; name: string; unlocked: boolean; onOpen: () => void; onRemove: () => void;
@@ -50,7 +50,7 @@ export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
           <View style={styles.row}>
             <ScoreBadge score={best.low.score} size={58} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.label}>BEST WINDOW · {scoreLabel(best.low.score).toUpperCase()}</Text>
+              <Text style={[styles.label, { color: scoreNeon(best.low.score) }]}>BEST DIG · {scoreTier(best.low.score).toUpperCase()}</Text>
               <Text style={styles.when}>{formatDay(ms(best.low.time), tz)}</Text>
               <Text style={styles.time}>
                 {formatTime(best.start, tz)} – {formatTime(best.end, tz)}{zone ? ` ${zone}` : ''}
@@ -72,10 +72,10 @@ export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
 const styles = StyleSheet.create({
   tile: { padding: 18, gap: 14 },
   top: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  name: { flex: 1, color: '#fff', fontSize: 20, fontWeight: '800', letterSpacing: -0.3 },
+  name: { flex: 1, color: '#fff', fontSize: 28, fontFamily: FONTS.display, letterSpacing: 0.8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   label: { color: OCEAN.sand, fontSize: 11, fontWeight: '800', letterSpacing: 1.1 },
   when: { color: '#fff', fontSize: 17, fontWeight: '800', marginTop: 2 },
-  time: { color: 'rgba(255,255,255,0.85)', fontSize: 15, fontWeight: '600', marginTop: 1 },
+  time: { color: 'rgba(255,248,235,0.85)', fontSize: 15, fontWeight: '700', marginTop: 1 },
   lock: { width: 58, height: 58, borderRadius: 29, backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center' },
 });

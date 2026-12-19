@@ -190,7 +190,7 @@ export default function NewBeachScreen() {
 
               <Pressable onPress={save} disabled={!canSave} accessibilityRole="button"
                 style={[styles.save, { backgroundColor: p.accent, opacity: canSave ? 1 : 0.5 }]}>
-                {saving ? <ActivityIndicator color="#fff" /> : (
+                {saving ? <ActivityIndicator color="#1A1206" /> : (
                   <Text style={styles.saveText}>
                     {needsArrow ? 'Set the direction first' : !canSaveAnother(isPro, saved.length) ? 'Save beach (Pro)' : 'Save beach'}
                   </Text>
@@ -218,5 +218,5 @@ const styles = StyleSheet.create({
   stationRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
   warn: { flexDirection: 'row', gap: 8, padding: 12, borderRadius: 10, alignItems: 'flex-start' },
   save: { borderRadius: 14, paddingVertical: 16, alignItems: 'center', marginTop: 8, minHeight: 56, justifyContent: 'center' },
-  saveText: { color: '#fff', fontSize: 18, fontWeight: '700' },
+  saveText: { color: '#1A1206', fontSize: 18, fontWeight: '700' },
 });

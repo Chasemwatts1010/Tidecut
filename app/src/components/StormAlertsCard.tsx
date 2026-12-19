@@ -117,14 +117,14 @@ export function StormAlertsCard() {
       {!isPro ? (
         <Pressable onPress={() => openPaywall('alerts')} accessibilityRole="button"
           style={{ backgroundColor: p.accent, borderRadius: 8, padding: 12, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '600' }}>Get storm alerts with Pro</Text>
+          <Text style={{ color: '#1A1206', fontWeight: '600' }}>Get storm alerts with Pro</Text>
         </Pressable>
       ) : (!setup && token) || busy ? (
         <ActivityIndicator style={{ alignSelf: 'flex-start' }} />
       ) : setup?.status === 'undetermined' ? (
         <Pressable onPress={() => check(true)} accessibilityRole="button"
           style={{ backgroundColor: p.accent, borderRadius: 8, padding: 12, alignItems: 'center' }}>
-          <Text style={{ color: '#fff', fontWeight: '600' }}>Turn on notifications</Text>
+          <Text style={{ color: '#1A1206', fontWeight: '600' }}>Turn on notifications</Text>
         </Pressable>
       ) : setup?.status === 'denied' ? (
         <Pressable onPress={() => Linking.openSettings()} accessibilityRole="button">

@@ -263,5 +263,5 @@ const styles = StyleSheet.create({
   input: { borderWidth: 1, borderRadius: 8, padding: 10, fontSize: 16 },
   notes: { minHeight: 90, textAlignVertical: 'top' },
   save: { borderRadius: 10, padding: 14, alignItems: 'center' },
-  saveText: { color: '#fff', fontWeight: '700', fontSize: 17 },
+  saveText: { color: '#1A1206', fontWeight: '700', fontSize: 17 },
 });

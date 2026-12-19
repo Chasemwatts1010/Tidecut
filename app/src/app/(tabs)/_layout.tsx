@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Redirect, Tabs } from 'expo-router';
 
 import { usePalette } from '../../components/ui';
@@ -17,12 +18,12 @@ export default function TabsLayout() {
       headerStyle: { backgroundColor: p.brand },
       headerBackground: () => <OceanBackground from={p.bg} to={OCEAN.navy} waves={false} height={100} />,
       headerTintColor: p.onBrand,
-      headerTitleStyle: { fontFamily: FONTS.black, fontSize: 26, letterSpacing: -0.5 },
+      headerTitleStyle: { fontFamily: FONTS.display, fontSize: 34, letterSpacing: 1 },
       headerTitleAlign: 'left',
       headerShadowVisible: false,
-      tabBarActiveTintColor: p.tide,
+      tabBarActiveTintColor: p.accent,
       tabBarInactiveTintColor: p.muted,
-      tabBarStyle: { backgroundColor: '#070E1C', borderTopColor: p.border },
+      tabBarStyle: { backgroundColor: '#08090B', borderTopColor: p.border },
       tabBarLabelStyle: { fontFamily: FONTS.bold },
       sceneStyle: { backgroundColor: p.bg },
     }}>
@@ -37,7 +38,7 @@ export default function TabsLayout() {
         name="finds"
         options={{
           title: 'Finds',
-          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'diamond' : 'diamond-outline'} color={color as string} size={size} />,
+          tabBarIcon: ({ color, size, focused }) => <MaterialCommunityIcons name={focused ? 'treasure-chest' : 'treasure-chest-outline'} color={color as string} size={size + 2} />,
         }}
       />
       <Tabs.Screen

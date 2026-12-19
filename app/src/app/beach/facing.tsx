@@ -52,5 +52,5 @@ export default function FacingScreen() {
 const styles = StyleSheet.create({
   content: { padding: 16, gap: 14, paddingBottom: 40 },
   button: { borderRadius: 12, paddingVertical: 14, alignItems: 'center' },
-  buttonText: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  buttonText: { color: '#1A1206', fontSize: 17, fontWeight: '700' },
 });

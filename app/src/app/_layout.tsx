@@ -3,6 +3,7 @@ import {
   Nunito_400Regular, Nunito_400Regular_Italic, Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold,
   Nunito_900Black, useFonts,
 } from '@expo-google-fonts/nunito';
+import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -25,7 +26,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Nunito_400Regular, Nunito_400Regular_Italic, Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold,
-    Nunito_800ExtraBold, Nunito_900Black,
+    Nunito_800ExtraBold, Nunito_900Black, BebasNeue_400Regular,
   });
   const fontsReady = fontsLoaded || !!fontError;
   useEffect(() => {
@@ -48,7 +49,7 @@ export default function RootLayout() {
                 headerStyle: { backgroundColor: p.brand },
       headerBackground: () => <OceanBackground from={p.bg} to={OCEAN.navy} waves={false} height={100} />,
                 headerTintColor: p.onBrand,
-                headerTitleStyle: { fontFamily: FONTS.extrabold },
+                headerTitleStyle: { fontFamily: FONTS.display, fontSize: 24 },
                 headerBackTitleStyle: { fontFamily: FONTS.semibold },
                 headerShadowVisible: false,
                 contentStyle: { backgroundColor: p.bg },

@@ -92,7 +92,7 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
 
   const g = (n: string) => `${n}${uid}`;
   const bottom = HEIGHT - AXIS_H;
-  const bestColor = best ? scoreNeon(best.low.score) : p.tide;
+  const bestColor = p.accent;
 
   return (
     <View>
@@ -100,18 +100,18 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
         <Svg width={model.width} height={HEIGHT}>
           <Defs>
             <LinearGradient id={g('line')} x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor="#3EE7FF" />
-              <Stop offset="0.5" stopColor="#5B8CFF" />
-              <Stop offset="1" stopColor="#B26BFF" />
+              <Stop offset="0" stopColor="#4FD1C5" />
+              <Stop offset="0.5" stopColor="#6FE3D6" />
+              <Stop offset="1" stopColor="#3BA7C9" />
             </LinearGradient>
             <LinearGradient id={g('fill')} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#3EE7FF" stopOpacity={0.42} />
-              <Stop offset="0.6" stopColor="#4F6BFF" stopOpacity={0.12} />
-              <Stop offset="1" stopColor="#4F6BFF" stopOpacity={0} />
+              <Stop offset="0" stopColor="#4FD1C5" stopOpacity={0.36} />
+              <Stop offset="0.6" stopColor="#2B6F6A" stopOpacity={0.12} />
+              <Stop offset="1" stopColor="#2B6F6A" stopOpacity={0} />
             </LinearGradient>
             <LinearGradient id={g('surf')} x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#FF5FD2" />
-              <Stop offset="1" stopColor="#7A3BFF" stopOpacity={0.55} />
+              <Stop offset="0" stopColor="#C9D6E3" />
+              <Stop offset="1" stopColor="#5E6E80" stopOpacity={0.5} />
             </LinearGradient>
             <LinearGradient id={g('best')} x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={bestColor} stopOpacity={0.34} />
@@ -126,9 +126,9 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
           {best ? (
             <G>
               <Rect x={x(best.start)} y={0} width={x(best.end) - x(best.start)} height={bottom} rx={8} fill={`url(#${g('best')})`} />
-              <Rect x={(x(best.start) + x(best.end)) / 2 - 22} y={4} width={44} height={18} rx={9} fill={bestColor} />
-              <SvgText x={(x(best.start) + x(best.end)) / 2} y={17} fontSize={10} fontFamily={FONTS.black} fill="#050A14"
-                textAnchor="middle" letterSpacing={1}>BEST</SvgText>
+              <Rect x={(x(best.start) + x(best.end)) / 2 - 30} y={4} width={60} height={18} rx={4} fill={bestColor} />
+              <SvgText x={(x(best.start) + x(best.end)) / 2} y={17.5} fontSize={13} fontFamily={FONTS.display} fill="#1A1206"
+                textAnchor="middle" letterSpacing={1.2}>DIG HERE</SvgText>
             </G>
           ) : null}
 
@@ -149,15 +149,15 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
             </G>
           ))}
           <SvgText x={4} y={14} fontSize={10} fontFamily={FONTS.black} fill={p.tide} letterSpacing={1}>{`TIDE ${units.toUpperCase()}`}</SvgText>
-          <SvgText x={4} y={surfTop - 6} fontSize={10} fontFamily={FONTS.black} fill="#FF5FD2" letterSpacing={1}>{`SURF ${units.toUpperCase()}`}</SvgText>
+          <SvgText x={4} y={surfTop - 6} fontSize={10} fontFamily={FONTS.black} fill="#C9D6E3" letterSpacing={1}>{`SURF ${units.toUpperCase()}`}</SvgText>
           <SvgText x={LEFT - 6} y={surfTop + 10} fontSize={10} fontFamily={FONTS.bold} fill={p.muted} textAnchor="end">
             {model.surfMax.toFixed(units === 'ft' ? 0 : 1)}
           </SvgText>
 
           <Path d={model.area} fill={`url(#${g('fill')})`} />
           {/* Glow: wide faint strokes under the line. */}
-          <Path d={model.line} stroke="#3EE7FF" strokeOpacity={0.12} strokeWidth={14} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-          <Path d={model.line} stroke="#3EE7FF" strokeOpacity={0.25} strokeWidth={7} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={model.line} stroke="#4FD1C5" strokeOpacity={0.10} strokeWidth={14} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={model.line} stroke="#4FD1C5" strokeOpacity={0.22} strokeWidth={7} fill="none" strokeLinecap="round" strokeLinejoin="round" />
           <Path d={model.line} stroke={`url(#${g('line')})`} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
 
           {model.surf.map((s) => {
@@ -172,7 +172,7 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
             <G>
               <Line x1={x(now)} x2={x(now)} y1={24} y2={bottom} stroke="#ffffff" strokeOpacity={0.85} strokeWidth={1.5} />
               <Rect x={x(now) - 18} y={24} width={36} height={16} rx={8} fill="#ffffff" />
-              <SvgText x={x(now)} y={35.5} fontSize={9} fontFamily={FONTS.black} fill="#050A14" textAnchor="middle" letterSpacing={1}>NOW</SvgText>
+              <SvgText x={x(now)} y={35.5} fontSize={9} fontFamily={FONTS.black} fill="#0B0D10" textAnchor="middle" letterSpacing={1}>NOW</SvgText>
             </G>
           ) : null}
 
@@ -183,8 +183,8 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
             return (
               <G key={l.time} onPress={onSelectLow ? () => onSelectLow(l.time) : undefined}>
                 <Circle cx={cx} cy={cy} r={19} fill={c} opacity={0.14} />
-                <Circle cx={cx} cy={cy} r={13} fill="#050A14" stroke={c} strokeWidth={2.5} />
-                <SvgText x={cx} y={cy + 4.5} fontSize={13} fontFamily={FONTS.black} fill={c} textAnchor="middle">
+                <Circle cx={cx} cy={cy} r={13} fill="#0B0D10" stroke={c} strokeWidth={2.5} />
+                <SvgText x={cx} y={cy + 6} fontSize={18} fontFamily={FONTS.display} fill={c} textAnchor="middle">
                   {l.score}
                 </SvgText>
               </G>
@@ -194,8 +194,8 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
       </ScrollView>
       <View style={styles.legend}>
         <Legend color={p.tide} label="Tide" />
-        <Legend color="#FF5FD2" label="Wave height" />
-        <Legend color="#2CFFA8" label="Low tide score" round />
+        <Legend color="#C9D6E3" label="Wave height" />
+        <Legend color="#FFC83D" label="Dig rating (gold is best)" round />
         <Legend color="#000" label="Night" faint />
       </View>
     </View>
