@@ -6,12 +6,13 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 export const OCEAN = {
-  deep: '#061E36',
-  navy: '#0B3B66',
-  blue: '#1268B3',
-  teal: '#1A9BB5',
+  deep: '#03081A',
+  navy: '#0A1640',
+  blue: '#3048D9',
+  teal: '#0FA3C4',
+  violet: '#6A3BE0',
   foam: 'rgba(255,255,255,0.10)',
-  sand: '#F2D49B',
+  sand: '#FFC857',
 };
 
 /** A wave line across a 400-wide box, `y` from the top, `amp` high. */
@@ -66,14 +67,15 @@ export function OceanPanel({ children, style, from, to, waves = true }: {
 /** Gradient stops for a score: greens for great days, ambers for fair, reds for poor; always deep at the end. */
 export function scoreGradient(score: number | null): { from: string; to: string } {
   if (score === null) return { from: OCEAN.navy, to: OCEAN.blue };
-  if (score >= 8) return { from: '#0B5E3B', to: '#1A9B6C' };
-  if (score >= 5) return { from: '#0B3B66', to: '#1A9BB5' };
-  return { from: '#3A2340', to: '#8A3B4A' };
+  if (score >= 8) return { from: '#02261F', to: '#0BB88A' };
+  if (score >= 5) return { from: '#0A1446', to: '#3B5BFF' };
+  return { from: '#2A0828', to: '#C2335F' };
 }
 
 const styles = StyleSheet.create({
   panel: {
     borderRadius: 22, overflow: 'hidden', padding: 20,
-    shadowColor: '#061E36', shadowOpacity: 0.3, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 6,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)',
+    shadowColor: '#3B5BFF', shadowOpacity: 0.35, shadowRadius: 22, shadowOffset: { width: 0, height: 10 }, elevation: 8,
   },
 });

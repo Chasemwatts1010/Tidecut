@@ -1,23 +1,23 @@
 // 7-day tide + surf chart. Scrolls sideways; tap a score dot to jump to that low tide.
 
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from './Text';
-import Svg, { Circle, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { FONTS, Text } from './Text';
+import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import {
-  HOUR, M_TO_FT, daylightSpans, ms, scoreColor, tideCurve, type BestWindow, type Units,
+  HOUR, M_TO_FT, daylightSpans, ms, tideCurve, type BestWindow, type Units,
 } from '../lib/forecast';
 import type { MarineHour, ScoredLow, SunDay, TidePoint } from '../lib/types';
 import { midnightsBetween, usableZone } from '../lib/zone';
-import { usePalette } from './ui';
+import { scoreNeon, usePalette } from './ui';
 
 const PX_PER_HOUR = 6;      // ~144 px per day
-const TIDE_TOP = 22;
-const TIDE_H = 150;
+const TIDE_TOP = 34;
+const TIDE_H = 160;
 const GAP = 30;
 const SURF_H = 56;
-const AXIS_H = 20;
+const AXIS_H = 26;
 const HEIGHT = TIDE_TOP + TIDE_H + GAP + SURF_H + AXIS_H;
 const LEFT = 34;            // room for y-axis labels
 
@@ -37,6 +37,7 @@ interface Props {
 
 export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7, onSelectLow, timeZone }: Props) {
   const p = usePalette();
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
 
   const model = useMemo(() => {
     const start = Math.floor((now - 2 * HOUR) / HOUR) * HOUR;
@@ -89,63 +90,101 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
   const visibleLows = lows.filter((l) => ms(l.time) >= model.start && ms(l.time) <= model.end);
   const fmtTide = (ft: number) => (units === 'ft' ? `${ft.toFixed(ft % 1 ? 1 : 0)}` : (ft / M_TO_FT).toFixed(1));
 
+  const g = (n: string) => `${n}${uid}`;
+  const bottom = HEIGHT - AXIS_H;
+  const bestColor = best ? scoreNeon(best.low.score) : p.tide;
+
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         <Svg width={model.width} height={HEIGHT}>
+          <Defs>
+            <LinearGradient id={g('line')} x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor="#3EE7FF" />
+              <Stop offset="0.5" stopColor="#5B8CFF" />
+              <Stop offset="1" stopColor="#B26BFF" />
+            </LinearGradient>
+            <LinearGradient id={g('fill')} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#3EE7FF" stopOpacity={0.42} />
+              <Stop offset="0.6" stopColor="#4F6BFF" stopOpacity={0.12} />
+              <Stop offset="1" stopColor="#4F6BFF" stopOpacity={0} />
+            </LinearGradient>
+            <LinearGradient id={g('surf')} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#FF5FD2" />
+              <Stop offset="1" stopColor="#7A3BFF" stopOpacity={0.55} />
+            </LinearGradient>
+            <LinearGradient id={g('best')} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={bestColor} stopOpacity={0.34} />
+              <Stop offset="1" stopColor={bestColor} stopOpacity={0.02} />
+            </LinearGradient>
+          </Defs>
+
           {model.nights.map((n, i) => (
-            <Rect key={`n${i}`} x={x(n.a)} y={0} width={x(n.b) - x(n.a)} height={HEIGHT - AXIS_H} fill={p.night} />
+            <Rect key={`n${i}`} x={x(n.a)} y={0} width={x(n.b) - x(n.a)} height={bottom} fill={p.night} />
           ))}
 
           {best ? (
-            <Rect x={x(best.start)} y={0} width={x(best.end) - x(best.start)} height={HEIGHT - AXIS_H}
-              fill={scoreColor(best.low.score)} opacity={0.18} />
+            <G>
+              <Rect x={x(best.start)} y={0} width={x(best.end) - x(best.start)} height={bottom} rx={8} fill={`url(#${g('best')})`} />
+              <Rect x={(x(best.start) + x(best.end)) / 2 - 22} y={4} width={44} height={18} rx={9} fill={bestColor} />
+              <SvgText x={(x(best.start) + x(best.end)) / 2} y={17} fontSize={10} fontFamily={FONTS.black} fill="#050A14"
+                textAnchor="middle" letterSpacing={1}>BEST</SvgText>
+            </G>
           ) : null}
 
           {model.midnights.map((t) => (
             <G key={t}>
-              <Line x1={x(t)} x2={x(t)} y1={0} y2={HEIGHT - AXIS_H} stroke={p.border} strokeWidth={1} />
-              <SvgText x={x(t) + 4} y={HEIGHT - 6} fontSize={11} fill={p.muted}>
-                {new Date(t + HOUR).toLocaleDateString([], { weekday: 'short', day: 'numeric', timeZone: usableZone(timeZone) })}
+              <Line x1={x(t)} x2={x(t)} y1={0} y2={bottom} stroke="rgba(255,255,255,0.07)" strokeWidth={1} />
+              <SvgText x={x(t) + 6} y={HEIGHT - 8} fontSize={11} fontFamily={FONTS.extrabold} fill={p.muted} letterSpacing={0.8}>
+                {new Date(t + HOUR).toLocaleDateString([], { weekday: 'short', day: 'numeric', timeZone: usableZone(timeZone) }).toUpperCase()}
               </SvgText>
             </G>
           ))}
 
-          {/* y-axis labels */}
+          {/* y-axis labels: faint, out of the way */}
           {model.tideTicks.map((ft) => (
             <G key={`tt${ft}`}>
-              <Line x1={LEFT} x2={model.width} y1={yTide(ft)} y2={yTide(ft)} stroke={p.border} strokeDasharray="2,4" />
-              <SvgText x={LEFT - 4} y={yTide(ft) + 4} fontSize={10} fill={p.muted} textAnchor="end">{fmtTide(ft)}</SvgText>
+              <Line x1={LEFT} x2={model.width} y1={yTide(ft)} y2={yTide(ft)} stroke="rgba(255,255,255,0.05)" />
+              <SvgText x={LEFT - 6} y={yTide(ft) + 4} fontSize={10} fontFamily={FONTS.bold} fill={p.muted} textAnchor="end">{fmtTide(ft)}</SvgText>
             </G>
           ))}
-          <SvgText x={4} y={12} fontSize={10} fill={p.muted}>Tide ({units})</SvgText>
-          <SvgText x={4} y={surfTop - 4} fontSize={10} fill={p.muted}>Surf ({units})</SvgText>
-          <SvgText x={LEFT - 4} y={surfTop + 10} fontSize={10} fill={p.muted} textAnchor="end">
+          <SvgText x={4} y={14} fontSize={10} fontFamily={FONTS.black} fill={p.tide} letterSpacing={1}>{`TIDE ${units.toUpperCase()}`}</SvgText>
+          <SvgText x={4} y={surfTop - 6} fontSize={10} fontFamily={FONTS.black} fill="#FF5FD2" letterSpacing={1}>{`SURF ${units.toUpperCase()}`}</SvgText>
+          <SvgText x={LEFT - 6} y={surfTop + 10} fontSize={10} fontFamily={FONTS.bold} fill={p.muted} textAnchor="end">
             {model.surfMax.toFixed(units === 'ft' ? 0 : 1)}
           </SvgText>
 
-          <Path d={model.area} fill={p.tideFill} />
-          <Path d={model.line} stroke={p.tide} strokeWidth={2} fill="none" />
+          <Path d={model.area} fill={`url(#${g('fill')})`} />
+          {/* Glow: wide faint strokes under the line. */}
+          <Path d={model.line} stroke="#3EE7FF" strokeOpacity={0.12} strokeWidth={14} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={model.line} stroke="#3EE7FF" strokeOpacity={0.25} strokeWidth={7} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          <Path d={model.line} stroke={`url(#${g('line')})`} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
 
-          {model.surf.map((s) => (
-            <Rect key={`s${s.t}`} x={x(s.t) - PX_PER_HOUR / 2 + 0.5} y={ySurf(s.v)} width={PX_PER_HOUR - 1}
-              height={surfTop + SURF_H - ySurf(s.v)} fill={p.surf} opacity={0.75} />
-          ))}
+          {model.surf.map((s) => {
+            const h = surfTop + SURF_H - ySurf(s.v);
+            return (
+              <Rect key={`s${s.t}`} x={x(s.t) - PX_PER_HOUR / 2 + 1} y={ySurf(s.v)} width={PX_PER_HOUR - 2}
+                height={h} rx={Math.min(2, h / 2)} fill={`url(#${g('surf')})`} />
+            );
+          })}
 
           {now >= model.start && now <= model.end ? (
             <G>
-              <Line x1={x(now)} x2={x(now)} y1={0} y2={HEIGHT - AXIS_H} stroke={p.text} strokeWidth={1.5} strokeDasharray="4,3" />
-              <SvgText x={x(now) + 3} y={10} fontSize={10} fill={p.text}>now</SvgText>
+              <Line x1={x(now)} x2={x(now)} y1={24} y2={bottom} stroke="#ffffff" strokeOpacity={0.85} strokeWidth={1.5} />
+              <Rect x={x(now) - 18} y={24} width={36} height={16} rx={8} fill="#ffffff" />
+              <SvgText x={x(now)} y={35.5} fontSize={9} fontFamily={FONTS.black} fill="#050A14" textAnchor="middle" letterSpacing={1}>NOW</SvgText>
             </G>
           ) : null}
 
           {visibleLows.map((l) => {
             const cx = x(ms(l.time));
-            const cy = Math.min(yTide(l.height_ft), TIDE_TOP + TIDE_H - 12);
+            const cy = Math.min(yTide(l.height_ft), TIDE_TOP + TIDE_H - 14);
+            const c = scoreNeon(l.score);
             return (
               <G key={l.time} onPress={onSelectLow ? () => onSelectLow(l.time) : undefined}>
-                <Circle cx={cx} cy={cy} r={11} fill={scoreColor(l.score)} stroke={p.card} strokeWidth={2} />
-                <SvgText x={cx} y={cy + 4} fontSize={11} fontWeight="bold" fill="#fff" textAnchor="middle">
+                <Circle cx={cx} cy={cy} r={19} fill={c} opacity={0.14} />
+                <Circle cx={cx} cy={cy} r={13} fill="#050A14" stroke={c} strokeWidth={2.5} />
+                <SvgText x={cx} y={cy + 4.5} fontSize={13} fontFamily={FONTS.black} fill={c} textAnchor="middle">
                   {l.score}
                 </SvgText>
               </G>
@@ -155,9 +194,9 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
       </ScrollView>
       <View style={styles.legend}>
         <Legend color={p.tide} label="Tide" />
-        <Legend color={p.surf} label="Wave height" />
-        <Legend color={p.muted} label="Night (shaded)" faint />
-        <Legend color="#66bd63" label="Score at each low tide" round />
+        <Legend color="#FF5FD2" label="Wave height" />
+        <Legend color="#2CFFA8" label="Low tide score" round />
+        <Legend color="#000" label="Night" faint />
       </View>
     </View>
   );
@@ -167,13 +206,14 @@ function Legend({ color, label, round, faint }: { color: string; label: string; 
   const p = usePalette();
   return (
     <View style={styles.legendItem}>
-      <View style={{ width: 10, height: 10, borderRadius: round ? 5 : 2, backgroundColor: color, opacity: faint ? 0.3 : 1 }} />
-      <Text style={{ color: p.muted, fontSize: 12 }}>{label}</Text>
+      <View style={{ width: 10, height: 10, borderRadius: round ? 5 : 3, backgroundColor: color,
+        borderWidth: faint ? 1 : 0, borderColor: 'rgba(255,255,255,0.25)', shadowColor: color, shadowOpacity: faint ? 0 : 0.9, shadowRadius: 5 }} />
+      <Text style={{ color: p.muted, fontSize: 12, fontWeight: '700' }}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginTop: 8 },
+  legend: { flexDirection: 'row', flexWrap: 'wrap', gap: 14, marginTop: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
 });

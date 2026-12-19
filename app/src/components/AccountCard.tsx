@@ -3,7 +3,7 @@
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, View, useColorScheme } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, View } from 'react-native';
 import { Text } from './Text';
 
 import { ApiError } from '../lib/api';
@@ -14,7 +14,7 @@ import { Card, usePalette } from './ui';
 
 export function AccountCard() {
   const p = usePalette();
-  const dark = useColorScheme() === 'dark';
+  const dark = true; // the app is always dark
   const auth = useAuth();
   const pro = usePro();
   const [busy, setBusy] = useState(false);

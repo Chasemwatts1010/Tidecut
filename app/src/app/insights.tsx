@@ -2,13 +2,13 @@
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, router } from 'expo-router';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text } from '../components/Text';
-import Svg, { Line, Path, Text as SvgText } from 'react-native-svg';
+import { FONTS, Text } from '../components/Text';
+import Svg, { Defs, Line, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 
 import { OCEAN, OceanPanel } from '../components/Ocean';
-import { Card, usePalette, type Palette } from '../components/ui';
+import { Card, scoreNeon, usePalette, type Palette } from '../components/ui';
 import { useFinds } from '../lib/finds/FindsContext';
 import { computeInsights, MIN_FINDS } from '../lib/insights';
 import { openPaywall } from '../lib/pro/openPaywall';
@@ -110,10 +110,11 @@ export default function InsightsScreen() {
   );
 }
 
-/** One series, so one hue (no legend); thin bars, rounded at the top only; tap a bar for its count. */
+/** One series; each bar glows in its score's colour (the score is on the axis too); tap a bar for its count. */
 function ScoreBars({ counts, p }: { counts: number[]; p: Palette }) {
   const [picked, setPicked] = useState<number | null>(null);
-  const W = 320, H = 170, LEFT = 8, BOTTOM = 22, TOP = 18;
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
+  const W = 320, H = 190, LEFT = 8, BOTTOM = 22, TOP = 18;
   const max = Math.max(1, ...counts);
   const slot = (W - LEFT) / 10;
   const barW = slot - 2 * 4; // 4px each side: wider than the 2px minimum gap
@@ -123,7 +124,7 @@ function ScoreBars({ counts, p }: { counts: number[]; p: Palette }) {
 
   function bar(i: number) {
     const h = counts[i] ? Math.max(3, (counts[i] / max) * plotH) : 0;
-    const x = LEFT + i * slot + 4, y = H - BOTTOM - h, r = Math.min(4, barW / 2, h);
+    const x = LEFT + i * slot + 4, y = H - BOTTOM - h, r = Math.min(6, barW / 2, h);
     // Rounded top corners, square base anchored to the baseline.
     return `M${x},${H - BOTTOM} V${y + r} Q${x},${y} ${x + r},${y} H${x + barW - r} Q${x + barW},${y} ${x + barW},${y + r} V${H - BOTTOM} Z`;
   }
@@ -136,17 +137,28 @@ function ScoreBars({ counts, p }: { counts: number[]; p: Palette }) {
       </Text>
       <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} accessibilityLabel={
         `Finds by score: ${counts.map((c, i) => `${i + 1}: ${c}`).join(', ')}`}>
+        <Defs>
+          {counts.map((_, i) => (
+            <LinearGradient key={`g${i}`} id={`sb${uid}${i}`} x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor={scoreNeon(i + 1)} />
+              <Stop offset="1" stopColor={scoreNeon(i + 1)} stopOpacity={0.25} />
+            </LinearGradient>
+          ))}
+        </Defs>
+        {counts.map((_, i) => (
+          <Rect key={`t${i}`} x={LEFT + i * slot + 4} y={TOP} width={barW} height={plotH} rx={6} fill="rgba(255,255,255,0.035)" />
+        ))}
         <Line x1={LEFT} x2={W} y1={H - BOTTOM} y2={H - BOTTOM} stroke={p.border} strokeWidth={1} />
         {counts.map((c, i) => (
-          <Path key={`b${i}`} d={bar(i)} fill={p.accent} opacity={picked === null || picked === i ? 1 : 0.45} />
+          <Path key={`b${i}`} d={bar(i)} fill={`url(#sb${uid}${i})`} opacity={picked === null || picked === i ? 1 : 0.35} />
         ))}
         {counts[focus] ? (
-          <SvgText x={LEFT + focus * slot + slot / 2} y={H - BOTTOM - (counts[focus] / max) * plotH - 5}
-            fontSize={12} fontWeight="600" fill={p.text} textAnchor="middle">{counts[focus]}</SvgText>
+          <SvgText x={LEFT + focus * slot + slot / 2} y={H - BOTTOM - (counts[focus] / max) * plotH - 7}
+            fontSize={14} fontFamily={FONTS.black} fill={scoreNeon(focus + 1)} textAnchor="middle">{counts[focus]}</SvgText>
         ) : null}
         {counts.map((_, i) => (
-          <SvgText key={`l${i}`} x={LEFT + i * slot + slot / 2} y={H - 6} fontSize={11} fill={p.muted}
-            textAnchor="middle">{i + 1}</SvgText>
+          <SvgText key={`l${i}`} x={LEFT + i * slot + slot / 2} y={H - 6} fontSize={11} fontFamily={FONTS.extrabold}
+            fill={i === focus ? p.text : p.muted} textAnchor="middle">{i + 1}</SvgText>
         ))}
       </Svg>
       {/* Hit targets: the whole column, taller and wider than the bar. */}

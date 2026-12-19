@@ -15,14 +15,14 @@ export default function TabsLayout() {
   return (
     <Tabs screenOptions={{
       headerStyle: { backgroundColor: p.brand },
-      headerBackground: () => <OceanBackground from={OCEAN.deep} to={OCEAN.blue} waves={false} height={100} />,
+      headerBackground: () => <OceanBackground from={p.bg} to={OCEAN.navy} waves={false} height={100} />,
       headerTintColor: p.onBrand,
-      headerTitleStyle: { fontFamily: FONTS.black, fontSize: 22 },
+      headerTitleStyle: { fontFamily: FONTS.black, fontSize: 26, letterSpacing: -0.5 },
       headerTitleAlign: 'left',
       headerShadowVisible: false,
-      tabBarActiveTintColor: p.accent,
+      tabBarActiveTintColor: p.tide,
       tabBarInactiveTintColor: p.muted,
-      tabBarStyle: { backgroundColor: p.card, borderTopColor: p.border },
+      tabBarStyle: { backgroundColor: '#070E1C', borderTopColor: p.border },
       tabBarLabelStyle: { fontFamily: FONTS.bold },
       sceneStyle: { backgroundColor: p.bg },
     }}>

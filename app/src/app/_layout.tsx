@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
 import {
   Nunito_400Regular, Nunito_400Regular_Italic, Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold,
   Nunito_900Black, useFonts,
@@ -6,7 +6,7 @@ import {
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform } from 'react-native';
 
 import { usePalette } from '../components/ui';
 import { OCEAN, OceanBackground } from '../components/Ocean';
@@ -31,9 +31,8 @@ export default function RootLayout() {
   useEffect(() => {
     if (fontsReady) SplashScreen.hideAsync().catch(() => undefined);
   }, [fontsReady]);
-  const dark = useColorScheme() === 'dark';
   const p = usePalette();
-  const base = dark ? DarkTheme : DefaultTheme;
+  const base = DarkTheme;
   const theme = { ...base, colors: { ...base.colors, primary: p.accent, background: p.bg, card: p.card, text: p.text, border: p.border } };
   if (!fontsReady) return null;
   return (
@@ -47,7 +46,7 @@ export default function RootLayout() {
               {Platform.OS !== 'web' ? <NotificationRouter /> : null}
               <Stack screenOptions={{
                 headerStyle: { backgroundColor: p.brand },
-      headerBackground: () => <OceanBackground from={OCEAN.deep} to={OCEAN.blue} waves={false} height={100} />,
+      headerBackground: () => <OceanBackground from={p.bg} to={OCEAN.navy} waves={false} height={100} />,
                 headerTintColor: p.onBrand,
                 headerTitleStyle: { fontFamily: FONTS.extrabold },
                 headerBackTitleStyle: { fontFamily: FONTS.semibold },
