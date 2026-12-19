@@ -52,7 +52,7 @@ appId: app.tidecut
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Log a find"
+    visible: ".*Log a find.*"
     timeout: 20000
 - takeScreenshot: shots/07-finds
 - openLink: tidecut://insights

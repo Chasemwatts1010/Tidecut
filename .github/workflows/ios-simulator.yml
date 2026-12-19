@@ -118,6 +118,7 @@ jobs:
           name: ios-screenshots
           path: |
             app/shots
+            app/.maestro/shots
             api.log
           if-no-files-found: warn
 
@@ -126,6 +127,8 @@ jobs:
         run: |
           # Prebuild and CocoaPods leave changed files behind; keep only the screenshots.
           mkdir -p "$RUNNER_TEMP/shots"
+          # Maestro saves next to the flow file (app/.maestro/shots); the fallback goes to app/shots.
+          cp app/.maestro/shots/*.png "$RUNNER_TEMP/shots/" 2>/dev/null || true
           cp app/shots/*.png "$RUNNER_TEMP/shots/" 2>/dev/null || true
           if ! ls "$RUNNER_TEMP/shots/"*.png > /dev/null 2>&1; then echo "no screenshots"; exit 0; fi
           git fetch origin ${{ github.ref_name }}
