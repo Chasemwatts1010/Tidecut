@@ -67,3 +67,4 @@ appId: app.tidecut
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: shots/10-pro
+# touch to rerun
