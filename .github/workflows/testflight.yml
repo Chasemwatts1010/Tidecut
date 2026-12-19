@@ -122,12 +122,20 @@ jobs:
           path: ~/.tidecut-signing
           key: ios-signing-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Use those signing files for this build
+      # Also give eas submit the App Store Connect key in eas.json: it doesn't read
+      # the EXPO_ASC_* variables, and can't ask for the key without a person.
+      # The file is changed only on this machine, never committed.
+      - name: Use those signing files and the App Store key for this build
         run: |
           node -e '
             const fs = require("fs");
             const eas = JSON.parse(fs.readFileSync("eas.json", "utf8"));
             eas.build.production.credentialsSource = "local";
+            Object.assign(eas.submit.production.ios, {
+              ascApiKeyPath: process.env.EXPO_ASC_API_KEY_PATH,
+              ascApiKeyIssuerId: process.env.EXPO_ASC_ISSUER_ID,
+              ascApiKeyId: process.env.EXPO_ASC_KEY_ID,
+            });
             fs.writeFileSync("eas.json", JSON.stringify(eas, null, 2) + "\n");
           '
 
