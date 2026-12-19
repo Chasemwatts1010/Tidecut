@@ -87,3 +87,12 @@ export function applyUpdate(list: Find[], u: Update): Find[] {
 export function pendingCount(list: Find[]): number {
   return list.filter(needsSync).length;
 }
+
+/**
+ * A find after the person edits it: marked for upload, and with its conditions dropped if the
+ * edit moved it (time, beach or kind), since the server works them out again for the new place.
+ */
+export function editFind(f: Find, patch: Partial<Find>, now: string): Find {
+  const moved = (['foundAt', 'beachId', 'kind'] as const).some((k) => k in patch && patch[k] !== f[k]);
+  return { ...f, ...patch, ...(moved ? { conditions: null } : {}), updatedAt: now, sync: { ...f.sync, data: 'pending' } };
+}

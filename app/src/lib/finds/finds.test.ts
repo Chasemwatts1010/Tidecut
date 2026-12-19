@@ -1,6 +1,6 @@
 import { ApiError } from '../api';
 import { distanceKm, formatDepth, nearestBeach, parseDepth } from './geo';
-import { applyUpdate, needsSync, pendingCount, syncFinds, type SyncDeps, type Update } from './sync';
+import { applyUpdate, editFind, needsSync, pendingCount, syncFinds, type SyncDeps, type Update } from './sync';
 import type { Find } from './types';
 
 const find = (id: string, over: Partial<Find> = {}): Find => ({
@@ -144,5 +144,21 @@ describe('geo helpers', () => {
   it('formatDepth', () => {
     expect(formatDepth(6, 'ft')).toBe('6 in');
     expect(formatDepth(5.9, 'm')).toBe('15 cm');
+  });
+});
+
+describe('editFind', () => {
+  const cond = { score: 9, low_time: null, hours_from_low: 0.5, tide_ft: -0.4, surf_peak_ft: 7, surf_ft: 3, wind_mph: 8 };
+  it('drops the conditions when the time or beach changes', () => {
+    const f = find('a', { conditions: cond });
+    expect(editFind(f, { beachId: 'sebastian' }, '2026-12-02T00:00:00Z').conditions).toBeNull();
+    expect(editFind(f, { foundAt: '2026-12-01T15:00:00.000Z' }, '2026-12-02T00:00:00Z').conditions).toBeNull();
+  });
+  it('keeps them for other edits, and marks the find for upload', () => {
+    const e = editFind(find('a', { conditions: cond }), { notes: 'Silver ring', beachId: 'vero' }, '2026-12-02T00:00:00Z');
+    expect(e.conditions).toEqual(cond);
+    expect(e.notes).toBe('Silver ring');
+    expect(e.sync.data).toBe('pending');
+    expect(e.updatedAt).toBe('2026-12-02T00:00:00Z');
   });
 });

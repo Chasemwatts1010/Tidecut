@@ -2,7 +2,7 @@
 // hours), and a switch per saved beach that covers both kinds of alert.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, Switch, Text, View } from 'react-native';
 
 import { useAuth } from '../lib/account/AuthContext';
@@ -54,28 +54,48 @@ export function StormAlertsCard() {
     };
   }, [isPro, token, app.settings.backendUrl]);
 
+  // The newest settings, so quick taps build on each other, and a counter so only the reply to
+  // the newest change is applied (an older reply arriving late can't undo a later tap).
+  const latest = useRef<AlertPrefs | null>(null);
+  const saved = useRef<AlertPrefs | null>(null);
+  const seq = useRef(0);
+
   useEffect(() => {
     if (!isPro || !token) return;
     let cancelled = false;
     getAlertPrefsRemote(app.settings.backendUrl, token)
-      .then((r) => !cancelled && setPrefs(r))
+      .then((r) => {
+        if (cancelled) return;
+        latest.current = saved.current = r;
+        setPrefs(r);
+      })
       .catch(() => !cancelled && setPrefs(null));
     return () => {
       cancelled = true;
     };
   }, [isPro, token, app.settings.backendUrl]);
 
-  async function changePrefs(patch: Partial<AlertPrefs>) {
-    if (!prefs || !token) return;
-    const before = prefs;
-    const next = { ...prefs, ...patch };
+  async function changePrefs(patch: Partial<AlertPrefs> | ((p: AlertPrefs) => Partial<AlertPrefs>)) {
+    const current = latest.current;
+    if (!current || !token) return;
+    const next = { ...current, ...(typeof patch === 'function' ? patch(current) : patch) };
+    latest.current = next;
     setPrefs(next); // show it right away; put it back if the server says no
     setPrefsError(null);
+    const mine = ++seq.current;
     try {
-      setPrefs(await putAlertPrefsRemote(app.settings.backendUrl, token, next));
+      const stored = await putAlertPrefsRemote(app.settings.backendUrl, token, next);
+      saved.current = stored;
+      if (mine === seq.current) {
+        latest.current = stored;
+        setPrefs(stored);
+      }
     } catch {
-      setPrefs(before);
-      setPrefsError('Couldn’t save that. Check your connection and try again.');
+      if (mine === seq.current) {
+        latest.current = saved.current;
+        setPrefs(saved.current);
+        setPrefsError('Couldn’t save that. Check your connection and try again.');
+      }
     }
   }
 
@@ -128,8 +148,8 @@ export function StormAlertsCard() {
           {prefs.great_windows ? (
             <>
               <Stepper label="Minimum score" value={String(prefs.min_score)}
-                onMinus={prefs.min_score > MIN_SCORE_RANGE.min ? () => changePrefs({ min_score: stepScore(prefs.min_score, -1) }) : undefined}
-                onPlus={prefs.min_score < MIN_SCORE_RANGE.max ? () => changePrefs({ min_score: stepScore(prefs.min_score, 1) }) : undefined} />
+                onMinus={prefs.min_score > MIN_SCORE_RANGE.min ? () => changePrefs((c) => ({ min_score: stepScore(c.min_score, -1) })) : undefined}
+                onPlus={prefs.min_score < MIN_SCORE_RANGE.max ? () => changePrefs((c) => ({ min_score: stepScore(c.min_score, 1) })) : undefined} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Text style={{ color: p.text, flex: 1 }}>Quiet hours</Text>
                 <Switch value={prefs.quiet_start !== null}
@@ -140,11 +160,11 @@ export function StormAlertsCard() {
               {prefs.quiet_start !== null && prefs.quiet_end !== null ? (
                 <>
                   <Stepper label="From" value={hourLabel(prefs.quiet_start)}
-                    onMinus={() => changePrefs({ quiet_start: stepHour(prefs.quiet_start!, -1) })}
-                    onPlus={() => changePrefs({ quiet_start: stepHour(prefs.quiet_start!, 1) })} />
+                    onMinus={() => changePrefs((c) => ({ quiet_start: stepHour(c.quiet_start ?? DEFAULT_QUIET.start, -1) }))}
+                    onPlus={() => changePrefs((c) => ({ quiet_start: stepHour(c.quiet_start ?? DEFAULT_QUIET.start, 1) }))} />
                   <Stepper label="Until" value={hourLabel(prefs.quiet_end)}
-                    onMinus={() => changePrefs({ quiet_end: stepHour(prefs.quiet_end!, -1) })}
-                    onPlus={() => changePrefs({ quiet_end: stepHour(prefs.quiet_end!, 1) })} />
+                    onMinus={() => changePrefs((c) => ({ quiet_end: stepHour(c.quiet_end ?? DEFAULT_QUIET.end, -1) }))}
+                    onPlus={() => changePrefs((c) => ({ quiet_end: stepHour(c.quiet_end ?? DEFAULT_QUIET.end, 1) }))} />
                   {quietBlocksEvening(prefs) ? (
                     <Text style={{ color: p.warnText, fontSize: 13 }}>
                       Great window alerts go out between 5 and 10 PM, so these quiet hours block all of them.

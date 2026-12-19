@@ -76,7 +76,13 @@ export default function InsightsScreen() {
 
             <Text style={[styles.h2, { color: p.text }]}>Finds by score</Text>
             <Card>
-              <ScoreBars counts={r.byScore} p={p} />
+              {r.known ? (
+                <ScoreBars counts={r.byScore} p={p} />
+              ) : (
+                <Text style={{ color: p.muted }}>
+                  No scores yet. They show up here once Tidecut has worked out the conditions for your finds.
+                </Text>
+              )}
             </Card>
 
             <Text style={[styles.h2, { color: p.text }]}>Most productive beaches</Text>

@@ -15,7 +15,7 @@ import { mergeFinds } from '../account/merge';
 import { useAppState } from '../AppState';
 import { loadFinds, saveFinds } from '../storage';
 import { deletePhoto, downloadPhoto, uploadPhoto } from './photos';
-import { applyUpdate, pendingCount, syncFinds, type Update } from './sync';
+import { applyUpdate, editFind, pendingCount, syncFinds, type Update } from './sync';
 import type { Find, NewFind } from './types';
 
 export type SyncStatus =
@@ -187,9 +187,7 @@ export function FindsProvider({ children }: { children: ReactNode }) {
   }, [commit, runSync]);
 
   const update: FindsState['update'] = useCallback((id, patch) => {
-    commit((list) => list.map((f) => (f.id === id
-      ? { ...f, ...patch, updatedAt: nowIso(), sync: { ...f.sync, data: 'pending' } }
-      : f)));
+    commit((list) => list.map((f) => (f.id === id ? editFind(f, patch, nowIso()) : f)));
     setTimeout(runSync, 0);
   }, [commit, runSync]);
 
