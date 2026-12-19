@@ -12,10 +12,17 @@ appId: app.tidecut
 - extendedWaitUntil:
     visible: "Where do you hunt most?"
     timeout: 20000
-- extendedWaitUntil:
-    visible: "Vero Beach, FL"
+- scrollUntilVisible:
+    element:
+      text: "Vero Beach, FL"
+    direction: DOWN
     timeout: 60000
 - tapOn: "Vero Beach, FL"
+- scrollUntilVisible:
+    element:
+      text: "Save as home beach"
+    direction: DOWN
+    timeout: 10000
 - takeScreenshot: shots/02-intro-home
 - tapOn: "Save as home beach"
 - takeScreenshot: shots/03-intro-pro
