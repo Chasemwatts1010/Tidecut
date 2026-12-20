@@ -19,8 +19,14 @@ appId: app.tidecut
     visible: "Where are we hunting?"
     timeout: 30000
 - takeScreenshot: shots/20-home-before
-- tapOn: "Finds"
-- tapOn: "Log a find"
+- openLink: tidecut://finds/new
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 15000
+    optional: true
+- tapOn:
+    text: "Open"
+    optional: true
 - extendedWaitUntil:
     visible: "Save find"
     timeout: 60000
@@ -56,8 +62,13 @@ appId: app.tidecut
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: shots/23-after-prompt
+- openLink: tidecut://finds
+- extendedWaitUntil:
+    visible: "Open"
+    timeout: 15000
+    optional: true
 - tapOn:
-    text: "Finds"
+    text: "Open"
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
