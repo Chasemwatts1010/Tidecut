@@ -1,4 +1,4 @@
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import {
   Nunito_400Regular, Nunito_400Regular_Italic, Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_800ExtraBold,
   Nunito_900Black, useFonts,
@@ -7,7 +7,7 @@ import { BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 
 import { usePalette } from '../components/ui';
 import { OCEAN, OceanBackground } from '../components/Ocean';
@@ -22,6 +22,25 @@ import { ProProvider } from '../lib/pro/ProContext';
 
 // Keep the splash screen up until the typeface has loaded, so text never jumps fonts.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
+
+/**
+ * If a screen throws while drawing, show a way out instead of closing the app.
+ * (Expo Router uses this for every route under the root layout.)
+ */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <View style={{ flex: 1, backgroundColor: OCEAN.deep, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
+      <Text style={{ color: '#FFF8EB', fontSize: 22, fontWeight: '800', textAlign: 'center' }}>Something went wrong</Text>
+      <Text style={{ color: 'rgba(255,248,235,0.7)', textAlign: 'center' }}>
+        Your beaches and finds are safe. {error.message}
+      </Text>
+      <Pressable onPress={retry} accessibilityRole="button"
+        style={{ backgroundColor: '#F2B33D', borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12, marginTop: 8 }}>
+        <Text style={{ color: '#1A1206', fontWeight: '900', fontSize: 16 }}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({

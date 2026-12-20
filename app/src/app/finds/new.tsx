@@ -140,7 +140,8 @@ export default function NewFindScreen() {
       });
       if (shared !== !!settings.shareFinds) updateSettings({ shareFinds: shared });
       router.back();
-      if (!shared && !settings.noSharePrompt) askToShare(id);
+      // Wait for the form to finish closing: iOS can't show an alert over a screen that is leaving.
+      if (!shared && !settings.noSharePrompt) setTimeout(() => askToShare(id), 800);
     } catch (e) {
       Alert.alert('Couldn’t save the find', e instanceof Error ? e.message : String(e));
       setSaving(false);

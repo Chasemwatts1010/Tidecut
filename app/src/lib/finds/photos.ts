@@ -50,6 +50,9 @@ export async function uploadPhoto(baseUrl: string, token: string, findId: string
       httpMethod: 'PUT',
       uploadType: UploadType.BINARY_CONTENT,
       mimeType: 'image/jpeg',
+      // The default background session outlives the app and is meant for app-extension style
+      // transfers; a plain foreground request is all this needs and is the safer path.
+      sessionType: 'foreground',
       headers: { ...authHeaders(token), 'Content-Type': 'image/jpeg' },
     });
   } catch {
