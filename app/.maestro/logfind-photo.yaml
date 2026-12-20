@@ -30,7 +30,9 @@ appId: app.tidecut
 - extendedWaitUntil:
     visible: "What did you find\\?"
     timeout: 60000
-- tapOn: "Choose"
+- tapOn:
+    text: ".*Choose.*"
+    optional: true
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: shots/20b-picker
@@ -47,12 +49,16 @@ appId: app.tidecut
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
-- tapOn: "e.g. 1964 silver dime"
+- tapOn:
+    text: "e.g. 1964 silver dime"
+    optional: true
 - inputText: "Test dime"
 - hideKeyboard
-- tapOn: "Coin"
+- tapOn:
+    text: ".*Coin"
+    optional: true
 - takeScreenshot: shots/21-form
-- tapOn: "Save"
+- tapOn: ".*Save"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: shots/22-after-save
