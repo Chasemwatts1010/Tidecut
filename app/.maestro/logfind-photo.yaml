@@ -14,27 +14,7 @@ appId: app.tidecut
 - extendedWaitUntil:
     visible: "Welcome to Tidecut"
     timeout: 90000
-- tapOn: "Your first name"
-- inputText: "Sam"
-- hideKeyboard
-- tapOn: "Coins"
-- tapOn: "Just starting"
-- tapOn: ".*Nice to meet you.*"
-- extendedWaitUntil:
-    visible: ".*Where do you hunt most.*"
-    timeout: 20000
-- scrollUntilVisible:
-    element:
-      text: ".*Vero Beach, FL.*"
-    direction: DOWN
-    timeout: 60000
-- tapOn: ".*Vero Beach, FL.*"
-- tapOn: ".*Save Vero Beach.*"
-- extendedWaitUntil:
-    visible: "How Tidecut works"
-    timeout: 20000
-- tapOn: "Got it"
-- tapOn: ".*Start with Free.*"
+- tapOn: "Skip the intro"
 - extendedWaitUntil:
     visible: "Where are we hunting?"
     timeout: 30000
