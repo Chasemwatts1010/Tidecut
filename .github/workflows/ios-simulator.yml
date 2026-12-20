@@ -8,6 +8,10 @@ name: iOS simulator screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      flow:
+        description: Maestro flow in app/.maestro to run
+        default: screens.yaml
   push:
     branches: ['claude/**']
     paths:
@@ -101,7 +105,17 @@ jobs:
           export PATH="$PATH:$HOME/.maestro/bin"
           mkdir -p shots
           export MAESTRO_DRIVER_STARTUP_TIMEOUT=240000
-          maestro --device "$SIM" test .maestro/screens.yaml || maestro --device "$SIM" test .maestro/screens.yaml || echo "MAESTRO_FAILED=1" >> "$GITHUB_ENV"
+          FLOW=".maestro/${{ inputs.flow || 'screens.yaml' }}"
+          maestro --device "$SIM" test "$FLOW" || maestro --device "$SIM" test "$FLOW" || echo "MAESTRO_FAILED=1" >> "$GITHUB_ENV"
+
+      - name: Print crash reports and app errors
+        if: always()
+        run: |
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*idecut* 2>/dev/null | head -3); do
+            echo "=== $f"; head -c 12000 "$f"; echo; done
+          xcrun simctl spawn "$SIM" log show --last 30m --style compact \
+            --predicate 'process CONTAINS[c] "tidecut" AND (messageType == error OR messageType == fault OR subsystem == "com.facebook.react.log")' \
+            2>/dev/null | tail -n 200 || true
 
       - name: Fallback screenshot if the walk-through stopped early
         if: env.MAESTRO_FAILED == '1'
