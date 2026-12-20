@@ -6,7 +6,7 @@ appId: app.tidecut
     clearState: true
     permissions:
       all: deny
-      location: allow
+      location: inuse
 - setLocation:
     latitude: 27.6386
     longitude: -80.3561
