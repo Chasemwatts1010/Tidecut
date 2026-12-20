@@ -1,22 +1,19 @@
-// Screen 3: settings.
+// Settings (gear in the top-left of every tab): alerts, display, server, offline data, about.
+// Account, Tidecut Pro and the community name are on the Profile tab.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
-import { Text, TextInput } from '../../components/Text';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 
-import { AccountCard } from '../../components/AccountCard';
-import { CommunityCard } from '../../components/CommunityCard';
-import { StormAlertsCard } from '../../components/StormAlertsCard';
-import { Card, usePalette } from '../../components/ui';
-import { checkServer, normalizeBaseUrl } from '../../lib/api';
-import { useAppState } from '../../lib/AppState';
-import { DEFAULT_SERVER_URL, clearDownloads } from '../../lib/storage';
-import { PRIVACY_URL, TERMS_URL } from '../../lib/pro/config';
-import { openPaywall } from '../../lib/pro/openPaywall';
-import { usePro } from '../../lib/pro/ProContext';
+import { StormAlertsCard } from '../components/StormAlertsCard';
+import { Card, usePalette } from '../components/ui';
+import { checkServer, normalizeBaseUrl } from '../lib/api';
+import { useAppState } from '../lib/AppState';
+import { DEFAULT_SERVER_URL, clearDownloads } from '../lib/storage';
+import { PRIVACY_URL, TERMS_URL } from '../lib/pro/config';
 
 export default function SettingsScreen() {
   const p = usePalette();
@@ -24,27 +21,6 @@ export default function SettingsScreen() {
   const [url, setUrl] = useState(settings.backendUrl);
   const [check, setCheck] = useState<{ ok: boolean; text: string } | null>(null);
   const [checking, setChecking] = useState(false);
-  const pro = usePro();
-  const [restoring, setRestoring] = useState(false);
-
-  async function restore() {
-    setRestoring(true);
-    const r = await pro.restore();
-    setRestoring(false);
-    Alert.alert(r.restored ? 'Purchases restored' : 'Nothing restored',
-      r.restored ? 'Tidecut Pro is active on this iPhone.' : r.message ?? 'No active Tidecut Pro subscription was found.');
-  }
-
-  const sub = pro.subscription;
-  const endDate = sub?.expiresAt ? new Date(sub.expiresAt).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' }) : null;
-  const proLine = !pro.isPro
-    ? 'Free plan: scores for 1 saved beach, tide charts, finds log, 3 find scans a month.'
-    : !sub || !endDate
-      ? 'Everything in Pro is unlocked: every beach, unlimited scans, alerts and insights.'
-      : sub.inTrial
-        ? `Free trial${sub.willRenew ? `, then your subscription starts on ${endDate}` : ` ends on ${endDate}`}.`
-        : sub.willRenew ? `Renews on ${endDate}.` : `Ends on ${endDate}. It won’t renew.`;
-
   // When the saved address changes (e.g. finishes loading), show it in the box.
   const [shownFor, setShownFor] = useState(settings.backendUrl);
   if (shownFor !== settings.backendUrl) {
@@ -78,41 +54,6 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-      <Text style={[styles.section, { color: p.muted }]}>ACCOUNT</Text>
-      <AccountCard />
-
-      <Text style={[styles.section, { color: p.muted }]}>TIDECUT PRO</Text>
-      <Card style={{ gap: 10 }}>
-        <View style={styles.row}>
-          <Text style={[styles.label, { color: p.text, fontWeight: '600' }]}>{pro.isPro ? 'Tidecut Pro' : 'Free'}</Text>
-          {pro.isPro ? <Text style={{ color: '#4FD1C5', fontWeight: '600' }}>Active</Text> : null}
-        </View>
-        <Text style={{ color: p.muted }}>{proLine}</Text>
-        {sub?.billingIssue ? (
-          <Text style={{ color: p.warnText }}>Apple couldn’t take your last payment. Update your payment method to keep Pro.</Text>
-        ) : null}
-        {pro.isPro ? (
-          <Pressable onPress={pro.manageSubscription} disabled={pro.status === 'unavailable'} accessibilityRole="button">
-            <Text style={{ color: p.accent, fontWeight: '600' }}>Manage subscription</Text>
-          </Pressable>
-        ) : (
-          <Pressable onPress={() => openPaywall('settings')} style={[styles.button, { backgroundColor: p.accent }]} accessibilityRole="button">
-            <Text style={styles.buttonText}>See Tidecut Pro</Text>
-          </Pressable>
-        )}
-        <Pressable onPress={restore} disabled={restoring || pro.status === 'unavailable'} accessibilityRole="button">
-          {restoring ? <ActivityIndicator style={{ alignSelf: 'flex-start' }} /> : (
-            <Text style={{ color: pro.status === 'unavailable' ? p.muted : p.accent, fontWeight: '600' }}>Restore purchases</Text>
-          )}
-        </Pressable>
-        {pro.status === 'unavailable' || pro.status === 'error' ? (
-          <Text style={{ color: p.muted, fontSize: 12 }}>{pro.statusMessage}</Text>
-        ) : null}
-      </Card>
-
-      <Text style={[styles.section, { color: p.muted }]}>COMMUNITY</Text>
-      <CommunityCard />
-
       <Text style={[styles.section, { color: p.muted }]}>STORM ALERTS</Text>
       <StormAlertsCard />
 

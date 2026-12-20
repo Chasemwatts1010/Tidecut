@@ -18,7 +18,7 @@ import { usePro } from '../lib/pro/ProContext';
 
 const APP_ICON = require('../../assets/icon.png');
 
-const REASONS: PaywallReason[] = ['beaches', 'scores', 'scans', 'alerts', 'insights', 'community', 'settings'];
+const REASONS: PaywallReason[] = ['beaches', 'scores', 'scans', 'alerts', 'insights', 'community', 'value', 'settings'];
 
 export default function PaywallScreen() {
   const p = usePalette();

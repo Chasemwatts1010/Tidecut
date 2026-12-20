@@ -97,7 +97,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
       { text: 'Report: shows a private spot', onPress: () => report('location') },
       {
         text: `Block ${f.author_name}`, style: 'destructive',
-        onPress: () => Alert.alert(`Block ${f.author_name}?`, 'You won’t see their finds anywhere in Tidecut. You can unblock everyone in Settings.', [
+        onPress: () => Alert.alert(`Block ${f.author_name}?`, 'You won’t see their finds anywhere in Tidecut. You can unblock them on your Profile.', [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Block', style: 'destructive', onPress: block },
         ]),

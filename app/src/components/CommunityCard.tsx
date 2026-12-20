@@ -1,4 +1,4 @@
-// Settings → Community: the name other hunters see on shared finds, and unblocking.
+// Profile → Community: the name other hunters see on shared finds, and unblocking.
 
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';

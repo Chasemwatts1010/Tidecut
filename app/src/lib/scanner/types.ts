@@ -9,6 +9,9 @@ export interface ScanResult {
   confidence: 'high' | 'medium' | 'low';
   alternatives: string[];
   value_estimate: string;
+  /** The same range as plain US dollars (newer servers; null when Claude couldn't price it). */
+  value_low_usd?: number | null;
+  value_high_usd?: number | null;
   cleaning_advice: string;
   safety_alert: string | null;
   legal_note: string | null;

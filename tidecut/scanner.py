@@ -78,6 +78,9 @@ class ScanResult(BaseModel):
     confidence: Literal["high", "medium", "low"]
     alternatives: list[str]
     value_estimate: str
+    # The same range as numbers, for the app's find values (Pro). Older results don't have them.
+    value_low_usd: float | None = Field(default=None, ge=0)
+    value_high_usd: float | None = Field(default=None, ge=0)
     cleaning_advice: str
     safety_alert: str | None
     legal_note: str | None
@@ -100,6 +103,8 @@ RESULT_SCHEMA = {
         "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
         "alternatives": {"type": "array", "items": {"type": "string"}},
         "value_estimate": {"type": "string"},
+        "value_low_usd": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+        "value_high_usd": {"anyOf": [{"type": "number"}, {"type": "null"}]},
         "cleaning_advice": {"type": "string"},
         "safety_alert": _nullable_string(),
         "legal_note": _nullable_string(),

@@ -66,6 +66,20 @@ appId: app.tidecut
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: shots/08-insights
+- openLink: tidecut://map
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: shots/08b-map
+- openLink: tidecut://profile
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: shots/08c-profile
 - openLink: tidecut://settings
 - tapOn:
     text: "Open"

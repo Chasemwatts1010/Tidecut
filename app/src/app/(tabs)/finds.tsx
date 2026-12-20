@@ -13,6 +13,7 @@ import { Card, usePalette } from '../../components/ui';
 import { categoryIcon, categoryLabel } from '../../lib/community';
 import { useAppState } from '../../lib/AppState';
 import { formatDayTime, ms } from '../../lib/forecast';
+import { CollectionValueCard } from '../../components/FindValue';
 import { newFindId, useFinds } from '../../lib/finds/FindsContext';
 import { formatAccuracy, formatDepth, nearestBeach } from '../../lib/finds/geo';
 import { getPosition } from '../../lib/finds/location';
@@ -102,6 +103,7 @@ export default function FindsScreen() {
                 <Text style={{ color: notice.ok ? p.text : p.errText }}>{notice.ok ? '✓ ' : ''}{notice.text}</Text>
               </Pressable>
             ) : null}
+            <CollectionValueCard finds={finds} />
             <SyncBar />
             <View style={styles.filters}>
               {(['all', 'find', 'spot'] as const).map((k) => (

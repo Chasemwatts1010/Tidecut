@@ -1,6 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
-import { Redirect, Tabs } from 'expo-router';
+import { Redirect, Tabs, router } from 'expo-router';
+import { Pressable } from 'react-native';
 
 import { usePalette } from '../../components/ui';
 import { OCEAN, OceanBackground } from '../../components/Ocean';
@@ -26,11 +27,25 @@ export default function TabsLayout() {
       tabBarStyle: { backgroundColor: '#08090B', borderTopColor: p.border },
       tabBarLabelStyle: { fontFamily: FONTS.bold },
       sceneStyle: { backgroundColor: p.bg },
+      // Settings lives behind the gear in the top-left corner of every tab.
+      headerLeft: () => (
+        <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Settings"
+          style={{ marginLeft: 16, marginRight: 4, padding: 4 }}>
+          <Ionicons name="settings-outline" size={24} color={p.onBrand} />
+        </Pressable>
+      ),
     }}>
       <Tabs.Screen
         name="index"
         options={{
           title: 'Beaches',
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'umbrella' : 'umbrella-outline'} color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="map"
+        options={{
+          title: 'Map',
           tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'map' : 'map-outline'} color={color as string} size={size} />,
         }}
       />
@@ -42,10 +57,10 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="settings"
+        name="profile"
         options={{
-          title: 'Settings',
-          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'settings' : 'settings-outline'} color={color as string} size={size} />,
+          title: 'Profile',
+          tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'person-circle' : 'person-circle-outline'} color={color as string} size={size + 2} />,
         }}
       />
     </Tabs>

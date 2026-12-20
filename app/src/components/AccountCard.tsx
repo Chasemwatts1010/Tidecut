@@ -1,4 +1,4 @@
-// Settings → Account: guest or Sign in with Apple, sign out, delete account.
+// Profile → Account: guest or Sign in with Apple, sign out, delete account.
 
 import * as AppleAuthentication from 'expo-apple-authentication';
 import { router } from 'expo-router';

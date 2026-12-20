@@ -279,7 +279,7 @@ def test_scan_history_follows_the_account(make):
     r = scan(client, t, scan_id=sid, find_id="find-1", thumb="data:image/jpeg;base64,AAA")
     assert r.json()["scan_id"] == sid
     hist = client.get("/me/scans", headers=bearer(t)).json()
-    assert hist[0]["id"] == sid and hist[0]["result"] == GOOD and hist[0]["find_id"] == "find-1"
+    assert hist[0]["id"] == sid and hist[0]["result"] == {**GOOD, "value_low_usd": None, "value_high_usd": None} and hist[0]["find_id"] == "find-1"
     assert hist[0]["thumb"].startswith("data:image/jpeg")
     # A scan kept on the phone from before accounts can be uploaded (safe to repeat).
     old = {"at": "2026-11-20T10:00:00Z", "context": {"region": "Vero"}, "result": GOOD, "photo_count": 2}

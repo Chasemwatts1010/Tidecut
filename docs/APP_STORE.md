@@ -55,6 +55,7 @@ cd app && npx eas-cli submit --platform ios --latest
 > TIDECUT PRO
 > • See what other hunters are finding: photos, finds and the conditions they were found in, shared near your beaches
 > • Hot beaches: where the most finds are being shared right now
+> • Find values: an estimated value for every identified find, and your whole collection added up
 > • Unlimited saved beaches
 > • Storm alerts: one notification when a storm has cut a beach and a good low tide follows
 > • Great window alerts: a heads-up the evening before a daylight low tide that scores 8 or more
@@ -105,15 +106,15 @@ Don't select Diagnostics, Usage Data or Browsing History: the app sends none.
 
 > Tidecut works without signing in: the app creates a guest account on first launch, so every feature can be reviewed without credentials.
 >
-> SIGN IN WITH APPLE: Settings → Account → Sign in with Apple. It upgrades the guest account and keeps all data. Settings → Account → Delete my account removes the account and all its data from our server, and revokes the Apple sign-in.
+> SIGN IN WITH APPLE: Profile tab → Account → Sign in with Apple. It upgrades the guest account and keeps all data. Profile tab → Account → Delete my account removes the account and all its data from our server, and revokes the Apple sign-in.
 >
-> IN-APP PURCHASE: Tidecut Pro (auto-renewable, 1 year, $39.99, 3-day free trial). To open the paywall: Settings → Tidecut Pro, or try to save a second beach on the Beaches tab. "Restore Purchases" is at the bottom of the paywall and in Settings → Tidecut Pro. Terms and privacy links are on the paywall.
+> IN-APP PURCHASE: Tidecut Pro (auto-renewable, 1 year, $39.99, 3-day free trial). To open the paywall: Profile tab → See Tidecut Pro, or try to save a second beach on the Beaches tab. "Restore Purchases" is at the bottom of the paywall and on the Profile tab. Terms and privacy links are on the paywall.
 >
 > FIND SCANNER: tap Scan on the Finds tab and take or choose a photo of a coin, ring or other metal object (any coin from your pocket works). The photo is sent to our server, which identifies it with Anthropic's Claude and returns the result in about 10–20 seconds. Free accounts get 3 scans a month; Pro is unlimited.
 >
-> LOCATION is asked for only when you log a find or mark a spot. NOTIFICATIONS are asked for only when you turn on storm alerts (Pro). Settings → Storm alerts also holds great-window alert settings (minimum score, quiet hours).
+> LOCATION is asked for only when you log a find or mark a spot. NOTIFICATIONS are asked for only when you turn on storm alerts (Pro). Settings (the gear at the top left of every tab) → Storm alerts also holds great-window alert settings (minimum score, quiet hours).
 >
-> COMMUNITY FINDS (user-generated content): a find is shared only if its owner turns on "Share with the Tidecut community" when logging it (or on the find's page). Shared finds never include the exact location or notes. Pro members see shared finds near a beach in "Hunters' finds here" on a beach's page; free users see how many there are. Every shared find has a "…" menu to report it (inappropriate, spam, shows a private spot) or block its author; a reported find disappears for the reporter at once and for everyone after 3 reports. Blocked hunters can be unblocked in Settings → Community. The Terms of Use forbid objectionable content. Every report is recorded on our server and reviewed by the developer within 24 hours; users can also email Tide.cut1@gmail.com.
+> COMMUNITY FINDS (user-generated content): a find is shared only if its owner turns on "Share with the Tidecut community" when logging it (or on the find's page). Shared finds never include the exact location or notes. Pro members see shared finds near a beach in "Hunters' finds here" on a beach's page; free users see how many there are. Every shared find has a "…" menu to report it (inappropriate, spam, shows a private spot) or block its author; a reported find disappears for the reporter at once and for everyone after 3 reports. Blocked hunters can be unblocked in Profile tab → Community. The Terms of Use forbid objectionable content. Every report is recorded on our server and reviewed by the developer within 24 hours; users can also email Tide.cut1@gmail.com.
 >
 > Scores come from NOAA tide predictions and Open-Meteo marine forecasts.
 

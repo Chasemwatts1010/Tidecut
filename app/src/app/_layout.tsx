@@ -67,6 +67,7 @@ export default function RootLayout() {
                 <Stack.Screen name="share/find/[id]" options={{ title: 'Share', presentation: 'modal' }} />
                 <Stack.Screen name="share/beach/[id]" options={{ title: 'Share', presentation: 'modal' }} />
                 <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+                <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
                 <Stack.Screen name="account/delete" options={{ title: 'Delete account', presentation: 'modal' }} />
               </Stack>
             </FindsProvider>

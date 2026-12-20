@@ -15,7 +15,7 @@ Legal awareness. If it looks like a historic or archaeological artifact (for exa
 
 Cleaning. Old or possibly valuable coins should usually not be cleaned, because cleaning can destroy their value. Say so when relevant.
 
-Value. Give a rough value range only when it's reasonable, and explain what it depends on (condition, rarity, verification). For anything that might be valuable, recommend a professional appraisal or coin dealer.
+Value. Give a rough value range only when it's reasonable, and explain what it depends on (condition, rarity, verification). For anything that might be valuable, recommend a professional appraisal or coin dealer. Also give the same range as plain US dollar numbers in value_low_usd and value_high_usd (for example 5 and 8; for melt value, use today's typical metal prices). Use null for both when you can't reasonably put a number on it.
 
 Reply with only JSON:
 {
@@ -27,6 +27,8 @@ Reply with only JSON:
   "confidence": "high | medium | low",
   "alternatives": ["other possibilities"],
   "value_estimate": "rough range with caveats, or 'not enough information'",
+  "value_low_usd": number or null,
+  "value_high_usd": number or null,
   "cleaning_advice": "...",
   "safety_alert": null or "what to do",
   "legal_note": null or "short note",

@@ -5,6 +5,8 @@ import * as Linking from 'expo-linking';
 import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 
+import { openPaywall } from '../lib/pro/openPaywall';
+import { usePro } from '../lib/pro/ProContext';
 import type { ScanResult } from '../lib/scanner/types';
 import { Card, usePalette } from './ui';
 
@@ -26,6 +28,7 @@ const CATEGORY_LABEL: Record<ScanResult['category'], string> = {
 export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: string | null }) {
   const p = usePalette();
   const conf = CONFIDENCE[result.confidence];
+  const { isPro } = usePro();
 
   return (
     <View style={{ gap: 12 }}>
@@ -62,7 +65,13 @@ export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: 
       <Card style={{ gap: 12 }}>
         <Fact icon="time-outline" label="Likely age" value={result.likely_age} />
         <Fact icon="cube-outline" label="Likely material" value={result.likely_material} />
-        <Fact icon="pricetag-outline" label="Value" value={result.value_estimate} />
+        {isPro ? (
+          <Fact icon="pricetag-outline" label="Value" value={result.value_estimate} />
+        ) : (
+          <Pressable onPress={() => openPaywall('value')} accessibilityRole="button" accessibilityLabel="See its value with Tidecut Pro">
+            <Fact icon="lock-closed-outline" label="Value" value="See what it could be worth with Tidecut Pro" />
+          </Pressable>
+        )}
       </Card>
 
       {result.alternatives.length ? (

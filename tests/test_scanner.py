@@ -97,7 +97,7 @@ def test_scan_returns_result_and_quota(make):
     r = scan(client)
     assert r.status_code == 200
     body = r.json()
-    assert body["result"] == GOOD
+    assert body["result"] == {**GOOD, "value_low_usd": None, "value_high_usd": None}  # older-shape reply
     assert body["quota"]["used"] == 1 and body["quota"]["remaining"] == 2
 
 
@@ -304,3 +304,9 @@ def test_failed_pro_scan_is_refunded(make):
     r = scan(client)
     assert r.status_code == 422
     assert r.json()["detail"]["quota"] == {**r.json()["detail"]["quota"], "used": 0, "pro": True}
+
+
+def test_result_keeps_numeric_value_range():
+    from tidecut.scanner import ScanResult
+    r = ScanResult.model_validate({**GOOD, "value_low_usd": 5, "value_high_usd": 8.5})
+    assert (r.value_low_usd, r.value_high_usd) == (5, 8.5)

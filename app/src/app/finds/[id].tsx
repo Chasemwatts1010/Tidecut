@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 
+import { FindValueCard } from '../../components/FindValue';
 import { FindsMap } from '../../components/FindsMap';
 import { findSyncLabel } from '../../components/SyncBadge';
 import { Card, usePalette } from '../../components/ui';
@@ -137,6 +138,8 @@ export default function FindDetailScreen() {
             </View>
           </Card>
         ) : null}
+
+        {!isSpot ? <FindValueCard find={find} /> : null}
 
         {!isSpot ? (
           <Pressable onPress={() => router.push({ pathname: '/scan', params: { findId: find.id } })}

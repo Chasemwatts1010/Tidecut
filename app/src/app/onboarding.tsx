@@ -3,7 +3,7 @@
 //   2. Home beach: nearest first if they share their location
 //   3. How Tidecut works: the score in three bands, the tabs, and a tip picked for them
 //   4. Pro (skipped for Pro members)
-// Shown once (settings.onboarded); Settings → About → "Show the intro again" replays it.
+// Shown once (settings.onboarded); Settings (gear, top left) → About → "Show the intro again" replays it.
 // It asks for nothing up front: location only if the person taps "Use my location".
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -40,8 +40,9 @@ const C = {
 
 const TABS = [
   { icon: 'map-marker-radius', title: 'Beaches', text: 'Your beaches and their best dig times this week.' },
+  { icon: 'map', title: 'Map', text: 'Every beach on a map. Tap the coast to add your own spot.' },
   { icon: 'treasure-chest', title: 'Finds', text: 'Log what you dig up with a photo and the spot. Not sure what it is? Tap “Identify a find”.' },
-  { icon: 'cog', title: 'Settings', text: 'Units, alerts, your account, and this intro again.' },
+  { icon: 'account-circle', title: 'Profile', text: 'Your account, Tidecut Pro and your name on shared finds. Settings is the gear, top left.' },
 ] as const;
 
 export default function OnboardingScreen() {

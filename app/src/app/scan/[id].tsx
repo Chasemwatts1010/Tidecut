@@ -10,15 +10,16 @@ import { usePalette } from '../../components/ui';
 import { formatDayTime, ms } from '../../lib/forecast';
 import { useFinds } from '../../lib/finds/FindsContext';
 import type { SavedScan } from '../../lib/scanner/types';
+import { usePro } from '../../lib/pro/ProContext';
 import { loadScans } from '../../lib/storage';
 
-function summaryForNotes(s: SavedScan): string {
+function summaryForNotes(s: SavedScan, withValue: boolean): string {
   const r = s.result;
   return [
     `Scanner (${r.confidence} confidence): ${r.identification}`,
     r.likely_age !== 'unknown' ? `Age: ${r.likely_age}` : null,
     `Material: ${r.likely_material}`,
-    `Value: ${r.value_estimate}`,
+    withValue ? `Value: ${r.value_estimate}` : null,
     r.safety_alert ? `SAFETY: ${r.safety_alert}` : null,
   ].filter(Boolean).join('\n');
 }
@@ -27,6 +28,7 @@ export default function ScanResultScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = usePalette();
   const { get, update } = useFinds();
+  const { isPro } = usePro();
   const [scan, setScan] = useState<SavedScan | null | undefined>(undefined);
   const [added, setAdded] = useState(false);
 
@@ -50,7 +52,7 @@ export default function ScanResultScreen() {
 
   function addToNotes() {
     if (!find) return;
-    const summary = summaryForNotes(scan!);
+    const summary = summaryForNotes(scan!, isPro);
     update(find.id, { notes: find.notes ? `${find.notes}\n\n${summary}` : summary });
     setAdded(true);
   }

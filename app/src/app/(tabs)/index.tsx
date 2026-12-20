@@ -1,14 +1,13 @@
-// Screen 1: your beaches and their best dig times, then search and the map to find more.
-// One scrolling page, so "Your beaches" is always reachable on small phones; the map has a
-// fixed height below it. New users also see a short getting-started checklist.
+// Screen 1: your beaches and their best dig times, search to add more, and hot beaches.
+// One scrolling page. The map has its own tab. New users also see a short getting-started checklist.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { useState } from 'react';
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { FONTS, Text, TextInput } from '../../components/Text';
 
-import { BeachMap, type MapBeach } from '../../components/BeachMap';
+import type { MapBeach } from '../../components/BeachMap';
 import { BeachTile } from '../../components/BeachTile';
 import { HotBeaches } from '../../components/HotBeaches';
 import { OceanBackground } from '../../components/Ocean';
@@ -25,16 +24,12 @@ import { useBeachList } from '../../lib/useOfflineData';
 
 export default function BeachesScreen() {
   const p = usePalette();
-  const { saved, savedInfo, isSaved, settings, updateSettings } = useAppState();
+  const { saved, savedInfo, settings, updateSettings } = useAppState();
   const { finds } = useFinds();
-  const scroll = useRef<ScrollViewInstance>(null);
-  const mapY = useRef(0);
   const { isPro } = usePro();
   const toggleSaved = useSaveBeach();
   const list = useBeachList();
   const featured = list.data ?? [];
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [pending, setPending] = useState<{ latitude: number; longitude: number } | null>(null);
 
   // Search
   const [query, setQuery] = useState('');
@@ -43,12 +38,11 @@ export default function BeachesScreen() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
-  // On the map: the server's featured beaches plus beaches this user added.
+  // Names for saved beaches: the server's featured beaches plus beaches this user added.
   const mapBeaches: MapBeach[] = [
     ...featured,
     ...Object.values(savedInfo).filter((b) => !featured.some((f) => f.id === b.id)),
   ];
-  const selected = mapBeaches.find((b) => b.id === selectedId) ?? null;
   // In the order they were saved, so the free plan's beach (the first) is on top.
   const savedBeaches = saved.map((id) => mapBeaches.find((b) => b.id === id) ?? { id, name: id, latitude: 0, longitude: 0 });
 
@@ -85,13 +79,13 @@ export default function BeachesScreen() {
   const doneCount = steps.filter((st) => st.done).length;
 
   function runStep(id: 'beach' | 'forecast' | 'find') {
-    if (id === 'beach') scroll.current?.scrollTo({ y: mapY.current, animated: true });
+    if (id === 'beach') router.push('/map');
     else if (id === 'forecast' && saved[0]) open(saved[0]);
     else if (id === 'find') router.push('/finds/new');
   }
 
   return (
-    <ScrollView ref={scroll} style={{ backgroundColor: p.bg }} contentContainerStyle={styles.page}
+    <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.page}
       keyboardShouldPersistTaps="handled">
       <View style={styles.hero}>
         <OceanBackground from="#2B1E07" to="#0E3532" height={260} />
@@ -135,7 +129,7 @@ export default function BeachesScreen() {
         <View style={[styles.results, { backgroundColor: p.card, borderColor: p.border }]}>
           {searchError ? <Text style={{ color: p.errText, padding: 14 }}>{searchError}</Text> : null}
           {results && !results.length ? (
-            <Text style={{ color: p.muted, padding: 14 }}>Nothing found. Try a town name, or tap the map below.</Text>
+            <Text style={{ color: p.muted, padding: 14 }}>Nothing found. Try a town name, or find it on the Map tab.</Text>
           ) : null}
           {results?.map((r) => (
             <Pressable key={`${r.latitude},${r.longitude}`} onPress={() => { clearSearch(); addAt(r.latitude, r.longitude, r.name); }}
@@ -205,7 +199,7 @@ export default function BeachesScreen() {
             <Ionicons name="location-outline" size={32} color={p.accent} />
             <Text style={[styles.emptyTitle, { color: p.text }]}>No beaches yet</Text>
             <Text style={{ color: p.muted, textAlign: 'center' }}>
-              Search for your beach above, or pick one on the map below. Its best dig times show up here.
+              Search for your beach above, or pick one on the map. Its best dig times show up here.
             </Text>
             <Pressable onPress={() => runStep('beach')} accessibilityRole="button"
               style={[styles.bigButton, { backgroundColor: p.accent }]}>
@@ -219,65 +213,18 @@ export default function BeachesScreen() {
 
         <HotBeaches />
 
-        <View onLayout={(e) => { mapY.current = e.nativeEvent.layout.y; }}>
-          <Text style={[styles.heading, { color: p.text }]} accessibilityRole="header">Find more beaches</Text>
-          <Text style={{ color: p.muted, marginTop: 2 }}>Tap a pin to see its forecast, or tap the coast to add your own spot.</Text>
-        </View>
-      </View>
-
-      <View style={styles.map}>
-        <BeachMap
-          beaches={mapBeaches}
-          savedIds={saved}
-          selectedId={selectedId}
-          onSelect={(id) => {
-            setPending(null);
-            setSelectedId(id);
-          }}
-          pending={pending}
-          onMapPress={(latitude, longitude) => {
-            setSelectedId(null);
-            setPending({ latitude, longitude });
-          }}
-        />
-      </View>
-
-      <View style={styles.section}>
-        {pending ? (
-          <Card style={styles.selected}>
-            <Ionicons name="location" size={24} color="#e8890c" />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: p.text }]}>New spot</Text>
-              <Text style={{ color: p.muted }}>{pending.latitude.toFixed(4)}, {pending.longitude.toFixed(4)}</Text>
+        <Pressable onPress={() => router.push('/map')} accessibilityRole="button">
+          <Card style={styles.mapLink}>
+            <View style={[styles.mapIcon, { backgroundColor: 'rgba(79,209,197,0.14)' }]}>
+              <Ionicons name="map" size={22} color={p.tide} />
             </View>
-            <Pressable onPress={() => { addAt(pending.latitude, pending.longitude); setPending(null); }}
-              style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
-              <Text style={{ color: p.onAccent, fontWeight: '700' }}>Add beach here</Text>
-            </Pressable>
-            <Pressable onPress={() => setPending(null)} hitSlop={12} accessibilityLabel="Cancel">
-              <Ionicons name="close" size={22} color={p.muted} />
-            </Pressable>
-          </Card>
-        ) : selected ? (
-          <Card style={styles.selected}>
             <View style={{ flex: 1 }}>
-              <Text style={[styles.title, { color: p.text }]}>{selected.name}</Text>
-              {'noaa_station' in selected ? <Text style={{ color: p.muted }}>NOAA station {String(selected.noaa_station)}</Text> : null}
+              <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>Find more beaches on the map</Text>
+              <Text style={{ color: p.muted, fontSize: 13 }}>Tap a pin, or tap the coast to add your own spot.</Text>
             </View>
-            <Pressable
-              onPress={() => toggleSaved(selected.id, { id: selected.id, name: selected.name, latitude: selected.latitude, longitude: selected.longitude })}
-              style={[styles.button, { borderColor: p.accent, backgroundColor: isSaved(selected.id) ? p.accent : 'transparent' }]}
-              accessibilityRole="button"
-            >
-              <Text style={{ color: isSaved(selected.id) ? p.onAccent : p.accent, fontWeight: '700' }}>
-                {isSaved(selected.id) ? 'Saved' : 'Save'}
-              </Text>
-            </Pressable>
-            <Pressable onPress={() => open(selected.id)} style={[styles.button, { borderColor: p.accent }]} accessibilityRole="button">
-              <Text style={{ color: p.accent, fontWeight: '700' }}>Open</Text>
-            </Pressable>
+            <Ionicons name="chevron-forward" size={20} color={p.muted} />
           </Card>
-        ) : null}
+        </Pressable>
       </View>
     </ScrollView>
   );
@@ -304,10 +251,8 @@ const styles = StyleSheet.create({
   result: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, minHeight: 56, borderBottomWidth: StyleSheet.hairlineWidth },
   attribution: { fontSize: 11, padding: 8, textAlign: 'right' },
   section: { paddingHorizontal: 16, paddingTop: 8, gap: 12 },
-  map: { height: 300, marginTop: 12 },
-  selected: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  title: { fontSize: 17, fontWeight: '600' },
-  button: { paddingHorizontal: 16, minHeight: 44, justifyContent: 'center', borderRadius: 22, borderWidth: 1.5 },
+  mapLink: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 },
+  mapIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   heading: { fontSize: 28, fontFamily: FONTS.display, letterSpacing: 0.8, marginTop: 8 },
   checkHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   checkTitle: { fontSize: 17, fontWeight: '800' },

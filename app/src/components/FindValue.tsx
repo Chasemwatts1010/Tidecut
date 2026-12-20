@@ -1,0 +1,123 @@
+// What finds could be worth (Tidecut Pro). Values come from each find's latest scan
+// ("Identify this find"). Free users see a locked teaser that opens the paywall.
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import type { Find } from '../lib/finds/types';
+import { openPaywall } from '../lib/pro/openPaywall';
+import { usePro } from '../lib/pro/ProContext';
+import { useScans } from '../lib/useScans';
+import { collectionValue, findValue, formatRange, latestScanByFind } from '../lib/valuation';
+import { FONTS, Text } from './Text';
+import { Card, usePalette } from './ui';
+
+const GREEN = '#7BD88F';
+
+/** One find's estimated value, on its page. */
+export function FindValueCard({ find }: { find: Find }) {
+  const p = usePalette();
+  const { isPro } = usePro();
+  const scans = useScans();
+  const value = findValue(find.id, latestScanByFind(scans));
+  const identify = () => router.push({ pathname: '/scan', params: { findId: find.id } });
+
+  if (!isPro) {
+    return (
+      <Pressable onPress={() => openPaywall('value')} accessibilityRole="button" accessibilityLabel="See what this find could be worth with Tidecut Pro">
+        <Card style={styles.row}>
+          <View style={[styles.icon, { backgroundColor: 'rgba(123,216,143,0.14)' }]}>
+            <Ionicons name="cash-outline" size={22} color={GREEN} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>What could it be worth?</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>See an estimated value for every find with Pro.</Text>
+          </View>
+          <Ionicons name="lock-closed" size={18} color={p.accent} />
+        </Card>
+      </Pressable>
+    );
+  }
+
+  if (!value) {
+    return (
+      <Pressable onPress={identify} accessibilityRole="button">
+        <Card style={styles.row}>
+          <View style={[styles.icon, { backgroundColor: 'rgba(123,216,143,0.14)' }]}>
+            <Ionicons name="cash-outline" size={22} color={GREEN} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>Estimated value</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>Identify this find to see what it could be worth.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={p.muted} />
+        </Card>
+      </Pressable>
+    );
+  }
+
+  return (
+    <Card style={styles.row}>
+      <View style={[styles.icon, { backgroundColor: 'rgba(123,216,143,0.14)' }]}>
+        <Ionicons name="cash" size={22} color={GREEN} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ color: p.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1 }}>ESTIMATED VALUE</Text>
+        <Text style={styles.big}>{value.high === 0 ? 'Not much' : formatRange(value)}</Text>
+        <Text style={{ color: p.muted, fontSize: 12 }}>From your scan. Condition and a real appraisal decide the true price.</Text>
+      </View>
+    </Card>
+  );
+}
+
+/** The whole collection's estimated value, on the Finds tab. */
+export function CollectionValueCard({ finds }: { finds: readonly Find[] }) {
+  const p = usePalette();
+  const { isPro } = usePro();
+  const scans = useScans();
+  const v = collectionValue(finds, scans);
+  if (v.total === 0) return null;
+
+  if (!isPro) {
+    return (
+      <Pressable onPress={() => openPaywall('value')} accessibilityRole="button"
+        accessibilityLabel="See what your finds could be worth with Tidecut Pro">
+        <Card style={[styles.row, { borderColor: 'rgba(123,216,143,0.35)' }]}>
+          <View style={[styles.icon, { backgroundColor: 'rgba(123,216,143,0.14)' }]}>
+            <Ionicons name="cash-outline" size={22} color={GREEN} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>What are your finds worth?</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>
+              {v.total === 1 ? 'See your find’s estimated value' : `See the estimated value of your ${v.total} finds`} with Pro.
+            </Text>
+          </View>
+          <Ionicons name="lock-closed" size={18} color={p.accent} />
+        </Card>
+      </Pressable>
+    );
+  }
+
+  return (
+    <Card style={[styles.collection, { borderColor: 'rgba(123,216,143,0.35)' }]}>
+      <View style={styles.row}>
+        <Ionicons name="cash" size={20} color={GREEN} />
+        <Text style={{ color: p.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1, flex: 1 }}>YOUR COLLECTION COULD BE WORTH</Text>
+      </View>
+      <Text style={styles.big}>{v.valued ? formatRange(v) : '—'}</Text>
+      <Text style={{ color: p.muted, fontSize: 13 }}>
+        {v.valued === v.total
+          ? `Based on all ${v.total} identified ${v.total === 1 ? 'find' : 'finds'}.`
+          : `${v.valued} of ${v.total} finds valued. Tap a find, then “Identify this find” to add the rest.`}
+      </Text>
+    </Card>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  icon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  big: { color: GREEN, fontFamily: FONTS.display, fontSize: 34, lineHeight: 38, letterSpacing: 0.5 },
+  collection: { gap: 2, borderWidth: 1 },
+});
