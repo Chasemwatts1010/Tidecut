@@ -28,7 +28,7 @@ appId: app.tidecut
     text: "Open"
     optional: true
 - extendedWaitUntil:
-    visible: "Save find"
+    visible: "What did you find\\?"
     timeout: 60000
 - tapOn: "Choose"
 - waitForAnimationToEnd:
@@ -52,7 +52,7 @@ appId: app.tidecut
 - hideKeyboard
 - tapOn: "Coin"
 - takeScreenshot: shots/21-form
-- tapOn: "Save find"
+- tapOn: "Save"
 - waitForAnimationToEnd:
     timeout: 5000
 - takeScreenshot: shots/22-after-save
