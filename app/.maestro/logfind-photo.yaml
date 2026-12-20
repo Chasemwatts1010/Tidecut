@@ -1,0 +1,93 @@
+# Reproduces "log a find, then the app won't open": onboard, log a find, reopen the app.
+# Same as logfind.yaml, with a photo chosen from the library (the simulator has no camera).
+appId: app.tidecut
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: deny
+      location: allow
+      photos: allow
+- setLocation:
+    latitude: 27.6386
+    longitude: -80.3561
+- extendedWaitUntil:
+    visible: "Welcome to Tidecut"
+    timeout: 90000
+- tapOn: "Your first name"
+- inputText: "Sam"
+- hideKeyboard
+- tapOn: "Coins"
+- tapOn: "Just starting"
+- tapOn: ".*Nice to meet you.*"
+- extendedWaitUntil:
+    visible: ".*Where do you hunt most.*"
+    timeout: 20000
+- scrollUntilVisible:
+    element:
+      text: ".*Vero Beach, FL.*"
+    direction: DOWN
+    timeout: 60000
+- tapOn: ".*Vero Beach, FL.*"
+- tapOn: ".*Save Vero Beach.*"
+- extendedWaitUntil:
+    visible: "How Tidecut works"
+    timeout: 20000
+- tapOn: "Got it"
+- tapOn: ".*Start with Free.*"
+- extendedWaitUntil:
+    visible: "Where are we hunting?"
+    timeout: 30000
+- takeScreenshot: shots/20-home-before
+- openLink: tidecut://finds/new
+- tapOn:
+    text: "Open"
+    optional: true
+- extendedWaitUntil:
+    visible: "Save find"
+    timeout: 60000
+- tapOn: "Choose"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: shots/20b-picker
+- tapOn:
+    point: "17%,22%"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 8000
+- tapOn:
+    text: "Add"
+    optional: true
+- tapOn:
+    text: "Done"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn: "e.g. 1964 silver dime"
+- inputText: "Test dime"
+- hideKeyboard
+- tapOn: "Coin"
+- takeScreenshot: shots/21-form
+- tapOn: "Save find"
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: shots/22-after-save
+- tapOn:
+    text: "Not now"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: shots/23-after-prompt
+- openLink: tidecut://finds
+- tapOn:
+    text: "Open"
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: shots/24-finds-tab
+- stopApp
+- launchApp
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: shots/25-relaunch
+- assertVisible: "Where are we hunting?"

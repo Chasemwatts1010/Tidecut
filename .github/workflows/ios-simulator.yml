@@ -97,6 +97,9 @@ jobs:
           xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 \
             --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           xcrun simctl install "$UDID" "$APP_PATH"
+          # A big camera-sized JPEG in the photo library, for flows that attach a photo.
+          sips -s format jpeg -z 3024 4032 app/assets/splash-icon.png --out "$RUNNER_TEMP/photo.jpg" > /dev/null \
+            && xcrun simctl addmedia "$UDID" "$RUNNER_TEMP/photo.jpg" || echo "no test photo"
 
       - name: Walk through the screens
         working-directory: app
