@@ -15,6 +15,7 @@ import { ActivityIndicator, Image, Platform, Pressable, ScrollView, StyleSheet, 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FONTS, Text, TextInput } from '../components/Text';
 
+import { SceneBanner } from '../components/BeachScene';
 import { OCEAN, OceanBackground } from '../components/Ocean';
 import { ScoreBadge } from '../components/ui';
 import { useAppState } from '../lib/AppState';
@@ -145,7 +146,9 @@ export default function OnboardingScreen() {
       <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {page === 0 ? (
           <>
-            <Image source={ICON} style={styles.icon} accessibilityIgnoresInvertColors />
+            <SceneBanner mood="day" height={190} style={{ marginBottom: 6 }}>
+              <Image source={ICON} style={[styles.icon, { marginBottom: 40 }]} accessibilityIgnoresInvertColors />
+            </SceneBanner>
             <Text style={styles.title} accessibilityRole="header">Welcome to Tidecut</Text>
             <Text style={styles.body}>
               We’ll tell you the best time to hunt your beach. Three quick questions so it fits you. All optional.

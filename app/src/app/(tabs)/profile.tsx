@@ -8,7 +8,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } fro
 
 import { AccountCard } from '../../components/AccountCard';
 import { CommunityCard } from '../../components/CommunityCard';
-import { OceanBackground } from '../../components/Ocean';
+import { BeachScene } from '../../components/BeachScene';
 import { FONTS, Text, TextInput } from '../../components/Text';
 import { Card, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
@@ -56,7 +56,7 @@ export default function ProfileScreen() {
   return (
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
       <View style={styles.hero}>
-        <OceanBackground from="#2B1E07" to="#0E3532" height={240} />
+        <BeachScene mood="sunset" height={340} leftPalm={0.42} rightPalm={0.42} sky={false} />
         <View style={styles.heroRow}>
           <View style={[styles.avatar, { borderColor: p.accent }]}>
             {name ? <Text style={styles.initial}>{name[0].toUpperCase()}</Text> : <Ionicons name="person" size={34} color={p.accent} />}
@@ -151,7 +151,7 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   page: { paddingBottom: 40 },
-  hero: { overflow: 'hidden', paddingHorizontal: 16, paddingTop: 22, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  hero: { overflow: 'hidden', paddingHorizontal: 16, paddingTop: 22, paddingBottom: 72, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
   heroRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   avatar: { width: 72, height: 72, borderRadius: 36, borderWidth: 2.5, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.3)' },
   initial: { color: '#F2B33D', fontSize: 40, fontFamily: FONTS.display, lineHeight: 44 },

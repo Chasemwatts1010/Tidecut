@@ -9,6 +9,7 @@ import { useAppState } from '../lib/AppState';
 import { bestWindow, dayName, daylightSpans, formatTime, ms, shortDate, whenLabel } from '../lib/forecast';
 import { useBeachSnapshot } from '../lib/useOfflineData';
 import { zoneLabel } from '../lib/zone';
+import { PalmCorner } from './BeachScene';
 import { OCEAN, OceanPanel, scoreGradient } from './Ocean';
 import { ScoreBadge, scoreNeon, scoreTier, useNow } from './ui';
 
@@ -32,6 +33,7 @@ export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
   return (
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${name}`}>
       <OceanPanel from={g.from} to={g.to} style={styles.tile}>
+        <PalmCorner opacity={0.4} />
         <View style={styles.top}>
           <Text style={styles.name} numberOfLines={1}>{s?.detail.beach.name ?? name}</Text>
           <Pressable onPress={onRemove} hitSlop={12} accessibilityLabel={`Remove ${name}`}>

@@ -13,6 +13,7 @@ import { Card, usePalette } from '../../components/ui';
 import { categoryIcon, categoryLabel } from '../../lib/community';
 import { useAppState } from '../../lib/AppState';
 import { formatDayTime, ms } from '../../lib/forecast';
+import { SceneBanner } from '../../components/BeachScene';
 import { CollectionValueCard } from '../../components/FindValue';
 import { newFindId, useFinds } from '../../lib/finds/FindsContext';
 import { formatAccuracy, formatDepth, nearestBeach } from '../../lib/finds/geo';
@@ -118,9 +119,15 @@ export default function FindsScreen() {
           </View>
         }
         ListEmptyComponent={
-          <Text style={{ color: p.muted, textAlign: 'center', marginTop: 12 }}>
-            {finds.length ? 'Nothing here.' : 'Your finds and marked spots will show up here, even without signal.'}
-          </Text>
+          finds.length ? (
+            <Text style={{ color: p.muted, textAlign: 'center', marginTop: 12 }}>Nothing here.</Text>
+          ) : (
+            <View style={{ gap: 10, marginTop: 4 }}>
+              <SceneBanner mood="day" height={150} />
+              <Text style={{ color: p.text, textAlign: 'center', fontWeight: '800', fontSize: 17 }}>Your treasure chest is empty</Text>
+              <Text style={{ color: p.muted, textAlign: 'center' }}>Tap “Log a find” when you dig something up. Finds and spots save here, even without signal.</Text>
+            </View>
+          )
         }
         renderItem={({ item }) => (
           <FindRow find={item} beach={beachName(item.beachId)} units={settings.units} onPress={() => open(item.id)} />

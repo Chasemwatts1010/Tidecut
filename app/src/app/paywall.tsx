@@ -8,7 +8,8 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 
-import { OCEAN, OceanPanel } from '../components/Ocean';
+import { BeachScene } from '../components/BeachScene';
+import { OCEAN } from '../components/Ocean';
 import { Card, usePalette } from '../components/ui';
 import { PRIVACY_URL, TERMS_URL } from '../lib/pro/config';
 import {
@@ -77,11 +78,12 @@ export default function PaywallScreen() {
         }}
       />
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
-        <OceanPanel from={OCEAN.deep} to={OCEAN.teal} style={styles.hero}>
+        <View style={styles.hero}>
+          <BeachScene mood="sunset" height={330} leftPalm={0.55} rightPalm={0.55} sky={false} />
           <Image source={APP_ICON} style={styles.appIcon} />
           <Text style={[styles.kicker, { color: OCEAN.sand }]}>TIDECUT PRO</Text>
-          <Text style={[styles.headline, { color: '#fff' }]}>{PAYWALL_HEADLINE[reason]}</Text>
-        </OceanPanel>
+          <Text style={[styles.headline, styles.heroShadow, { color: '#fff' }]}>{PAYWALL_HEADLINE[reason]}</Text>
+        </View>
 
         {pro.isPro ? (
           <Card style={{ gap: 10 }}>
@@ -182,7 +184,8 @@ export default function PaywallScreen() {
 
 const styles = StyleSheet.create({
   content: { padding: 20, gap: 16, paddingBottom: 48 },
-  hero: { alignItems: 'center', gap: 8, marginBottom: 4, paddingVertical: 28 },
+  hero: { alignItems: 'center', gap: 8, marginBottom: 4, paddingTop: 28, paddingBottom: 96, paddingHorizontal: 20, borderRadius: 24, overflow: 'hidden' },
+  heroShadow: { textShadowColor: 'rgba(0,0,0,0.4)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 8 },
   appIcon: { width: 76, height: 76, borderRadius: 18, marginBottom: 6 },
   badge: { width: 64, height: 64, borderRadius: 18, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   kicker: { fontSize: 13, fontWeight: '800', letterSpacing: 1.2 },

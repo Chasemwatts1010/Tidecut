@@ -18,6 +18,7 @@ import { lowTideOffset } from '../lib/insights';
 import { openPaywall } from '../lib/pro/openPaywall';
 import { usePro } from '../lib/pro/ProContext';
 import { FONTS, Text } from './Text';
+import { SceneBanner } from './BeachScene';
 import { Card, ScoreBadge, scoreNeon, useNow, usePalette } from './ui';
 
 const SHOW_FIRST = 5;
@@ -149,7 +150,9 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
       <View style={{ gap: 10 }}>
         {header}
         <Card style={styles.emptyCard}>
-          <MaterialCommunityIcons name="treasure-chest" size={30} color={p.accent} />
+          <View style={{ width: 70, height: 70, borderRadius: 14, overflow: 'hidden' }}>
+            <SceneBanner mood="sunset" height={70} leftPalm={0.5} rightPalm={0} style={{ borderRadius: 14 }} />
+          </View>
           <View style={{ flex: 1, gap: 2 }}>
             <Text style={{ color: p.text, fontWeight: '800' }}>No shared finds here yet</Text>
             <Text style={{ color: p.muted, fontSize: 13, lineHeight: 18 }}>

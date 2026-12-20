@@ -10,7 +10,7 @@ import { FONTS, Text, TextInput } from '../../components/Text';
 import type { MapBeach } from '../../components/BeachMap';
 import { BeachTile } from '../../components/BeachTile';
 import { HotBeaches } from '../../components/HotBeaches';
-import { OceanBackground } from '../../components/Ocean';
+import { BeachScene, SceneBanner, moodForHour } from '../../components/BeachScene';
 import { Card, FreshnessBar, usePalette } from '../../components/ui';
 import { ApiError, searchPlaces } from '../../lib/api';
 import { useAppState } from '../../lib/AppState';
@@ -88,7 +88,7 @@ export default function BeachesScreen() {
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.page}
       keyboardShouldPersistTaps="handled">
       <View style={styles.hero}>
-        <OceanBackground from="#2B1E07" to="#0E3532" height={260} />
+        <BeachScene mood={moodForHour(new Date().getHours())} height={380} leftPalm={0.42} rightPalm={0.86} />
         <Text style={styles.hello}>{greeting(new Date().getHours(), settings.name).toUpperCase()}</Text>
         <Text style={styles.ask} accessibilityRole="header">Where are we hunting?</Text>
         <View style={styles.searchBar}>
@@ -196,7 +196,7 @@ export default function BeachesScreen() {
           ))
         ) : (
           <Card style={styles.empty}>
-            <Ionicons name="location-outline" size={32} color={p.accent} />
+            <SceneBanner mood="day" height={130} style={{ alignSelf: 'stretch' }} />
             <Text style={[styles.emptyTitle, { color: p.text }]}>No beaches yet</Text>
             <Text style={{ color: p.muted, textAlign: 'center' }}>
               Search for your beach above, or pick one on the map. Its best dig times show up here.
@@ -232,9 +232,9 @@ export default function BeachesScreen() {
 
 const styles = StyleSheet.create({
   page: { paddingBottom: 40 },
-  hero: { overflow: 'hidden', paddingHorizontal: 16, paddingTop: 22, paddingBottom: 18, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
-  hello: { color: '#F2B33D', fontSize: 15, fontWeight: '900', letterSpacing: 1.4 },
-  ask: { color: '#FFF8EB', fontSize: 44, lineHeight: 46, fontFamily: FONTS.display, letterSpacing: 0.6, marginTop: 4 },
+  hero: { overflow: 'hidden', paddingHorizontal: 16, paddingTop: 22, paddingBottom: 74, borderBottomLeftRadius: 28, borderBottomRightRadius: 28 },
+  hello: { color: '#F2B33D', fontSize: 15, fontWeight: '900', letterSpacing: 1.4, textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
+  ask: { color: '#FFF8EB', fontSize: 44, lineHeight: 46, fontFamily: FONTS.display, letterSpacing: 0.6, marginTop: 4, textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   searchBar: {
     flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, paddingHorizontal: 14, borderRadius: 16,
     borderWidth: 1, borderColor: 'rgba(255,248,235,0.22)', backgroundColor: 'rgba(0,0,0,0.28)', minHeight: 52,
@@ -242,8 +242,8 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, fontSize: 17, paddingVertical: 12, color: '#FFF8EB' },
   stats: { flexDirection: 'row', alignItems: 'center', marginTop: 16, gap: 18 },
   stat: { alignItems: 'flex-start' },
-  statNum: { color: '#FFF8EB', fontSize: 32, lineHeight: 34, fontFamily: FONTS.display },
-  statLabel: { color: 'rgba(255,248,235,0.7)', fontSize: 11, fontWeight: '900', letterSpacing: 1.2 },
+  statNum: { color: '#FFF8EB', fontSize: 32, lineHeight: 34, fontFamily: FONTS.display, textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
+  statLabel: { color: 'rgba(255,248,235,0.9)', fontSize: 11, fontWeight: '900', letterSpacing: 1.2, textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 6 },
   statDivider: { width: 1, height: 34, backgroundColor: 'rgba(255,248,235,0.2)' },
   headRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 14, minHeight: 40, borderRadius: 20, borderWidth: 1.5, marginBottom: 2 },
