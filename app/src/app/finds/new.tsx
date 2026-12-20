@@ -29,7 +29,7 @@ interface PickedPhoto {
 export default function NewFindScreen() {
   const p = usePalette();
   const { settings, saved, updateSettings } = useAppState();
-  const { add } = useFinds();
+  const { add, update } = useFinds();
   const beaches = useKnownBeaches();
 
   const [id] = useState(newFindId);
@@ -108,6 +108,15 @@ export default function NewFindScreen() {
   const depthValue = parseDepth(depth, settings.units);
   const depthInvalid = depthValue === 'invalid';
 
+  // The community feed only fills up if people share, so ask once after a private save.
+  function askToShare(findId: string) {
+    Alert.alert('Share this find?', 'Other hunters at this beach would see the photo, what it is and the conditions. Never your exact spot or your notes.', [
+      { text: 'Don’t ask again', style: 'cancel', onPress: () => updateSettings({ noSharePrompt: true }) },
+      { text: 'Not now' },
+      { text: 'Share', onPress: () => { update(findId, { shared: true }); updateSettings({ shareFinds: true }); } },
+    ]);
+  }
+
   async function save() {
     if (!pos || depthInvalid) return;
     setSaving(true);
@@ -131,6 +140,7 @@ export default function NewFindScreen() {
       });
       if (shared !== !!settings.shareFinds) updateSettings({ shareFinds: shared });
       router.back();
+      if (!shared && !settings.noSharePrompt) askToShare(id);
     } catch (e) {
       Alert.alert('Couldn’t save the find', e instanceof Error ? e.message : String(e));
       setSaving(false);

@@ -19,9 +19,14 @@ export function categoryIcon(c: FindCategory | null | undefined): string {
   return CATEGORIES.find((x) => x.id === c)?.icon ?? 'treasure-chest';
 }
 
+/** "beach": shared within a few miles. "area": the beach was quiet, so the server widened the search. */
+export type CommunityScope = 'beach' | 'area';
+
 export interface CommunitySummary {
   beach_id: string;
   days: number;
+  scope?: CommunityScope; // missing from older servers: treat as "beach"
+  radius_mi?: number;
   count: number;
   hunters: number;
   categories: Record<FindCategory, number>;
@@ -40,8 +45,18 @@ export interface CommunityFind {
   depth_in: number | null;
   detector_reading: string | null;
   has_photo: boolean;
+  miles_away?: number | null; // set only for finds well outside the beach's own few miles
   conditions: { score: number | null; tide_ft: number | null; surf_ft: number | null;
     surf_peak_ft: number | null; hours_from_low: number | null } | null;
+}
+
+/** Where the counted finds came from, for headings: "near here" or "within 25 miles". */
+export function scopePlace(s: Pick<CommunitySummary, 'scope' | 'radius_mi'> | null | undefined): string {
+  return s?.scope === 'area' ? `within ${Math.round(s.radius_mi ?? 25)} miles` : 'near here';
+}
+
+export function milesAwayLabel(miles: number | null | undefined): string | null {
+  return miles == null ? null : `${miles} mi away`;
 }
 
 export interface HotBeach { beach_id: string; name: string; count: number; last_found_at: string }

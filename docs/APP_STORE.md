@@ -139,8 +139,12 @@ In **App Store Connect** (appstoreconnect.apple.com):
 8. Create a **Sandbox tester** (Users and Access → Sandbox) and test buying, the trial and Restore on a TestFlight build before you submit.
 9. **Submit for Review.**
 
+**Testing Pro without paying:** in the app, open Settings (gear, top left) → About → **Copy my account ID**. In RevenueCat, open **Customers**, search for that ID, and use **Grant entitlement** to give it `pro`. The app picks it up the next time it opens. This needs the `REVENUECAT_IOS_KEY` GitHub secret, or RevenueCat isn't set up in the build at all.
+
 Before submitting, check that the server is up and has its secrets set (see `DEPLOY.md`): the review team will scan a find, and the scan needs `TIDECUT_ANTHROPIC_API_KEY` on Render.
 
 ## Moderating community finds
 
-Apple requires apps with shared content to act on reports within 24 hours (guideline 1.2), and the Terms of Use promise it. Each report writes a line like `community find … reported (spam); 2 report(s)` to the server log. In Render, open **tidecut-api → Logs** and search for `reported` once a day. A find with 3 reports is hidden automatically. To remove a find yourself, open Render's database shell and run `UPDATE finds SET hidden=1 WHERE id='<find id>';`.
+Apple requires apps with shared content to act on reports within 24 hours (guideline 1.2), and the Terms of Use promise it. Each report writes a line like `community find … reported (spam); 2 report(s)` to the server log. In Render, open **tidecut-api → Logs** and search for `reported` once a day. A find with 3 reports is hidden automatically.
+
+**Launch with an empty feed:** while a beach has fewer than 3 shared finds in the last 30 days, its section shows finds from within 25 miles over the last 90 days instead, labelled "nearby", with each find's distance. After saving a private find, the app asks once whether to share it (with "Don't ask again"). Don't seed fake finds: App Review rejects made-up content (guideline 2.3). To remove a find yourself, open Render's database shell and run `UPDATE finds SET hidden=1 WHERE id='<find id>';`.

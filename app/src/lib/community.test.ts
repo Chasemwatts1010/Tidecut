@@ -1,4 +1,4 @@
-import { agoLabel, categoryIcon, categoryLabel, categorySummary, isProRequired } from './community';
+import { agoLabel, categoryIcon, categoryLabel, categorySummary, isProRequired, milesAwayLabel, scopePlace } from './community';
 import { ApiError } from './api';
 
 describe('community helpers', () => {
@@ -28,5 +28,19 @@ describe('community helpers', () => {
     expect(isProRequired(new ApiError('Pro', false, 403))).toBe(true);
     expect(isProRequired(new ApiError('Nope', false, 500))).toBe(false);
     expect(isProRequired(new Error('x'))).toBe(false);
+  });
+});
+
+describe('wider-area fallback wording', () => {
+  test('says where the finds came from', () => {
+    expect(scopePlace({ scope: 'beach', radius_mi: 3 })).toBe('near here');
+    expect(scopePlace({ scope: 'area', radius_mi: 25 })).toBe('within 25 miles');
+    expect(scopePlace({})).toBe('near here'); // older servers send no scope
+    expect(scopePlace(null)).toBe('near here');
+  });
+  test('distance only for far finds', () => {
+    expect(milesAwayLabel(12)).toBe('12 mi away');
+    expect(milesAwayLabel(null)).toBeNull();
+    expect(milesAwayLabel(undefined)).toBeNull();
   });
 });

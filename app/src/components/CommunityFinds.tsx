@@ -1,4 +1,5 @@
 // "Hunters' finds here": what other Tidecut hunters shared near this beach in the last 30 days.
+// A quiet beach falls back to the wider area (25 miles, 90 days) so early users still see something.
 // Pro sees the finds (photo, what it was, the conditions); free users see how many, and a teaser.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -10,7 +11,7 @@ import { useAppState } from '../lib/AppState';
 import { useAuth } from '../lib/account/AuthContext';
 import {
   agoLabel, blockAuthor, categoryIcon, categoryLabel, categorySummary, communityPhotoSource, getCommunityFinds,
-  getCommunitySummary, isProRequired, reportCommunityFind, type CommunityFind, type CommunitySummary,
+  getCommunitySummary, isProRequired, milesAwayLabel, scopePlace, reportCommunityFind, type CommunityFind, type CommunitySummary,
 } from '../lib/community';
 import { formatDepth } from '../lib/finds/geo';
 import { formatHeight } from '../lib/forecast';
@@ -110,9 +111,11 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
   if (!token) return null;
 
   const count = summary?.count ?? 0;
+  const area = summary?.scope === 'area';
+  const place = scopePlace(summary);
   const header = (
     <View style={styles.headRow}>
-      <Text style={[styles.h2, { color: p.text }]}>Hunters’ finds here</Text>
+      <Text style={[styles.h2, { color: p.text }]}>{area ? 'Hunters’ finds nearby' : 'Hunters’ finds here'}</Text>
       {count > 0 ? (
         <View style={[styles.countPill, { backgroundColor: p.accent }]}>
           <Text style={{ color: p.onAccent, fontWeight: '900', fontSize: 12 }}>{count}</Text>
@@ -171,7 +174,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
       <View style={{ gap: 10 }}>
         {header}
         <Pressable onPress={() => openPaywall('community')} accessibilityRole="button"
-          accessibilityLabel={`${count} finds shared near here. Unlock with Tidecut Pro`}>
+          accessibilityLabel={`${count} finds shared ${place}. Unlock with Tidecut Pro`}>
           <Card style={{ gap: 12, borderColor: p.accent }}>
             {[0, 1, 2].slice(0, Math.min(3, count)).map((i) => (
               <View key={i} style={[styles.ghostRow, { opacity: 0.55 - i * 0.15 }]}>
@@ -187,7 +190,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
             ))}
             <View style={{ gap: 4 }}>
               <Text style={{ color: p.text, fontWeight: '900', fontSize: 17 }}>
-                {count === 1 ? '1 find' : `${count} finds`} shared near here in the last {summary?.days ?? 30} days
+                {count === 1 ? '1 find' : `${count} finds`} shared {place} in the last {summary?.days ?? 30} days
               </Text>
               {kinds ? <Text style={{ color: p.muted }}>{kinds}{summary && summary.hunters > 1 ? ` · by ${summary.hunters} hunters` : ''}</Text> : null}
               {summary?.avg_score != null ? (
@@ -211,7 +214,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
       {header}
       {summary ? (
         <Text style={{ color: p.muted, fontSize: 13 }}>
-          {categorySummary(summary.categories)} in the last {summary.days} days
+          {categorySummary(summary.categories)} {area ? `${place} ` : ''}in the last {summary.days} days
           {summary.avg_score != null ? ` · average score ${summary.avg_score}` : ''}
         </Text>
       ) : null}
@@ -241,7 +244,9 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
         </Pressable>
       </Modal>
       <Text style={{ color: p.muted, fontSize: 12 }}>
-        Shared by hunters within a few miles. Times are rounded and exact spots are never shown.
+        {area
+          ? 'This beach is quiet lately, so these are from beaches nearby. Times are rounded and exact spots are never shown.'
+          : 'Shared by hunters within a few miles. Times are rounded and exact spots are never shown.'}
       </Text>
     </View>
   );
@@ -275,7 +280,7 @@ function CommunityFindCard({ find: f, now, token, url, units, onMore, onOpenPhot
           {f.title || categoryLabel(f.category)}
         </Text>
         <Text style={{ color: p.muted, fontSize: 13 }} numberOfLines={1}>
-          {f.mine ? 'You' : f.author_name} · {agoLabel(f.found_at, now)}
+          {[milesAwayLabel(f.miles_away), f.mine ? 'You' : f.author_name, agoLabel(f.found_at, now)].filter(Boolean).join(' · ')}
         </Text>
         {details ? <Text style={{ color: p.muted, fontSize: 12 }} numberOfLines={1}>{details}</Text> : null}
         {f.detector_reading ? (

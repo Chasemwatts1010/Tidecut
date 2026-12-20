@@ -5,19 +5,21 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, Share, StyleSheet, Switch, View } from 'react-native';
 import { Text, TextInput } from '../components/Text';
 
 import { StormAlertsCard } from '../components/StormAlertsCard';
 import { Card, usePalette } from '../components/ui';
 import { checkServer, normalizeBaseUrl } from '../lib/api';
 import { useAppState } from '../lib/AppState';
+import { useAuth } from '../lib/account/AuthContext';
 import { DEFAULT_SERVER_URL, clearDownloads } from '../lib/storage';
 import { PRIVACY_URL, TERMS_URL } from '../lib/pro/config';
 
 export default function SettingsScreen() {
   const p = usePalette();
   const { settings, updateSettings } = useAppState();
+  const { user } = useAuth();
   const [url, setUrl] = useState(settings.backendUrl);
   const [check, setCheck] = useState<{ ok: boolean; text: string } | null>(null);
   const [checking, setChecking] = useState(false);
@@ -140,6 +142,18 @@ export default function SettingsScreen() {
             <Ionicons name="open-outline" size={18} color={p.muted} />
           </Pressable>
         ))}
+        {user ? (
+          <Pressable onPress={() => Share.share({ message: user.id })} accessibilityRole="button"
+            accessibilityLabel="Copy my account ID"
+            style={[styles.aboutRow, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: p.border, alignItems: 'flex-start' }]}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={[styles.label, { color: p.text }]}>Copy my account ID</Text>
+              <Text selectable style={{ color: p.muted, fontSize: 12 }}>{user.id}</Text>
+              <Text style={{ color: p.muted, fontSize: 12 }}>For support, or to look yourself up in RevenueCat.</Text>
+            </View>
+            <Ionicons name="copy-outline" size={18} color={p.muted} />
+          </Pressable>
+        ) : null}
         <Text style={{ color: p.muted, fontSize: 12, paddingVertical: 10 }}>
           Scores and identifications are estimates and can’t promise finds. Always follow local detecting rules.
         </Text>

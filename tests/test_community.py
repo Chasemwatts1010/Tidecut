@@ -166,3 +166,31 @@ def test_account_deletion_removes_community_data(client):
     client.put("/community/profile", json={"display_name": "Sam"}, headers=h(client, ALICE))
     assert client.delete("/me", headers=h(client, ALICE)).status_code == 200
     assert client.get("/community/beaches/vero/summary", headers=h(client, BOB)).json()["count"] == 0
+
+
+def _recent(days_ago=1):
+    from datetime import datetime, timedelta, timezone
+    return (datetime.now(timezone.utc) - timedelta(days=days_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def test_quiet_beach_shows_the_wider_area(client):
+    t = _recent()
+    share(client, found_at=t, updated_at=t)                                   # at the beach
+    share(client, user=CARL, lat=27.86, lon=-80.45, found_at=t, updated_at=t)  # ~16 mi up the coast
+    share(client, user=CARL, lat=27.86, lon=-80.45, found_at=_recent(120), updated_at=t)  # too old
+    share(client, user=CARL, lat=28.30, lon=-80.60, found_at=t, updated_at=t)  # ~48 mi: too far
+    s = client.get("/community/beaches/vero/summary", headers=h(client, CARL)).json()
+    assert (s["scope"], s["radius_mi"], s["days"], s["count"]) == ("area", 25.0, 90, 2)
+    feed = client.get("/community/beaches/vero/finds", headers=h(client, BOB)).json()
+    assert feed["scope"] == "area"
+    miles = sorted((f["miles_away"] is None, f["miles_away"]) for f in feed["finds"])
+    assert miles[0][1] in range(14, 19) and miles[1] == (True, None)  # the close one never says how close
+
+
+def test_busy_beach_stays_local(client):
+    t = _recent()
+    for _ in range(3):
+        share(client, found_at=t, updated_at=t)
+    share(client, user=CARL, lat=27.86, lon=-80.45, found_at=t, updated_at=t)
+    s = client.get("/community/beaches/vero/summary", headers=h(client, CARL)).json()
+    assert (s["scope"], s["count"], s["days"]) == ("beach", 3, 30)

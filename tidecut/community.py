@@ -1,7 +1,9 @@
 """Community finds: what other hunters dug up at a beach, for Tidecut Pro members.
 
 Sharing is opt-in for each find (finds.shared, set from the phone). A shared find shows
-at every beach within COMMUNITY_RADIUS_MI of where it was made, with:
+at every beach within COMMUNITY_RADIUS_MI of where it was made (last RECENT_DAYS days). While a
+beach has fewer than AREA_MIN finds that close, it shows the wider area instead (AREA_RADIUS_MI,
+AREA_DAYS), so early hunters see something before their own beach fills up. Each find has:
   - what it was (category and a short title), when (to the hour), depth and detector reading
   - the conditions it came at (dig score, tide height, surf; see insights.py)
   - its photo, if it has one
@@ -37,6 +39,9 @@ log = logging.getLogger("tidecut.community")
 
 COMMUNITY_RADIUS_MI = 3.0
 RECENT_DAYS = 30
+AREA_MIN = 3
+AREA_RADIUS_MI = 25.0
+AREA_DAYS = 90
 FEED_LIMIT = 50
 REPORT_HIDE_COUNT = 3
 DEFAULT_NAME = "A Tidecut hunter"
@@ -101,9 +106,9 @@ def create_community_router(db: Database, require_user, pro, photos: PhotoStore)
                 "SELECT blocked_key FROM community_blocks WHERE user_id=?", (viewer,))}
         return reported, blocked
 
-    def shared_near(b: dict, since: str | None, viewer: str | None) -> list[dict]:
-        """Shared, visible finds within the radius of beach b, newest first."""
-        dlat = COMMUNITY_RADIUS_MI / MI_PER_DEG_LAT
+    def shared_near(b: dict, since: str | None, viewer: str | None, radius: float = COMMUNITY_RADIUS_MI) -> list[dict]:
+        """Shared, visible finds within `radius` miles of beach b, newest first."""
+        dlat = radius / MI_PER_DEG_LAT
         dlon = dlat / max(0.2, math.cos(math.radians(b["latitude"])))
         sql = ("SELECT f.*, p.display_name FROM finds f LEFT JOIN community_profiles p ON p.user_id = f.user_id "
                "WHERE f.shared=1 AND f.hidden=0 AND f.kind='find' "
@@ -115,13 +120,24 @@ def create_community_router(db: Database, require_user, pro, photos: PhotoStore)
         sql += " ORDER BY f.found_at DESC"
         with db.connect() as conn:
             rows = [dict(r) for r in conn.execute(sql, args)]
-        rows = [r for r in rows if _miles(b["latitude"], b["longitude"], r["latitude"], r["longitude"])
-                <= COMMUNITY_RADIUS_MI]
+        for r in rows:
+            r["_miles"] = _miles(b["latitude"], b["longitude"], r["latitude"], r["longitude"])
+        rows = [r for r in rows if r["_miles"] <= radius]
         if viewer:
             reported, blocked = hidden_for(viewer)
             rows = [r for r in rows if (r["user_id"], r["id"]) not in reported
                     and author_key(r["user_id"]) not in blocked]
         return rows
+
+    def nearby(b: dict, viewer: str) -> tuple[list[dict], dict]:
+        """The finds a beach shows, and which window they came from: the beach, or the wider area."""
+        rows = shared_near(b, _since(RECENT_DAYS), viewer)
+        if len(rows) >= AREA_MIN:
+            return rows, {"scope": "beach", "radius_mi": COMMUNITY_RADIUS_MI, "days": RECENT_DAYS}
+        wide = shared_near(b, _since(AREA_DAYS), viewer, AREA_RADIUS_MI)
+        if len(wide) > len(rows):
+            return wide, {"scope": "area", "radius_mi": AREA_RADIUS_MI, "days": AREA_DAYS}
+        return rows, {"scope": "beach", "radius_mi": COMMUNITY_RADIUS_MI, "days": RECENT_DAYS}
 
     def public(r: dict, viewer: str) -> dict:
         try:
@@ -139,6 +155,8 @@ def create_community_router(db: Database, require_user, pro, photos: PhotoStore)
             "depth_in": r.get("depth_in"),
             "detector_reading": r.get("detector_reading"),
             "has_photo": bool(r.get("photo_file")),
+            # Whole miles from the beach, and only beyond the beach radius (never closer detail).
+            "miles_away": round(r["_miles"]) if r.get("_miles", 0) > COMMUNITY_RADIUS_MI else None,
             "conditions": {k: cond.get(k) for k in ("score", "tide_ft", "surf_ft", "surf_peak_ft", "hours_from_low")}
             if cond else None,
         }
@@ -147,7 +165,7 @@ def create_community_router(db: Database, require_user, pro, photos: PhotoStore)
     def summary(beach_id: str, user: dict = current):
         """How many finds were shared near this beach lately. Free, so the app can show what Pro unlocks."""
         b = beach_or_404(beach_id)
-        rows = shared_near(b, _since(RECENT_DAYS), user["id"])
+        rows, window = nearby(b, user["id"])
         cats = {c: 0 for c in CATEGORIES}
         for r in rows:
             cats[r.get("category") if r.get("category") in CATEGORIES else "other"] += 1
@@ -155,7 +173,7 @@ def create_community_router(db: Database, require_user, pro, photos: PhotoStore)
                   if s.get("score") is not None]
         return {
             "beach_id": beach_id,
-            "days": RECENT_DAYS,
+            **window,
             "count": len(rows),
             "hunters": len({r["user_id"] for r in rows}),
             "categories": cats,
@@ -168,8 +186,8 @@ def create_community_router(db: Database, require_user, pro, photos: PhotoStore)
         """Shared finds near this beach, newest first (Pro)."""
         b = beach_or_404(beach_id)
         require_pro(user)
-        rows = shared_near(b, None, user["id"])[:FEED_LIMIT]
-        return {"beach_id": beach_id, "finds": [public(r, user["id"]) for r in rows]}
+        rows, window = nearby(b, user["id"])
+        return {"beach_id": beach_id, **window, "finds": [public(r, user["id"]) for r in rows[:FEED_LIMIT]]}
 
     @router.get("/hot")
     def hot_beaches(user: dict = current):

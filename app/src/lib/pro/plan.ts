@@ -8,14 +8,14 @@ export const FREE_SAVED_BEACHES = 1;
 
 /** Shown on the paywall. Only list features that exist in the app (App Review guideline 2.3.1). */
 export const PRO_FEATURES = [
-  { icon: 'people', title: 'See what others are finding', text: 'Photos, finds and the exact conditions other hunters shared at your beaches in the last 30 days.' },
   { icon: 'cash', title: 'What your finds are worth', text: 'An estimated value for every identified find, and your whole collection added up.' },
-  { icon: 'flame', title: 'Hot beaches', text: 'The beaches near you where the most finds are being shared right now.' },
   { icon: 'star', title: 'Unlimited beaches', text: 'Save every beach you hunt and see its scores and best window.' },
-  { icon: 'sparkles', title: 'Unlimited find scans', text: 'Identify every find with Claude, with no monthly limit.' },
   { icon: 'thunderstorm', title: 'Storm alerts', text: 'A notification when storm surf builds at a saved beach, with the best calm low tide after it.' },
-  { icon: 'analytics', title: 'Personal insights', text: 'See the scores, tides and surf your finds came at, and your best beaches.' },
   { icon: 'notifications', title: 'Great window alerts', text: 'A heads-up the evening before a daylight low tide that scores 8 or more.' },
+  { icon: 'sparkles', title: 'Unlimited find scans', text: 'Identify every find with Claude, with no monthly limit.' },
+  { icon: 'analytics', title: 'Personal insights', text: 'See the scores, tides and surf your finds came at, and your best beaches.' },
+  { icon: 'people', title: 'See what others are finding', text: 'Photos, finds and the conditions other hunters shared at your beaches and nearby. Growing every day.' },
+  { icon: 'flame', title: 'Hot beaches', text: 'The beaches near you where the most finds are being shared right now.' },
 ] as const;
 
 export const FREE_FEATURES = [
