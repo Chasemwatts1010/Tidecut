@@ -160,7 +160,7 @@ export default function SettingsScreen() {
       </Card>
 
       <Text style={[styles.footer, { color: p.muted }]}>
-        Tidecut {Constants.expoConfig?.version ?? ''} · Tide predictions: NOAA · Waves & weather: Open-Meteo
+        Tidecut {Constants.expoConfig?.version ?? ''} · Tides: NOAA (US) and Open-Meteo (worldwide) · Waves & weather: Open-Meteo
       </Text>
     </ScrollView>
   );

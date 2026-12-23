@@ -1,4 +1,4 @@
-"""Search US places by name with OpenStreetMap's Nominatim.
+"""Search places worldwide by name with OpenStreetMap's Nominatim.
 
 The public Nominatim server allows at most 1 request a second and asks every app
 to identify itself and cache results (https://operations.osmfoundation.org/policies/nominatim/).
@@ -61,7 +61,7 @@ class Geocoder:
         hit = self._cache.get(key)
         if hit and hit[0] > time.monotonic():
             return hit[1]
-        params = {"q": query, "format": "jsonv2", "countrycodes": "us", "limit": 8, "addressdetails": 1}
+        params = {"q": query, "format": "jsonv2", "limit": 8, "addressdetails": 1}
         if self.email:
             params["email"] = self.email
         async with self._lock:  # one upstream request at a time, at least a second apart

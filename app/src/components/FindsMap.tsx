@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import MapView, { Marker } from 'react-native-maps';
+import { homeRegion } from '../lib/locale';
 
 import { formatDayTime, ms } from '../lib/forecast';
 import type { Find } from '../lib/finds/types';
@@ -36,7 +37,7 @@ export function FindsMap({ finds, onOpen }: FindsMapProps) {
       showsUserLocation
       initialRegion={first
         ? { latitude: first.latitude, longitude: first.longitude, latitudeDelta: 0.05, longitudeDelta: 0.05 }
-        : { latitude: 37.5, longitude: -96, latitudeDelta: 30, longitudeDelta: 50 }}
+        : homeRegion()}
     >
       {finds.map((f) => (
         <Marker

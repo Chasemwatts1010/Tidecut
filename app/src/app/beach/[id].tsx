@@ -265,8 +265,10 @@ export default function BeachScreen() {
             <View style={styles.infoRow}>
               <Ionicons name="water-outline" size={18} color={p.accent} />
               <Text style={{ color: p.text, flex: 1 }}>
-                Tides from NOAA station {station?.name ?? s.detail.beach.noaa_station}
-                {station?.distance_mi != null ? `, ${station.distance_mi} mi away` : ''}
+                {station?.source === 'model' || s.detail.beach.noaa_station === 'model'
+                  ? 'Tides from a global ocean model (no tide station nearby). Times can be off by up to half an hour.'
+                  : `Tides from NOAA station ${station?.name ?? s.detail.beach.noaa_station}${
+                    station?.distance_mi != null ? `, ${station.distance_mi} mi away` : ''}`}
               </Text>
             </View>
             {station?.far ? (

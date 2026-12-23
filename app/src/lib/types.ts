@@ -22,6 +22,8 @@ export interface StationInfo {
   /** More than 15 miles away: tides at the beach may be less accurate. */
   far: boolean;
   warning?: string | null;
+  /** 'model': no tide station nearby, so tides come from a global ocean model. */
+  source?: 'noaa' | 'model';
 }
 
 export interface BeachSummary {
@@ -46,6 +48,8 @@ export interface SpotLookup {
   latitude: number;
   longitude: number;
   in_coverage: boolean;
+  /** Where this spot's tides would come from: a NOAA station, or the global ocean model. */
+  tide_source?: 'noaa' | 'model';
   coverage_message: string | null;
   stations: (StationInfo & { name: string })[];
   station_warning: string | null;

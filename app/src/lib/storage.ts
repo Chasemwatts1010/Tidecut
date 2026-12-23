@@ -35,11 +35,13 @@ export interface Settings {
 export type HuntTarget = 'coins' | 'jewelry' | 'relics' | 'everything';
 export type Experience = 'new' | 'some' | 'seasoned';
 
+import { defaultUnits } from './locale';
+
 export { DEFAULT_SERVER_URL, DEV_SERVER_URL };
 
 export const DEFAULT_SETTINGS: Settings = {
   backendUrl: DEFAULT_SERVER_URL,
-  units: 'ft',
+  units: defaultUnits(),
   daylightOnly: true,
 };
 

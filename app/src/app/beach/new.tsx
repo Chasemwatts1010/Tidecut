@@ -1,5 +1,5 @@
-// Add any US beach: from a map tap or a search result. Shows the nearest NOAA tide stations
-// (with a warning past 15 miles), lets the user name the beach and set the direction it faces.
+// Add any beach in the world: from a map tap or a search result. Shows the nearest NOAA tide stations
+// (with a warning past 15 miles) in the US, or the global tide model elsewhere, and lets the user name the beach and set the direction it faces.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
@@ -136,7 +136,8 @@ export default function NewBeachScreen() {
                           {s.name}{s.state ? `, ${s.state}` : ''}{i === 0 ? ' (nearest)' : ''}
                         </Text>
                         <Text style={{ color: s.far ? p.warnText : p.muted, fontSize: 13 }}>
-                          {s.distance_mi} mi away · NOAA {s.id}
+                          {s.source === 'model' ? 'No tide station nearby: tides from an ocean model'
+                            : `${s.distance_mi} mi away · NOAA ${s.id}`}
                         </Text>
                       </View>
                       {s.far ? <Ionicons name="warning" size={18} color={p.warnText} /> : null}
@@ -144,6 +145,9 @@ export default function NewBeachScreen() {
                   );
                 })}
               </Card>
+              {station?.source === 'model' && station.warning ? (
+                <Text style={{ color: p.muted, fontSize: 13 }}>{station.warning}</Text>
+              ) : null}
               {station?.far ? (
                 <View style={[styles.warn, { backgroundColor: p.warnBg }]} accessibilityRole="alert">
                   <Ionicons name="warning" size={18} color={p.warnText} />

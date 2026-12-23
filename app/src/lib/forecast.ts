@@ -147,6 +147,11 @@ export function timeAgo(then: number, now: number): string {
   return `${Math.round(hours / 24)} days ago`;
 }
 
+/** Wind speed in mph for feet users, km/h for meters users. */
+export function formatWind(mph: number, units: Units): string {
+  return units === 'ft' ? `${Math.round(mph)} mph` : `${Math.round(mph * 1.609344)} km/h`;
+}
+
 export function formatHeight(ft: number, units: Units, digits = 1): string {
   return units === 'ft' ? `${ft.toFixed(digits)} ft` : `${(ft / M_TO_FT).toFixed(digits)} m`;
 }

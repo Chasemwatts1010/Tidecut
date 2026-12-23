@@ -143,6 +143,99 @@ async def fetch_tides(client: httpx.AsyncClient, beach: Beach, settings: Setting
     return rows, window
 
 
+# ---- Model tides (anywhere in the world) -----------------------------------
+#
+# Away from NOAA's stations, tides come from Open-Meteo's global ocean model: an hourly sea level
+# (tide plus surge) relative to mean sea level. We find each high and low by fitting a parabola
+# through the hour before, the turning hour and the hour after, then measure heights from the
+# average lower low of the window, which is roughly NOAA's MLLW datum. That keeps heights on the
+# same footing as NOAA beaches ("0 ft" is a normal low, minus is a big one). Times are within
+# roughly half an hour; heights within a few inches on open coasts, worse in bays.
+
+MODEL_TIDES = "model"  # noaa_station value for beaches whose tides come from the global model
+M_TO_FT = 3.28084
+MIN_RANGE_M = 0.05  # a turn smaller than this is noise in the model, not a tide
+
+
+def tide_extremes(times: list[str], levels: list) -> list[dict]:
+    """Highs and lows in an hourly series: [{"time", "type", "level_m"}], alternating, oldest first."""
+    found: list[dict] = []
+    for i in range(1, len(levels) - 1):
+        a, b, c = levels[i - 1], levels[i], levels[i + 1]
+        if a is None or b is None or c is None:
+            continue
+        if b >= a and b > c:
+            kind = "high"
+        elif b <= a and b < c:
+            kind = "low"
+        else:
+            continue
+        denom = a - 2 * b + c
+        offset = 0.5 * (a - c) / denom if denom else 0.0  # hours from the turning hour, within ±0.5
+        level = b - 0.25 * (a - c) * offset
+        t = datetime.fromisoformat(_iso_z(times[i]).replace("Z", "+00:00")) + timedelta(hours=offset)
+        found.append({"time": t, "type": kind, "level_m": level})
+    # Drop wiggles: keep turns that alternate high/low and differ by a real amount.
+    out: list[dict] = []
+    for e in found:
+        if out and out[-1]["type"] == e["type"]:
+            better = e["level_m"] > out[-1]["level_m"] if e["type"] == "high" else e["level_m"] < out[-1]["level_m"]
+            if better:
+                out[-1] = e
+            continue
+        if out and abs(e["level_m"] - out[-1]["level_m"]) < MIN_RANGE_M:
+            out.pop()  # the last turn and this one are a wiggle: drop both
+            continue
+        out.append(e)
+    return out
+
+
+def model_tide_rows(times: list[str], levels: list) -> list[dict]:
+    """Tide rows (as NOAA's: time, high/low, feet above about MLLW) from an hourly sea level."""
+    ext = tide_extremes(times, levels)
+    lows_by_day: dict[str, float] = {}
+    for e in ext:
+        if e["type"] == "low":
+            day = e["time"].date().isoformat()
+            lows_by_day[day] = min(lows_by_day.get(day, e["level_m"]), e["level_m"])
+    if not lows_by_day:
+        raise SourceError("Model tides: no tides found at this spot (it may be inland or in an enclosed sea)")
+    datum = sum(lows_by_day.values()) / len(lows_by_day)
+    return [{
+        "time": e["time"].strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "type": e["type"],
+        "height_ft": round((e["level_m"] - datum) * M_TO_FT, 2),
+    } for e in ext]
+
+
+async def fetch_model_tides(client: httpx.AsyncClient, beach: Beach, settings: Settings,
+                            today: date | None = None) -> tuple[list[dict], tuple[str, str]]:
+    start, end = tide_window(settings, today)
+    params = {
+        "latitude": beach.latitude,
+        "longitude": beach.longitude,
+        "hourly": "sea_level_height_msl",
+        "start_date": start.isoformat(),
+        "end_date": end.isoformat(),
+        "timezone": "GMT",
+    }
+    data = await _get_json(client, MARINE_URL, params, source="Model tides", settings=settings)
+    cols = _columns(data, "hourly", ["sea_level_height_msl"], "Model tides")
+    levels = [_num(c["sea_level_height_msl"]) for c in cols]
+    if not any(v is not None for v in levels):
+        raise SourceError("Model tides: no sea level at this point (it may be on land; move it to the water's edge)")
+    rows = model_tide_rows([c["time"] for c in cols], levels)
+    window = (f"{start.isoformat()}T00:00:00Z", f"{end.isoformat()}T23:59:59Z")
+    return rows, window
+
+
+def tides_for(client: httpx.AsyncClient, beach: Beach, settings: Settings):
+    """NOAA's predictions where a station covers the beach, the global model everywhere else."""
+    if beach.noaa_station == MODEL_TIDES:
+        return fetch_model_tides(client, beach, settings)
+    return fetch_tides(client, beach, settings)
+
+
 # ---- Open-Meteo marine ------------------------------------------------------
 
 def _columns(data: dict, block: str, fields: list[str], source: str) -> list[dict]:

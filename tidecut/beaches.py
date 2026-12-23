@@ -1,7 +1,10 @@
-"""Adding any US beach, and fetching each beach's forecasts only when they're needed.
+"""Adding any beach in the world, and fetching each beach's forecasts only when they're needed.
 
 - GET  /geocode?q=...          search places by name (OpenStreetMap)
-- GET  /beaches/lookup?lat&lon  preview a spot: nearest NOAA tide stations, estimated facing
+- GET  /beaches/lookup?lat&lon  preview a spot: where its tides come from, estimated facing
+
+Tides: a NOAA station within station_max_miles where there is one (US coasts), otherwise
+Open-Meteo's global tide model (noaa_station = sources.MODEL_TIDES).
 - POST /beaches                add a beach (or reuse one already added close by)
 
 Forecast cache: a beach's tides, waves and weather are stored per beach and only
@@ -28,6 +31,7 @@ from .db import Database, utcnow
 from .geo import compass, distance_mi
 from .geocode import ATTRIBUTION, Geocoder, GeocoderUnavailable
 from .refresh import refresh_beach
+from .sources import MODEL_TIDES
 from .stations import StationIndex, StationsUnavailable
 
 log = logging.getLogger("tidecut.beaches")
@@ -96,7 +100,19 @@ class ForecastCache:
         return [r for r in rows if not self.is_fresh(r["id"], max_age=half)]
 
 
+MODEL_NAME = "Global tide model"
+MODEL_WARNING = ("Tides here come from a global ocean model, not a local tide station, so times can be "
+                 "off by up to half an hour, more in bays and estuaries.")
+
+
+def model_station() -> dict:
+    return {"id": MODEL_TIDES, "name": MODEL_NAME, "distance_mi": None, "far": False,
+            "source": "model", "warning": MODEL_WARNING}
+
+
 def station_info(row: dict, stations: StationIndex, settings: Settings) -> dict | None:
+    if row["noaa_station"] == MODEL_TIDES:
+        return model_station()
     st = stations.get(row["noaa_station"])
     dist = row.get("station_distance_mi")
     if dist is None and st:
@@ -165,8 +181,10 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
     async def nearest_stations(lat: float, lon: float):
         try:
             await stations.ensure()
-        except StationsUnavailable as e:
-            raise HTTPException(503, "The NOAA station list isn't available right now. Try again shortly.") from e
+        except StationsUnavailable:
+            # Without NOAA's list the global model still covers the spot.
+            log.warning("NOAA station list unavailable; using model tides")
+            return []
         return stations.nearest(lat, lon, 3)
 
     def same_beach(lat: float, lon: float, station_id: str | None) -> tuple[dict, float] | None:
@@ -181,7 +199,7 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
 
     @router.get("/geocode")
     async def geocode(q: str = Query(min_length=2, max_length=100)):
-        """Search US places and beaches by name."""
+        """Search places and beaches by name, anywhere in the world."""
         try:
             results = await geocoder.search(q)
         except GeocoderUnavailable:
@@ -190,31 +208,33 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
 
     @router.get("/beaches/lookup")
     async def lookup(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
-        """What adding a beach here would look like: tide stations, facing estimate, nearby beach."""
+        """What adding a beach here would look like: where its tides come from, facing, nearby beach."""
         near = await nearest_stations(lat, lon)
-        covered = bool(near) and near[0][1] <= settings.station_max_miles
-        facing, note = None, None
-        if covered:
-            try:
-                est = await coastline.estimate(lat, lon)
-            except CoastlineUnavailable:
-                est, note = None, "Coastline data isn't available right now. Point the arrow out to sea."
-            if est:
-                facing = est.as_dict()
-                if est.confidence < 0.6:
-                    note = "The coastline bends a lot here. Check that the arrow points out to sea."
-            elif note is None:
-                note = "No coastline found close to this spot. Point the arrow out to sea."
+        noaa = bool(near) and near[0][1] <= settings.station_max_miles
+        facing, note, coast_found = None, None, False
+        try:
+            est = await coastline.estimate(lat, lon)
+        except CoastlineUnavailable:
+            est, note = None, "Coastline data isn't available right now. Point the arrow out to sea."
+            coast_found = True  # can't tell; let them add it and set the direction themselves
+        if est:
+            coast_found = True
+            facing = est.as_dict()
+            if est.confidence < 0.6:
+                note = "The coastline bends a lot here. Check that the arrow points out to sea."
+        elif note is None:
+            note = "No coastline found close to this spot. Point the arrow out to sea."
+        covered = noaa or coast_found
         existing = same_beach(lat, lon, None)
         return {
             "latitude": lat, "longitude": lon,
             "in_coverage": covered,
+            "tide_source": "noaa" if noaa else "model",
             "coverage_message": None if covered else (
-                f"There's no NOAA tide station within {settings.station_max_miles:.0f} miles. "
-                "Tidecut covers US ocean coasts."),
-            "stations": [s.as_dict(d, settings.station_warn_miles) for s, d in near],
-            "station_warning": station_warning(near[0][1], settings) if near else None,
-            "facing": facing,
+                "No ocean coastline found near this spot. Move the pin to the water's edge."),
+            "stations": [s.as_dict(d, settings.station_warn_miles) for s, d in near] if noaa else [model_station()],
+            "station_warning": (station_warning(near[0][1], settings) if noaa else MODEL_WARNING),
+            "facing": facing if covered else None,
             "facing_note": note,
             "existing": ({"id": existing[0]["id"], "name": existing[0]["name"],
                           "distance_mi": round(existing[1], 2)} if existing else None),
@@ -226,7 +246,9 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
         """Add a beach. If one with the same tide station is already this close, return it instead."""
         x_device_id = user["id"]  # the account adding it
         near = await nearest_stations(body.latitude, body.longitude)
-        if body.noaa_station:
+        if body.noaa_station == MODEL_TIDES:
+            st, dist = None, float("inf")
+        elif body.noaa_station:
             st = stations.get(body.noaa_station)
             if not st:
                 raise HTTPException(422, f"unknown NOAA station {body.noaa_station!r}")
@@ -235,11 +257,25 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
             st, dist = near[0]
         else:
             st, dist = None, float("inf")
-        if not st or dist > settings.station_max_miles:
-            raise HTTPException(422, f"There's no NOAA tide station within {settings.station_max_miles:.0f} miles "
-                                     "of this spot. Tidecut covers US ocean coasts.")
+        if st and dist > settings.station_max_miles:
+            if body.noaa_station:  # they picked a station, and it's too far away to use
+                raise HTTPException(422, f"That tide station is more than {settings.station_max_miles:.0f} miles "
+                                         "from this spot. Pick a closer one.")
+            st = None
+        est = None
+        if not st:
+            # No NOAA station close enough: the global tide model, which needs open water.
+            dist = None
+            try:
+                est = await coastline.estimate(body.latitude, body.longitude)
+                if est is None:
+                    raise HTTPException(422, "No ocean coastline found near this spot. "
+                                             "Move the pin to the water's edge.")
+            except CoastlineUnavailable:
+                est = None
+        station_id = st.id if st else MODEL_TIDES
 
-        existing = same_beach(body.latitude, body.longitude, st.id)
+        existing = same_beach(body.latitude, body.longitude, station_id)
         if existing:
             row = existing[0]
             db.touch_beach(row["id"], utcnow())
@@ -253,26 +289,28 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
         if body.facing_deg is not None:
             facing, facing_source = body.facing_deg, "user"
         else:
-            try:
-                est = await coastline.estimate(body.latitude, body.longitude)
-            except CoastlineUnavailable:
-                est = None
+            if est is None:
+                try:
+                    est = await coastline.estimate(body.latitude, body.longitude)
+                except CoastlineUnavailable:
+                    est = None
             if not est:
                 raise HTTPException(422, "Couldn't work out which way this beach faces. "
                                          "Set the direction with the arrow.")
             facing, facing_source = round(est.deg) % 360, "coastline"
 
         row = {
-            "id": make_beach_id(body.name, body.latitude, body.longitude, st.id,
+            "id": make_beach_id(body.name, body.latitude, body.longitude, station_id,
                                 lambda i: db.get_beach(i) is not None),
             "name": body.name, "latitude": body.latitude, "longitude": body.longitude,
-            "noaa_station": st.id, "facing_deg": float(facing), "facing_source": facing_source,
-            "station_name": st.name, "station_distance_mi": round(dist, 2),
+            "noaa_station": station_id, "facing_deg": float(facing), "facing_source": facing_source,
+            "station_name": st.name if st else MODEL_NAME,
+            "station_distance_mi": round(dist, 2) if dist is not None else None,
             "created_by": x_device_id, "created_at": utcnow(),
         }
         db.add_user_beach(row)
-        log.info("[%s] beach added: %s (station %s, %.1f mi, faces %s)", x_device_id[:8], row["id"],
-                 st.id, dist, compass(facing))
+        log.info("[%s] beach added: %s (tides %s, %s, faces %s)", x_device_id[:8], row["id"], station_id,
+                 f"{dist:.1f} mi" if dist is not None else "model", compass(facing))
         await _first_fetch(row)
         return {"created": True, "beach": beach_summary(db.get_beach(row["id"]), stations, settings)}
 

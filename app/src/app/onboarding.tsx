@@ -203,7 +203,7 @@ export default function OnboardingScreen() {
               {first ? `Where do you hunt most, ${first}?` : 'Where do you hunt most?'}
             </Text>
             <Text style={styles.body}>
-              Tap your home beach to save it. Not sure yet? Skip it. You can pick any US beach later.
+              Tap your home beach to save it. Not sure yet? Skip it. You can pick any beach later.
             </Text>
             {Platform.OS !== 'web' ? (
               <Pressable onPress={locate} disabled={locating} accessibilityRole="button"

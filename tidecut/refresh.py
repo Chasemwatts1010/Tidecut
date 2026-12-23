@@ -59,7 +59,7 @@ async def _run_source(db: Database, beach: Beach, name: str, coro) -> bool:
 async def refresh_beach(client: httpx.AsyncClient, db: Database, beach: Beach,
                         settings: Settings) -> dict[str, bool]:
     jobs = {
-        "tides": sources.fetch_tides(client, beach, settings),
+        "tides": sources.tides_for(client, beach, settings),
         "marine": sources.fetch_marine(client, beach, settings),
         "weather": sources.fetch_weather(client, beach, settings),
     }

@@ -26,6 +26,7 @@ from tidecut.config import Settings
 from tidecut.db import Database, utcnow
 from tidecut.geo import compass, distance_mi
 from tidecut.geocode import Geocoder, GeocoderUnavailable, parse_results
+from tidecut.sources import FORECAST_URL, MARINE_URL
 from tidecut.stations import STATIONS_URL, Station, StationIndex, StationsUnavailable, parse_stations
 
 from .test_service import mock_all
@@ -222,7 +223,7 @@ def test_parse_geocoder_results():
     assert r[1]["kind"] == "beach" and r[1]["latitude"] == 28.3337
 
 
-def test_geocoder_us_only_identified_cached_and_spaced(monkeypatch):
+def test_geocoder_worldwide_identified_cached_and_spaced(monkeypatch):
     sleeps = []
 
     async def fake_sleep(s):
@@ -236,7 +237,7 @@ def test_geocoder_us_only_identified_cached_and_spaced(monkeypatch):
         asyncio.run(g.search("Sebastian Inlet"))      # new query: must wait ~1 s
     assert a == b and route.call_count == 2
     req = route.calls[0].request
-    assert req.url.params["countrycodes"] == "us"
+    assert "countrycodes" not in req.url.params  # worldwide
     assert req.headers["User-Agent"] == "Tidecut/0.1 (ops@example.com)"
     assert sleeps and 0 < sleeps[0] <= 1.0
 
@@ -323,11 +324,31 @@ def test_lookup_warns_when_station_is_over_15_miles(make):
     assert "miles away" in body["station_warning"] and "less accurate" in body["station_warning"]
 
 
-def test_lookup_outside_coverage(make):
-    client, coast = make()
+def test_lookup_inland_is_outside_coverage(make):
+    client, _ = make(coast=FakeCoastline(deg=None))
     body = client.get("/beaches/lookup", params={"lat": 38.5, "lon": -98.0}).json()  # Kansas
-    assert body["in_coverage"] is False and "100 miles" in body["coverage_message"]
-    assert body["facing"] is None and coast.calls == 0
+    assert body["in_coverage"] is False and "coastline" in body["coverage_message"]
+    assert body["facing"] is None
+
+
+def test_lookup_abroad_uses_the_tide_model(make):
+    client, _ = make(coast=FakeCoastline(deg=270))
+    body = client.get("/beaches/lookup", params={"lat": 43.4832, "lon": -1.5586}).json()  # Biarritz
+    assert body["in_coverage"] is True and body["tide_source"] == "model"
+    assert body["stations"][0]["id"] == "model" and "global ocean model" in body["station_warning"]
+    assert body["facing"]["compass"] == "W"
+
+
+def test_add_beach_abroad_uses_model_tides(make):
+    client, _ = make(coast=FakeCoastline(deg=270))
+    with respx.mock(assert_all_called=False) as router:
+        router.get(MARINE_URL).respond(200, json={"hourly": {"time": [], "sea_level_height_msl": []}})
+        router.get(FORECAST_URL).respond(500)
+        r = add(client, name="Grande Plage", latitude=43.4832, longitude=-1.5586, facing_deg=None)
+    assert r.status_code == 200, r.text
+    beach = r.json()["beach"]
+    assert beach["noaa_station"] == "model" and beach["facing_compass"] == "W"
+    assert beach["station"]["source"] == "model" and beach["station"]["warning"]
 
 
 def test_lookup_when_coastline_unavailable(make):
@@ -396,13 +417,18 @@ def test_choosing_a_different_station_makes_a_separate_beach(make):
 @pytest.mark.parametrize("body, status", [
     ({"noaa_station": "0000000"}, 422),                      # unknown station
     ({"noaa_station": "8418150"}, 422),                      # Maine station for a Florida beach
-    ({"latitude": 38.5, "longitude": -98.0}, 422),           # inland
     ({"name": "   "}, 422),
     ({"facing_deg": 360}, 422),
 ])
 def test_add_beach_rejects_bad_input(make, body, status):
     client, _ = make()
     assert add(client, **body).status_code == status
+
+
+def test_inland_spot_is_refused(make):
+    client, _ = make(coast=FakeCoastline(deg=None))
+    r = add(client, latitude=38.5, longitude=-98.0)  # Kansas
+    assert r.status_code == 422 and "coastline" in r.json()["detail"]
 
 
 def test_add_beach_needs_sign_in(make):

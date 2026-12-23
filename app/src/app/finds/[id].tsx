@@ -14,7 +14,7 @@ import { findSyncLabel } from '../../components/SyncBadge';
 import { Card, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
 import { CATEGORIES, categoryIcon, categoryLabel } from '../../lib/community';
-import { formatDayTime, formatHeight, ms } from '../../lib/forecast';
+import { formatDayTime, formatHeight, formatWind, ms } from '../../lib/forecast';
 import { useFinds } from '../../lib/finds/FindsContext';
 import { formatAccuracy, formatDepth } from '../../lib/finds/geo';
 import { photoUri } from '../../lib/finds/photos';
@@ -83,7 +83,7 @@ export default function FindDetailScreen() {
     ['Tide', c.tide_ft !== null ? formatHeight(c.tide_ft, settings.units, 1) : null],
     ['Surf', c.surf_ft !== null ? `${formatHeight(c.surf_ft, settings.units, 1)}${c.surf_peak_ft !== null
       ? `, peak ${formatHeight(c.surf_peak_ft, settings.units, 0)} in the 3 days before` : ''}` : null],
-    ['Wind', c.wind_mph !== null ? `${c.wind_mph} mph` : null],
+    ['Wind', c.wind_mph !== null ? formatWind(c.wind_mph, settings.units) : null],
   ] : [];
 
   return (

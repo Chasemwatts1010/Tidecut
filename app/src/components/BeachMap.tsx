@@ -3,6 +3,7 @@
 
 import { useRef } from 'react';
 import MapView, { Marker, type MapPressEvent } from 'react-native-maps';
+import { homeRegion } from '../lib/locale';
 
 export interface MapBeach {
   id: string;
@@ -23,8 +24,7 @@ export interface BeachMapProps {
 
 export function regionFor(beaches: MapBeach[]) {
   if (!beaches.length) {
-    // continental US
-    return { latitude: 37.5, longitude: -96, latitudeDelta: 30, longitudeDelta: 50 };
+    return homeRegion(); // the phone's own country
   }
   const lats = beaches.map((b) => b.latitude);
   const lons = beaches.map((b) => b.longitude);
