@@ -2,6 +2,7 @@
 // corrupt data so a bad cache entry can never crash the app.
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { defaultUnits } from './locale';
 
 import type { Find } from './finds/types';
 import type { SavedScan } from './scanner/types';
@@ -34,8 +35,6 @@ export interface Settings {
 
 export type HuntTarget = 'coins' | 'jewelry' | 'relics' | 'everything';
 export type Experience = 'new' | 'some' | 'seasoned';
-
-import { defaultUnits } from './locale';
 
 export { DEFAULT_SERVER_URL, DEV_SERVER_URL };
 
