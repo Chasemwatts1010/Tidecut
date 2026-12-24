@@ -13,6 +13,7 @@ import { openPaywall } from '../lib/pro/openPaywall';
 import { usePro } from '../lib/pro/ProContext';
 import { FONTS, Text } from './Text';
 import { Card, useNow, usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 export function HotBeaches() {
   const p = usePalette();
@@ -34,7 +35,7 @@ export function HotBeaches() {
   const title = (
     <View style={styles.head}>
       <Ionicons name="flame" size={22} color="#FF8A3D" />
-      <Text style={[styles.heading, { color: p.text }]} accessibilityRole="header">Hot right now</Text>
+      <Text style={[styles.heading, { color: p.text }]} accessibilityRole="header">{t('Hot right now')}</Text>
     </View>
   );
 
@@ -48,8 +49,8 @@ export function HotBeaches() {
               <Ionicons name="people" size={22} color="#FF8A3D" />
             </View>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={{ color: p.text, fontWeight: '800' }}>See where hunters are finding the most</Text>
-              <Text style={{ color: p.muted, fontSize: 13 }}>Hot beaches and everyone’s shared finds come with Pro.</Text>
+              <Text style={{ color: p.text, fontWeight: '800' }}>{t('See where hunters are finding the most')}</Text>
+              <Text style={{ color: p.muted, fontSize: 13 }}>{t('Hot beaches and everyone’s shared finds come with Pro.')}</Text>
             </View>
             <Ionicons name="lock-closed" size={18} color={p.accent} />
           </Card>
@@ -66,13 +67,13 @@ export function HotBeaches() {
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingRight: 4 }}>
         {beaches.map((b, i) => (
           <Pressable key={b.beach_id} accessibilityRole="button"
-            accessibilityLabel={`${b.name}, ${b.count} finds shared`}
+            accessibilityLabel={t('{{name}}, {{count}} finds shared', { name: b.name, count: b.count })}
             onPress={() => router.push({ pathname: '/beach/[id]', params: { id: b.beach_id } })}>
             <Card style={[styles.tile, i === 0 ? { borderColor: '#FF8A3D' } : null]}>
               <Text style={[styles.rank, { color: i === 0 ? '#FF8A3D' : p.muted }]}>#{i + 1}</Text>
               <Text style={{ color: p.text, fontWeight: '800', fontSize: 15 }} numberOfLines={2}>{b.name}</Text>
               <Text style={{ color: p.accent, fontWeight: '900', fontSize: 20, fontFamily: FONTS.black }}>{b.count}</Text>
-              <Text style={{ color: p.muted, fontSize: 12 }}>{b.count === 1 ? 'find' : 'finds'} · last {agoLabel(b.last_found_at, now).toLowerCase()}</Text>
+              <Text style={{ color: p.muted, fontSize: 12 }}>{t('finds · last {{ago}}', { count: b.count, ago: agoLabel(b.last_found_at, now).toLowerCase() })}</Text>
             </Card>
           </Pressable>
         ))}

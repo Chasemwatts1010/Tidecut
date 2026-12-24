@@ -3,16 +3,17 @@
 
 import { ApiError, authHeaders, normalizeBaseUrl } from './api';
 import type { FindCategory } from './finds/types';
+import { t, tk } from './i18n';
 
 export const CATEGORIES: readonly { id: FindCategory; label: string; icon: string }[] = [
-  { id: 'coin', label: 'Coin', icon: 'circle-multiple' },
-  { id: 'jewelry', label: 'Jewelry', icon: 'ring' },
-  { id: 'relic', label: 'Relic', icon: 'anchor' },
-  { id: 'other', label: 'Other', icon: 'treasure-chest' },
+  { id: 'coin', label: tk('Coin'), icon: 'circle-multiple' },
+  { id: 'jewelry', label: tk('Jewelry'), icon: 'ring' },
+  { id: 'relic', label: tk('Relic'), icon: 'anchor' },
+  { id: 'other', label: tk('Other'), icon: 'treasure-chest' },
 ];
 
 export function categoryLabel(c: FindCategory | null | undefined): string {
-  return CATEGORIES.find((x) => x.id === c)?.label ?? 'Find';
+  return t(CATEGORIES.find((x) => x.id === c)?.label ?? 'Find');
 }
 
 export function categoryIcon(c: FindCategory | null | undefined): string {
@@ -52,11 +53,11 @@ export interface CommunityFind {
 
 /** Where the counted finds came from, for headings: "near here" or "within 25 miles". */
 export function scopePlace(s: Pick<CommunitySummary, 'scope' | 'radius_mi'> | null | undefined): string {
-  return s?.scope === 'area' ? `within ${Math.round(s.radius_mi ?? 25)} miles` : 'near here';
+  return s?.scope === 'area' ? t('within {{round}} miles', { round: Math.round(s.radius_mi ?? 25) }) : 'near here';
 }
 
 export function milesAwayLabel(miles: number | null | undefined): string | null {
-  return miles == null ? null : `${miles} mi away`;
+  return miles == null ? null : t('{{miles}} mi away', { miles: miles });
 }
 
 export interface HotBeach { beach_id: string; name: string; count: number; last_found_at: string }
@@ -71,14 +72,14 @@ async function call(baseUrl: string, token: string, path: string, init: RequestI
       headers: { ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...authHeaders(token), ...(init.headers ?? {}) },
     });
   } catch {
-    throw new ApiError('No connection to the Tidecut server.', true);
+    throw new ApiError(t('No connection to the Tidecut server.'), true);
   }
   if (!res.ok) {
     let body: unknown = null;
     try { body = await res.json(); } catch { /* not JSON */ }
     const detail = (body as { detail?: unknown } | null)?.detail;
     const message = typeof detail === 'string' ? detail
-      : (detail as { message?: string } | null)?.message ?? `Server error ${res.status}`;
+      : (detail as { message?: string } | null)?.message ?? t('Server error {{status}}', { status: res.status });
     throw new ApiError(message, false, res.status, body);
   }
   return res;
@@ -118,26 +119,26 @@ export const putCommunityProfile = async (url: string, token: string, name: stri
 
 /** The URL of a shared find's photo (Pro), and the headers to load it with. */
 export function communityPhotoSource(url: string, token: string, id: string): { uri: string; headers: Record<string, string> } {
-  return { uri: `${normalizeBaseUrl(url)}/community/finds/${id}/photo`, headers: authHeaders(token) };
+  return { uri: t('{{normalizeBaseUrl}}/community/finds/{{id}}/photo', { normalizeBaseUrl: normalizeBaseUrl(url), id: id }), headers: authHeaders(token) };
 }
 
 /** "3 coins, 2 jewelry, 1 relic" from a summary's counts, biggest first. */
 export function categorySummary(cats: Partial<Record<FindCategory, number>>): string {
-  const word: Record<FindCategory, [string, string]> = {
-    coin: ['coin', 'coins'], jewelry: ['piece of jewelry', 'pieces of jewelry'], relic: ['relic', 'relics'], other: ['other find', 'other finds'],
-  };
+  const word = (c: FindCategory, count: number) =>
+    c === 'coin' ? t('{{count}} coins', { count }) : c === 'jewelry' ? t('{{count}} pieces of jewelry', { count })
+      : c === 'relic' ? t('{{count}} relics', { count }) : t('{{count}} other finds', { count });
   return (Object.entries(cats) as [FindCategory, number][])
     .filter(([, n]) => n > 0)
     .sort((a, b) => b[1] - a[1])
-    .map(([c, n]) => `${n} ${word[c][n === 1 ? 0 : 1]}`)
+    .map(([c, n]) => word(c, n))
     .join(', ');
 }
 
 /** "Just now", "3 h ago", "Yesterday", "4 days ago" for a shared find's (hour-rounded) time. */
 export function agoLabel(iso: string, now: number): string {
   const h = (now - Date.parse(iso)) / 3_600_000;
-  if (!Number.isFinite(h) || h < 1) return 'Just now';
-  if (h < 24) return `${Math.floor(h)} h ago`;
+  if (!Number.isFinite(h) || h < 1) return t('Just now');
+  if (h < 24) return t('{{n}} h ago', { n: Math.floor(h) });
   const d = Math.floor(h / 24);
-  return d === 1 ? 'Yesterday' : `${d} days ago`;
+  return d === 1 ? t('Yesterday') : t('{{count}} days ago', { count: d });
 }

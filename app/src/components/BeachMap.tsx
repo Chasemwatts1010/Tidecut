@@ -6,6 +6,7 @@ import { useRef, type RefObject } from 'react';
 import MapView, { Marker, type MapPressEvent, type Region } from 'react-native-maps';
 import type { DiscoveredBeach } from '../lib/api';
 import { homeRegion } from '../lib/locale';
+import { t } from '../lib/i18n';
 
 export interface MapBeach {
   id: string;
@@ -75,7 +76,7 @@ export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onM
           key={`${b.id}-${savedIds.includes(b.id)}-${selectedId === b.id}`}
           coordinate={{ latitude: b.latitude, longitude: b.longitude }}
           title={b.name}
-          description={savedIds.includes(b.id) ? 'Saved' : 'Tap to see options below'}
+          description={savedIds.includes(b.id) ? 'Saved' : t('Tap to see options below')}
           pinColor={savedIds.includes(b.id) ? 'green' : selectedId === b.id ? 'orange' : 'red'}
           onPress={() => {
             lastPinTap.current = Date.now();
@@ -83,7 +84,7 @@ export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onM
           }}
         />
       ))}
-      {pending ? <Marker key="pending" coordinate={pending} pinColor="orange" title="New beach" /> : null}
+      {pending ? <Marker key="pending" coordinate={pending} pinColor="orange" title={t('New beach')} /> : null}
     </MapView>
   );
 }

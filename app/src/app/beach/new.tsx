@@ -17,6 +17,7 @@ import { canSaveAnother } from '../../lib/pro/plan';
 import { usePro } from '../../lib/pro/ProContext';
 import { useAuth } from '../../lib/account/AuthContext';
 import type { SpotLookup } from '../../lib/types';
+import { t } from '../../lib/i18n';
 
 export default function NewBeachScreen() {
   const params = useLocalSearchParams<{ lat: string; lon: string; name?: string }>();
@@ -68,7 +69,7 @@ export default function NewBeachScreen() {
     setSaving(true);
     setSaveError(null);
     try {
-      if (!token) throw new ApiError('Adding a beach needs a connection. Try again when you have signal.', true);
+      if (!token) throw new ApiError(t('Adding a beach needs a connection. Try again when you have signal.'), true);
       const { beach } = await addBeachRemote(settings.backendUrl, token, {
         name: name.trim(), latitude: lat, longitude: lon, noaa_station: station.id, facing_deg: Math.round(facing) % 360,
       });
@@ -84,46 +85,46 @@ export default function NewBeachScreen() {
   }
 
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
-    return <Text style={{ padding: 20, color: p.text }}>This spot has no coordinates.</Text>;
+    return <Text style={{ padding: 20, color: p.text }}>{t('This spot has no coordinates.')}</Text>;
   }
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Add a beach' }} />
+      <Stack.Screen options={{ title: t('Add a beach') }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           {!spot && !loadError ? (
             <View style={styles.center}>
               <ActivityIndicator size="large" />
-              <Text style={{ color: p.muted }}>Finding the nearest tide stations…</Text>
+              <Text style={{ color: p.muted }}>{t('Finding the nearest tide stations…')}</Text>
             </View>
           ) : null}
 
           {loadError ? (
             <Card style={{ gap: 8 }}>
-              <Text style={{ color: p.text, fontWeight: '600' }}>Couldn’t check this spot</Text>
+              <Text style={{ color: p.text, fontWeight: '600' }}>{t('Couldn’t check this spot')}</Text>
               <Text style={{ color: p.muted }}>{loadError}</Text>
               <Pressable onPress={() => setAttempt((n) => n + 1)} accessibilityRole="button">
-                <Text style={{ color: p.accent, fontWeight: '600' }}>Try again</Text>
+                <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Try again')}</Text>
               </Pressable>
             </Card>
           ) : null}
 
           {spot && !spot.in_coverage ? (
             <Card style={{ gap: 6 }}>
-              <Text style={{ color: p.text, fontWeight: '700' }}>No tide predictions here</Text>
+              <Text style={{ color: p.text, fontWeight: '700' }}>{t('No tide predictions here')}</Text>
               <Text style={{ color: p.muted }}>{spot.coverage_message}</Text>
             </Card>
           ) : null}
 
           {spot?.in_coverage ? (
             <>
-              <Text style={[styles.label, { color: p.text }]}>Name</Text>
-              <TextInput value={name} onChangeText={setName} placeholder="e.g. Cocoa Beach Pier" maxLength={80}
+              <Text style={[styles.label, { color: p.text }]}>{t('Name')}</Text>
+              <TextInput value={name} onChangeText={setName} placeholder={t('e.g. Cocoa Beach Pier')} maxLength={80}
                 placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border, backgroundColor: p.card }]} />
               <Text style={{ color: p.muted, fontSize: 12 }}>{lat.toFixed(4)}, {lon.toFixed(4)}</Text>
 
-              <Text style={[styles.label, { color: p.text }]}>Tide station</Text>
+              <Text style={[styles.label, { color: p.text }]}>{t('Tide station')}</Text>
               <Card style={{ gap: 2, paddingVertical: 6 }}>
                 {spot.stations.map((s, i) => {
                   const selected = s.id === stationId;
@@ -133,11 +134,11 @@ export default function NewBeachScreen() {
                       <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={p.accent} />
                       <View style={{ flex: 1 }}>
                         <Text style={{ color: p.text, fontWeight: selected ? '700' : '400' }}>
-                          {s.name}{s.state ? `, ${s.state}` : ''}{i === 0 ? ' (nearest)' : ''}
+                          {s.name}{s.state ? `, ${s.state}` : ''}{i === 0 ? t(' (nearest)') : ''}
                         </Text>
                         <Text style={{ color: s.far ? p.warnText : p.muted, fontSize: 13 }}>
-                          {s.source === 'model' ? 'No tide station nearby: tides from an ocean model'
-                            : `${s.distance_mi} mi away · NOAA ${s.id}`}
+                          {s.source === 'model' ? t('No tide station nearby: tides from an ocean model')
+                            : t('{{distance_mi}} mi away · NOAA {{id}}', { distance_mi: s.distance_mi, id: s.id })}
                         </Text>
                       </View>
                       {s.far ? <Ionicons name="warning" size={18} color={p.warnText} /> : null}
@@ -151,19 +152,16 @@ export default function NewBeachScreen() {
               {station?.far ? (
                 <View style={[styles.warn, { backgroundColor: p.warnBg }]} accessibilityRole="alert">
                   <Ionicons name="warning" size={18} color={p.warnText} />
-                  <Text style={{ color: p.warnText, flex: 1 }}>
-                    This station is {station.distance_mi} miles away, more than 15 miles. Tide times and heights at
-                    this beach may be less accurate.
-                  </Text>
+                  <Text style={{ color: p.warnText, flex: 1 }}>{t('This station is {{distance_mi}} miles away, more than 15 miles. Tide times and heights at this beach may be less accurate.', { distance_mi: station.distance_mi })}</Text>
                 </View>
               ) : null}
 
-              <Text style={[styles.label, { color: p.text }]}>Which way does it face?</Text>
+              <Text style={[styles.label, { color: p.text }]}>{t('Which way does it face?')}</Text>
               <Card style={{ gap: 10, alignItems: 'center' }}>
                 <Text style={{ color: p.muted, textAlign: 'center' }}>
                   {spot.facing
-                    ? 'Estimated from the coastline. Drag the arrow if it doesn’t point straight out to sea.'
-                    : 'Drag the arrow so it points straight out to sea.'}
+                    ? t('Estimated from the coastline. Drag the arrow if it doesn’t point straight out to sea.')
+                    : t('Drag the arrow so it points straight out to sea.')}
                 </Text>
                 {spot.facing_note ? <Text style={{ color: p.warnText, textAlign: 'center' }}>{spot.facing_note}</Text> : null}
                 <FacingPicker
@@ -174,16 +172,11 @@ export default function NewBeachScreen() {
                   }}
                   background={<MiniMap latitude={lat} longitude={lon} />}
                 />
-                <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
-                  Waves and wind coming from this direction count as onshore in the beach’s score. {spot.attribution}.
-                </Text>
+                <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>{t('Waves and wind coming from this direction count as onshore in the beach’s score. {{attribution}}.', { attribution: spot.attribution })}</Text>
               </Card>
 
               {spot.existing ? (
-                <Text style={{ color: p.muted }}>
-                  “{spot.existing.name}” is already in Tidecut {spot.existing.distance_mi < 0.1 ? 'here' : `${spot.existing.distance_mi} mi away`}. If you
-                  keep the same tide station, you’ll share its forecast, with your own name and direction kept on this phone.
-                </Text>
+                <Text style={{ color: p.muted }}>{t('“{{name}}” is already in Tidecut {{where}}. If you keep the same tide station, you’ll share its forecast, with your own name and direction kept on this phone.', { name: spot.existing.name, where: spot.existing.distance_mi < 0.1 ? t('here') : t('{{distance_mi}} mi away', { distance_mi: spot.existing.distance_mi }) })}</Text>
               ) : null}
 
               {saveError ? (
@@ -196,15 +189,13 @@ export default function NewBeachScreen() {
                 style={[styles.save, { backgroundColor: p.accent, opacity: canSave ? 1 : 0.5 }]}>
                 {saving ? <ActivityIndicator color="#1A1206" /> : (
                   <Text style={styles.saveText}>
-                    {needsArrow ? 'Set the direction first' : !canSaveAnother(isPro, saved.length) ? 'Save beach (Pro)' : 'Save beach'}
+                    {needsArrow ? t('Set the direction first') : !canSaveAnother(isPro, saved.length) ? t('Save beach (Pro)') : t('Save beach')}
                   </Text>
                 )}
               </Pressable>
-              {saving ? <Text style={{ color: p.muted, textAlign: 'center' }}>Downloading this beach’s forecast…</Text> : null}
+              {saving ? <Text style={{ color: p.muted, textAlign: 'center' }}>{t('Downloading this beach’s forecast…')}</Text> : null}
               {!canSaveAnother(isPro, saved.length) ? (
-                <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
-                  The free plan includes 1 saved beach. Tidecut Pro saves as many as you like.
-                </Text>
+                <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>{t('The free plan includes 1 saved beach. Tidecut Pro saves as many as you like.')}</Text>
               ) : null}
             </>
           ) : null}

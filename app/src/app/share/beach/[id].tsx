@@ -13,6 +13,7 @@ import { bestWindow, daylightSpans, ms } from '../../../lib/forecast';
 import { beachCardData, shareMessage } from '../../../lib/share';
 import { useBeachSnapshot } from '../../../lib/useOfflineData';
 import { zoneLabel } from '../../../lib/zone';
+import { t } from '../../../lib/i18n';
 
 export default function ShareBeachScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,12 +35,12 @@ export default function ShareBeachScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Share best dig' }} />
+      <Stack.Screen options={{ title: t('Share best dig') }} />
       {data ? (
         <SharePreview cardRef={ref} message={shareMessage('beach', data)} card={<BeachShareCard ref={ref} data={data} />} />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bg, padding: 24 }}>
-          {s ? <Text style={{ color: p.muted }}>No upcoming low tides to share yet.</Text> : <ActivityIndicator />}
+          {s ? <Text style={{ color: p.muted }}>{t('No upcoming low tides to share yet.')}</Text> : <ActivityIndicator />}
         </View>
       )}
     </>

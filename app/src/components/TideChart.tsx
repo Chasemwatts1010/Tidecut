@@ -11,6 +11,7 @@ import {
 import type { MarineHour, ScoredLow, SunDay, TidePoint } from '../lib/types';
 import { midnightsBetween, usableZone } from '../lib/zone';
 import { scoreNeon, usePalette } from './ui';
+import { appLocale, t } from '../lib/i18n';
 
 const PX_PER_HOUR = 6;      // ~144 px per day
 const TIDE_TOP = 34;
@@ -128,15 +129,15 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
               <Rect x={x(best.start)} y={0} width={x(best.end) - x(best.start)} height={bottom} rx={8} fill={`url(#${g('best')})`} />
               <Rect x={(x(best.start) + x(best.end)) / 2 - 30} y={4} width={60} height={18} rx={4} fill={bestColor} />
               <SvgText x={(x(best.start) + x(best.end)) / 2} y={17.5} fontSize={13} fontFamily={FONTS.display} fill="#1A1206"
-                textAnchor="middle" letterSpacing={1.2}>DIG HERE</SvgText>
+                textAnchor="middle" letterSpacing={1.2}>{t('DIG HERE')}</SvgText>
             </G>
           ) : null}
 
-          {model.midnights.map((t) => (
-            <G key={t}>
-              <Line x1={x(t)} x2={x(t)} y1={0} y2={bottom} stroke="rgba(255,255,255,0.07)" strokeWidth={1} />
-              <SvgText x={x(t) + 6} y={HEIGHT - 8} fontSize={11} fontFamily={FONTS.extrabold} fill={p.muted} letterSpacing={0.8}>
-                {new Date(t + HOUR).toLocaleDateString([], { weekday: 'short', day: 'numeric', timeZone: usableZone(timeZone) }).toUpperCase()}
+          {model.midnights.map((mid) => (
+            <G key={mid}>
+              <Line x1={x(mid)} x2={x(mid)} y1={0} y2={bottom} stroke="rgba(255,255,255,0.07)" strokeWidth={1} />
+              <SvgText x={x(mid) + 6} y={HEIGHT - 8} fontSize={11} fontFamily={FONTS.extrabold} fill={p.muted} letterSpacing={0.8}>
+                {new Date(mid + HOUR).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', timeZone: usableZone(timeZone) }).toUpperCase()}
               </SvgText>
             </G>
           ))}
@@ -148,8 +149,8 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
               <SvgText x={LEFT - 6} y={yTide(ft) + 4} fontSize={10} fontFamily={FONTS.bold} fill={p.muted} textAnchor="end">{fmtTide(ft)}</SvgText>
             </G>
           ))}
-          <SvgText x={4} y={14} fontSize={10} fontFamily={FONTS.black} fill={p.tide} letterSpacing={1}>{`TIDE ${units.toUpperCase()}`}</SvgText>
-          <SvgText x={4} y={surfTop - 6} fontSize={10} fontFamily={FONTS.black} fill="#C9D6E3" letterSpacing={1}>{`SURF ${units.toUpperCase()}`}</SvgText>
+          <SvgText x={4} y={14} fontSize={10} fontFamily={FONTS.black} fill={p.tide} letterSpacing={1}>{t('TIDE {{unit}}', { unit: units.toUpperCase() })}</SvgText>
+          <SvgText x={4} y={surfTop - 6} fontSize={10} fontFamily={FONTS.black} fill="#C9D6E3" letterSpacing={1}>{t('SURF {{unit}}', { unit: units.toUpperCase() })}</SvgText>
           <SvgText x={LEFT - 6} y={surfTop + 10} fontSize={10} fontFamily={FONTS.bold} fill={p.muted} textAnchor="end">
             {model.surfMax.toFixed(units === 'ft' ? 0 : 1)}
           </SvgText>
@@ -172,7 +173,7 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
             <G>
               <Line x1={x(now)} x2={x(now)} y1={24} y2={bottom} stroke="#ffffff" strokeOpacity={0.85} strokeWidth={1.5} />
               <Rect x={x(now) - 18} y={24} width={36} height={16} rx={8} fill="#ffffff" />
-              <SvgText x={x(now)} y={35.5} fontSize={9} fontFamily={FONTS.black} fill="#0B0D10" textAnchor="middle" letterSpacing={1}>NOW</SvgText>
+              <SvgText x={x(now)} y={35.5} fontSize={9} fontFamily={FONTS.black} fill="#0B0D10" textAnchor="middle" letterSpacing={1}>{t('NOW')}</SvgText>
             </G>
           ) : null}
 
@@ -193,10 +194,10 @@ export function TideChart({ tides, marine, sun, lows, best, units, now, days = 7
         </Svg>
       </ScrollView>
       <View style={styles.legend}>
-        <Legend color={p.tide} label="Tide" />
-        <Legend color="#C9D6E3" label="Wave height" />
-        <Legend color="#FFC83D" label="Dig rating (gold is best)" round />
-        <Legend color="#000" label="Night" faint />
+        <Legend color={p.tide} label={t('Tide')} />
+        <Legend color="#C9D6E3" label={t('Wave height')} />
+        <Legend color="#FFC83D" label={t('Dig rating (gold is best)')} round />
+        <Legend color="#000" label={t('Night')} faint />
       </View>
     </View>
   );

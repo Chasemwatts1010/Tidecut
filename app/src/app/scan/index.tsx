@@ -21,15 +21,16 @@ import { usePro } from '../../lib/pro/ProContext';
 import { useAuth } from '../../lib/account/AuthContext';
 import { addScan, loadScans } from '../../lib/storage';
 import { useKnownBeaches } from '../../lib/useOfflineData';
+import { appLocale, t, tk } from '../../lib/i18n';
 
 const MAX_PHOTOS = 3;
 const LOCATION_LABEL: Record<LocationType, string> = {
-  'ocean beach, wet sand': 'Ocean beach, wet sand',
-  'ocean beach, dry sand': 'Ocean beach, dry sand',
-  'lake beach': 'Lake beach',
-  'farm field': 'Farm field',
-  park: 'Park',
-  other: 'Other',
+  'ocean beach, wet sand': tk('Ocean beach, wet sand'),
+  'ocean beach, dry sand': tk('Ocean beach, dry sand'),
+  'lake beach': tk('Lake beach'),
+  'farm field': tk('Farm field'),
+  park: tk('Park'),
+  other: tk('Other'),
 };
 
 interface Photo {
@@ -40,7 +41,7 @@ interface Photo {
 
 function monthDay(isoDate: string): string {
   const [y, m, d] = isoDate.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString([], { month: 'long', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(appLocale(), { month: 'long', day: 'numeric' });
 }
 
 export default function ScanScreen() {
@@ -81,7 +82,7 @@ export default function ScanScreen() {
         setQuota(q);
         setQuotaError(null);
       })
-      .catch((e) => !isCancelled() && setQuotaError(e?.offline ? 'Scanning needs a connection.' : 'Couldn’t check your free scans.'));
+      .catch((e) => !isCancelled() && setQuotaError(e?.offline ? t('Scanning needs a connection.') : t('Couldn’t check your free scans.')));
   }, [settings.backendUrl, token]);
 
   useEffect(() => {
@@ -100,7 +101,7 @@ export default function ScanScreen() {
       if (from === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert('Camera is off for Tidecut', 'Allow camera access in Settings to take photos of finds.');
+          Alert.alert(t('Camera is off for Tidecut'), t('Allow camera access in Settings to take photos of finds.'));
           return;
         }
       }
@@ -114,7 +115,7 @@ export default function ScanScreen() {
           .slice(0, MAX_PHOTOS));
       }
     } catch (e) {
-      Alert.alert('Couldn’t get the photo', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('Couldn’t get the photo'), e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -136,7 +137,7 @@ export default function ScanScreen() {
         target_id: reading.trim() || null,
         user_notes: notes.trim() || null,
       };
-      if (!token) throw new ScanError('Scanning needs a connection. Try again when you have signal.', true, null, null);
+      if (!token) throw new ScanError(t('Scanning needs a connection. Try again when you have signal.'), true, null, null);
       const id = randomUUID();
       const thumb = await makeThumb(photos[0].uri);
       // The result is also saved in the account's scan history, so it follows the user.
@@ -157,7 +158,7 @@ export default function ScanScreen() {
     } catch (e) {
       if (e instanceof ScanError) {
         if (e.quota) setQuota(e.quota);
-        const notUsed = e.quota?.pro ? 'This scan wasn’t counted.' : 'Your free scan wasn’t used.';
+        const notUsed = e.quota?.pro ? t('This scan wasn’t counted.') : t('Your free scan wasn’t used.');
         setError(e.status === 402 || e.offline || !e.status ? e.message : `${e.message} ${notUsed}`);
       } else {
         setError(e instanceof Error ? e.message : String(e));
@@ -168,7 +169,7 @@ export default function ScanScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Identify a find' }} />
+      <Stack.Screen options={{ title: t('Identify a find') }} />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={[styles.quota, { backgroundColor: outOfScans ? p.warnBg : p.card, borderColor: p.border }]}>
@@ -176,31 +177,31 @@ export default function ScanScreen() {
             <Text style={{ color: outOfScans ? p.warnText : p.text, flex: 1 }}>
               {quota
                 ? unlimited
-                  ? 'Unlimited scans with Tidecut Pro'
+                  ? t('Unlimited scans with Tidecut Pro')
                   : outOfScans
-                    ? `You’ve used all ${quota.limit} free scans this month. More on ${monthDay(quota.resets_on)}.`
-                    : `${quota.remaining} of ${quota.limit} free scans left this month`
-                : quotaError ?? 'Checking your free scans…'}
+                    ? t('You’ve used all {{limit}} free scans this month. More on {{monthDay}}.', { limit: quota.limit, monthDay: monthDay(quota.resets_on) })
+                    : t('{{remaining}} of {{limit}} free scans left this month', { remaining: quota.remaining, limit: quota.limit })
+                : quotaError ?? t('Checking your free scans…')}
             </Text>
           </View>
           {quota && !unlimited ? (
             <Pressable onPress={() => (isPro ? loadQuota() : openPaywall('scans'))} accessibilityRole="button"
               style={[styles.upgrade, outOfScans ? { backgroundColor: p.accent } : { borderColor: p.accent, borderWidth: 1.5 }]}>
               <Text style={{ color: outOfScans ? '#1A1206' : p.accent, fontWeight: '700' }}>
-                {isPro ? 'Tidecut Pro is still being confirmed. Tap to check again' : 'Get unlimited scans with Tidecut Pro'}
+                {isPro ? t('Tidecut Pro is still being confirmed. Tap to check again') : t('Get unlimited scans with Tidecut Pro')}
               </Text>
             </Pressable>
           ) : null}
 
           {/* Photos */}
           <Card style={{ gap: 10 }}>
-            <Text style={[styles.label, { color: p.text }]}>Photos ({photos.length}/{MAX_PHOTOS})</Text>
+            <Text style={[styles.label, { color: p.text }]}>{t('Photos ({{length}}/{{MAX_PHOTOS}})', { length: photos.length, MAX_PHOTOS: MAX_PHOTOS })}</Text>
             <View style={styles.photoRow}>
               {photos.map((ph, i) => (
                 <View key={`${ph.uri}-${i}`}>
                   <Image source={{ uri: ph.uri }} style={styles.photo} />
                   <Pressable onPress={() => setPhotos((prev) => prev.filter((_, j) => j !== i))} style={styles.remove}
-                    accessibilityLabel={`Remove photo ${i + 1}`} hitSlop={6}>
+                    accessibilityLabel={t('Remove photo {{v}}', { v: i + 1 })} hitSlop={6}>
                     <Ionicons name="close-circle" size={24} color="#fff" />
                   </Pressable>
                 </View>
@@ -210,31 +211,29 @@ export default function ScanScreen() {
               <View style={styles.buttons}>
                 <Pressable onPress={() => addPhotos('camera')} style={[styles.outline, { borderColor: p.accent }]} accessibilityRole="button">
                   <Ionicons name="camera-outline" size={20} color={p.accent} />
-                  <Text style={{ color: p.accent, fontWeight: '600' }}>Take photo</Text>
+                  <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Take photo')}</Text>
                 </Pressable>
                 <Pressable onPress={() => addPhotos('library')} style={[styles.outline, { borderColor: p.accent }]} accessibilityRole="button">
                   <Ionicons name="images-outline" size={20} color={p.accent} />
-                  <Text style={{ color: p.accent, fontWeight: '600' }}>Choose</Text>
+                  <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Choose')}</Text>
                 </Pressable>
               </View>
             ) : null}
-            <Text style={{ color: p.muted, fontSize: 12 }}>
-              Tip: shoot both sides, close up, with a coin or ruler for scale.
-            </Text>
+            <Text style={{ color: p.muted, fontSize: 12 }}>{t('Tip: shoot both sides, close up, with a coin or ruler for scale.')}</Text>
           </Card>
 
           {/* Context (all optional) */}
           <Card style={{ gap: 12 }}>
-            <Text style={[styles.label, { color: p.text }]}>Where was it found? <Text style={{ color: p.muted, fontWeight: '400' }}>(optional)</Text></Text>
+            <Text style={[styles.label, { color: p.text }]}>{t('Where was it found?')} <Text style={{ color: p.muted, fontWeight: '400' }}>{t('(optional)')}</Text></Text>
             <View style={styles.chips}>
-              {LOCATION_TYPES.map((t) => (
-                <Chip key={t} label={LOCATION_LABEL[t]} selected={locationType === t}
-                  onPress={() => setLocationType(locationType === t ? null : t)} />
+              {LOCATION_TYPES.map((loc) => (
+                <Chip key={loc} label={t(LOCATION_LABEL[loc])} selected={locationType === loc}
+                  onPress={() => setLocationType(locationType === loc ? null : loc)} />
               ))}
             </View>
 
-            <Field label="Region">
-              <TextInput value={regionValue} onChangeText={setRegion} placeholder="e.g. Treasure Coast, Florida" maxLength={200}
+            <Field label={t('Region')}>
+              <TextInput value={regionValue} onChangeText={setRegion} placeholder={t('e.g. Treasure Coast, Florida')} maxLength={200}
                 placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
               {savedNames.length > 1 ? (
                 <View style={[styles.chips, { marginTop: 6 }]}>
@@ -244,21 +243,21 @@ export default function ScanScreen() {
             </Field>
             <View style={{ flexDirection: 'row', gap: 10 }}>
               <View style={{ flex: 1 }}>
-                <Field label={`Depth (${unit})`}>
-                  <TextInput value={depth} onChangeText={setDepth} keyboardType="decimal-pad" maxLength={10} placeholder="e.g. 6"
+                <Field label={t('Depth ({{unit}})', { unit: unit })}>
+                  <TextInput value={depth} onChangeText={setDepth} keyboardType="decimal-pad" maxLength={10} placeholder={t('e.g. 6')}
                     placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
                 </Field>
               </View>
               <View style={{ flex: 2 }}>
-                <Field label="Detector reading">
-                  <TextInput value={reading} onChangeText={setReading} maxLength={200} placeholder="e.g. VDI 78"
+                <Field label={t('Detector reading')}>
+                  <TextInput value={reading} onChangeText={setReading} maxLength={200} placeholder={t('e.g. VDI 78')}
                     placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
                 </Field>
               </View>
             </View>
-            <Field label="Notes">
+            <Field label={t('Notes')}>
               <TextInput value={notes} onChangeText={setNotes} multiline maxLength={2000}
-                placeholder="Size, weight, markings, anything odd" placeholderTextColor={p.muted}
+                placeholder={t('Size, weight, markings, anything odd')} placeholderTextColor={p.muted}
                 style={[styles.input, styles.notes, { color: p.text, borderColor: p.border }]} />
             </Field>
           </Card>
@@ -272,15 +271,13 @@ export default function ScanScreen() {
           <Pressable onPress={scan} disabled={!canScan} accessibilityRole="button"
             style={[styles.scan, { backgroundColor: p.accent, opacity: canScan ? 1 : 0.5 }]}>
             <Ionicons name="search" size={20} color="#1A1206" />
-            <Text style={styles.scanText}>{photos.length ? 'Identify' : 'Add a photo to start'}</Text>
+            <Text style={styles.scanText}>{photos.length ? t('Identify') : t('Add a photo to start')}</Text>
           </Pressable>
-          <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
-            Photos are sent through the Tidecut server to Anthropic’s Claude to identify the find. Tidecut keeps the result and a small thumbnail in your scan history, not the photos.
-          </Text>
+          <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>{t('Photos are sent through the Tidecut server to Anthropic’s Claude to identify the find. Tidecut keeps the result and a small thumbnail in your scan history, not the photos.')}</Text>
 
           {recent.length ? (
             <View style={{ gap: 8, marginTop: 8 }}>
-              <Text style={[styles.label, { color: p.text }]}>Recent scans</Text>
+              <Text style={[styles.label, { color: p.text }]}>{t('Recent scans')}</Text>
               {recent.slice(0, 10).map((s) => (
                 <Pressable key={s.id} onPress={() => router.push({ pathname: '/scan/[id]', params: { id: s.id } })} accessibilityRole="button">
                   <Card style={styles.recent}>
@@ -289,7 +286,7 @@ export default function ScanScreen() {
                       <Text numberOfLines={1} style={{ color: p.text, fontWeight: '600' }}>
                         {s.result.safety_alert ? '⚠︎ ' : ''}{s.result.identification}
                       </Text>
-                      <Text style={{ color: p.muted, fontSize: 13 }}>{formatDayTime(ms(s.at))} · {s.result.confidence} confidence</Text>
+                      <Text style={{ color: p.muted, fontSize: 13 }}>{t('{{formatDayTime}} · {{confidence}} confidence', { formatDayTime: formatDayTime(ms(s.at)), confidence: s.result.confidence })}</Text>
                     </View>
                     <Ionicons name="chevron-forward" size={18} color={p.muted} />
                   </Card>
@@ -304,8 +301,8 @@ export default function ScanScreen() {
         <View style={styles.overlay}>
           <View style={[styles.overlayCard, { backgroundColor: p.card }]}>
             <ActivityIndicator size="large" />
-            <Text style={{ color: p.text, fontSize: 17, fontWeight: '700' }}>Looking closely at your find…</Text>
-            <Text style={{ color: p.muted, textAlign: 'center' }}>This can take up to a minute. Keep the app open.</Text>
+            <Text style={{ color: p.text, fontSize: 17, fontWeight: '700' }}>{t('Looking closely at your find…')}</Text>
+            <Text style={{ color: p.muted, textAlign: 'center' }}>{t('This can take up to a minute. Keep the app open.')}</Text>
           </View>
         </View>
       </Modal>

@@ -9,6 +9,7 @@ import type { SavedBeachInfo } from '../storage';
 import { openPaywall } from './openPaywall';
 import { canSaveAnother, FREE_SWAP_DAYS, freeSwapAllowedAt, nextFreePick } from './plan';
 import { usePro } from './ProContext';
+import { appLocale, t } from '../i18n';
 
 /** Returns false if the paywall (or the weekly-switch note) showed instead of saving. */
 export function useSaveBeach(): (id: string, info?: SavedBeachInfo) => boolean {
@@ -20,9 +21,9 @@ export function useSaveBeach(): (id: string, info?: SavedBeachInfo) => boolean {
       else {
         // Removing the free beach starts the wait for a new one, so say so first.
         confirmAsync(
-          'Remove this beach?',
-          `On the free plan you can switch beaches once every ${FREE_SWAP_DAYS} days, so you may need to wait to pick a new one.`,
-          'Remove',
+          t('Remove this beach?'),
+          t('On the free plan you can switch beaches once every {{FREE_SWAP_DAYS}} days, so you may need to wait to pick a new one.', { FREE_SWAP_DAYS: FREE_SWAP_DAYS }),
+          t('Remove'),
         ).then((ok) => { if (ok) toggleSaved(id, info); });
       }
       return true;
@@ -35,12 +36,12 @@ export function useSaveBeach(): (id: string, info?: SavedBeachInfo) => boolean {
       const now = Date.now();
       const allowedAt = freeSwapAllowedAt(settings.freeBeach, id, now);
       if (allowedAt !== null) {
-        const day = new Date(allowedAt).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' });
+        const day = new Date(allowedAt).toLocaleDateString(appLocale(), { weekday: 'long', month: 'short', day: 'numeric' });
         confirmAsync(
-          'Your free beach is set for this week',
-          `On the free plan you can switch beaches once every ${FREE_SWAP_DAYS} days. You can pick a new one on ${day}. `
-            + 'Tidecut Pro lets you save every beach you hunt.',
-          'See Pro', false,
+          t('Your free beach is set for this week'),
+          t('On the free plan you can switch beaches once every {{FREE_SWAP_DAYS}} days. You can pick a new one on {{day}}. ', { FREE_SWAP_DAYS: FREE_SWAP_DAYS, day: day })
+            + t('Tidecut Pro lets you save every beach you hunt.'),
+          t('See Pro'), false,
         ).then((ok) => { if (ok) openPaywall('beaches'); });
         return false;
       }

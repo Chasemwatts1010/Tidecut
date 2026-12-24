@@ -11,6 +11,7 @@ import { usePro } from '../lib/pro/ProContext';
 import type { ScanResult } from '../lib/scanner/types';
 import { scanValue } from '../lib/valuation';
 import { Card, usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 const CONFIDENCE = {
   high: { label: 'High confidence', color: '#1F8A70' },
@@ -43,13 +44,13 @@ export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: 
         <View style={styles.alert} accessibilityRole="alert">
           <View style={styles.alertHead}>
             <Ionicons name="warning" size={26} color="#fff" />
-            <Text style={styles.alertTitle}>Safety alert</Text>
+            <Text style={styles.alertTitle}>{t('Safety alert')}</Text>
           </View>
           <Text style={styles.alertText}>{result.safety_alert}</Text>
           {Platform.OS !== 'web' ? (
             <Pressable onPress={() => Linking.openURL('tel:911')} style={styles.callButton} accessibilityRole="button">
               <Ionicons name="call" size={18} color="#b91c1c" />
-              <Text style={styles.callText}>Call 911</Text>
+              <Text style={styles.callText}>{t('Call 911')}</Text>
             </Pressable>
           ) : null}
         </View>
@@ -70,20 +71,20 @@ export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: 
       </Card>
 
       <Card style={{ gap: 12 }}>
-        <Fact icon="time-outline" label="Likely age" value={result.likely_age} />
-        <Fact icon="cube-outline" label="Likely material" value={result.likely_material} />
+        <Fact icon="time-outline" label={t('Likely age')} value={result.likely_age} />
+        <Fact icon="cube-outline" label={t('Likely material')} value={result.likely_material} />
         {isPro ? (
-          <Fact icon="pricetag-outline" label="Value" value={valueText} />
+          <Fact icon="pricetag-outline" label={t('Value')} value={valueText} />
         ) : (
-          <Pressable onPress={() => openPaywall('value')} accessibilityRole="button" accessibilityLabel="See its value with Tidecut Pro">
-            <Fact icon="lock-closed-outline" label="Value" value="See what it could be worth with Tidecut Pro" />
+          <Pressable onPress={() => openPaywall('value')} accessibilityRole="button" accessibilityLabel={t('See its value with Tidecut Pro')}>
+            <Fact icon="lock-closed-outline" label={t('Value')} value="See what it could be worth with Tidecut Pro" />
           </Pressable>
         )}
       </Card>
 
       {result.alternatives.length ? (
         <Card style={{ gap: 6 }}>
-          <Text style={[styles.heading, { color: p.text }]}>Could also be</Text>
+          <Text style={[styles.heading, { color: p.text }]}>{t('Could also be')}</Text>
           {result.alternatives.map((a) => (
             <Text key={a} style={{ color: p.text }}>• {a}</Text>
           ))}
@@ -91,7 +92,7 @@ export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: 
       ) : null}
 
       <Card style={{ gap: 6 }}>
-        <Text style={[styles.heading, { color: p.text }]}>Cleaning</Text>
+        <Text style={[styles.heading, { color: p.text }]}>{t('Cleaning')}</Text>
         <Text style={{ color: p.text, lineHeight: 21 }}>{result.cleaning_advice}</Text>
       </Card>
 
@@ -99,7 +100,7 @@ export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: 
         <View style={[styles.note, { backgroundColor: p.warnBg }]}>
           <Ionicons name="document-text-outline" size={20} color={p.warnText} />
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: p.warnText, fontWeight: '700' }}>Check the rules</Text>
+            <Text style={{ color: p.warnText, fontWeight: '700' }}>{t('Check the rules')}</Text>
             <Text style={{ color: p.warnText, lineHeight: 20 }}>{result.legal_note}</Text>
           </View>
         </View>
@@ -108,14 +109,12 @@ export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: 
       <Card style={{ gap: 6 }}>
         <View style={styles.inline}>
           <Ionicons name="camera-outline" size={18} color={p.accent} />
-          <Text style={[styles.heading, { color: p.text }]}>For a better ID</Text>
+          <Text style={[styles.heading, { color: p.text }]}>{t('For a better ID')}</Text>
         </View>
         <Text style={{ color: p.text, lineHeight: 21 }}>{result.better_photo_tips}</Text>
       </Card>
 
-      <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
-        AI identification from photos can be wrong. For anything valuable, get a professional appraisal.
-      </Text>
+      <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>{t('AI identification from photos can be wrong. For anything valuable, get a professional appraisal.')}</Text>
     </View>
   );
 }

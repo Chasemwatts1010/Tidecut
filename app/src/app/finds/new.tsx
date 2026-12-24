@@ -19,6 +19,7 @@ import { distanceKm, formatAccuracy, nearestBeach, parseDepth } from '../../lib/
 import { getPosition, type Position } from '../../lib/finds/location';
 import { storePhoto } from '../../lib/finds/photos';
 import { useKnownBeaches } from '../../lib/useOfflineData';
+import { t } from '../../lib/i18n';
 
 interface PickedPhoto {
   uri: string;
@@ -88,7 +89,7 @@ export default function NewFindScreen() {
       if (from === 'camera') {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          Alert.alert('Camera is off for Tidecut', 'Allow camera access in Settings to take photos of finds.');
+          Alert.alert(t('Camera is off for Tidecut'), t('Allow camera access in Settings to take photos of finds.'));
           return;
         }
       }
@@ -101,7 +102,7 @@ export default function NewFindScreen() {
         setPhoto({ uri: a.uri, width: a.width, height: a.height });
       }
     } catch (e) {
-      Alert.alert('Couldn’t get the photo', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('Couldn’t get the photo'), e instanceof Error ? e.message : String(e));
     }
   }
 
@@ -110,10 +111,10 @@ export default function NewFindScreen() {
 
   // The community feed only fills up if people share, so ask once after a private save.
   function askToShare(findId: string) {
-    Alert.alert('Share this find?', 'Other hunters at this beach would see the photo, what it is and the conditions. Never your exact spot or your notes.', [
-      { text: 'Don’t ask again', style: 'cancel', onPress: () => updateSettings({ noSharePrompt: true }) },
-      { text: 'Not now' },
-      { text: 'Share', onPress: () => { update(findId, { shared: true }); updateSettings({ shareFinds: true }); } },
+    Alert.alert(t('Share this find?'), t('Other hunters at this beach would see the photo, what it is and the conditions. Never your exact spot or your notes.'), [
+      { text: t('Don’t ask again'), style: 'cancel', onPress: () => updateSettings({ noSharePrompt: true }) },
+      { text: t('Not now') },
+      { text: t('Share'), onPress: () => { update(findId, { shared: true }); updateSettings({ shareFinds: true }); } },
     ]);
   }
 
@@ -143,7 +144,7 @@ export default function NewFindScreen() {
       // Wait for the form to finish closing: iOS can't show an alert over a screen that is leaving.
       if (!shared && !settings.noSharePrompt) setTimeout(() => askToShare(id), 800);
     } catch (e) {
-      Alert.alert('Couldn’t save the find', e instanceof Error ? e.message : String(e));
+      Alert.alert(t('Couldn’t save the find'), e instanceof Error ? e.message : String(e));
       setSaving(false);
     }
   }
@@ -154,11 +155,11 @@ export default function NewFindScreen() {
     <>
       <Stack.Screen
         options={{
-          title: 'Log a find',
+          title: t('Log a find'),
           headerRight: () => (
             <Pressable onPress={save} disabled={!canSave} hitSlop={10} accessibilityRole="button">
               <Text style={{ color: canSave ? p.sand : p.onBrandMuted, fontSize: 17, fontWeight: '700' }}>
-                {saving ? 'Saving…' : 'Save'}
+                {saving ? t('Saving…') : t('Save')}
               </Text>
             </Pressable>
           ),
@@ -171,7 +172,7 @@ export default function NewFindScreen() {
             {photo ? (
               <View>
                 <Image source={{ uri: photo.uri }} style={styles.photo} resizeMode="cover" />
-                <Pressable onPress={() => setPhoto(null)} style={styles.removePhoto} accessibilityLabel="Remove photo">
+                <Pressable onPress={() => setPhoto(null)} style={styles.removePhoto} accessibilityLabel={t('Remove photo')}>
                   <Ionicons name="close-circle" size={28} color="#fff" />
                 </Pressable>
               </View>
@@ -179,19 +180,19 @@ export default function NewFindScreen() {
             <View style={styles.photoButtons}>
               <Pressable onPress={() => pick('camera')} style={[styles.photoBtn, { borderColor: p.accent }]} accessibilityRole="button">
                 <Ionicons name="camera-outline" size={20} color={p.accent} />
-                <Text style={{ color: p.accent, fontWeight: '600' }}>{photo ? 'Retake' : 'Take photo'}</Text>
+                <Text style={{ color: p.accent, fontWeight: '600' }}>{photo ? t('Retake') : t('Take photo')}</Text>
               </Pressable>
               <Pressable onPress={() => pick('library')} style={[styles.photoBtn, { borderColor: p.accent }]} accessibilityRole="button">
                 <Ionicons name="images-outline" size={20} color={p.accent} />
-                <Text style={{ color: p.accent, fontWeight: '600' }}>Choose</Text>
+                <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Choose')}</Text>
               </Pressable>
             </View>
           </Card>
 
           {/* What it is */}
           <Card style={{ gap: 10 }}>
-            <Field label="What did you find?">
-              <TextInput value={title} onChangeText={setTitle} placeholder="e.g. 1964 silver dime" maxLength={80}
+            <Field label={t('What did you find?')}>
+              <TextInput value={title} onChangeText={setTitle} placeholder={t('e.g. 1964 silver dime')} maxLength={80}
                 placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
             </Field>
             <View style={styles.chips}>
@@ -213,28 +214,28 @@ export default function NewFindScreen() {
             <View style={styles.rowBetween}>
               <View style={[styles.inline, { flex: 1 }]}>
                 <MaterialCommunityIcons name="account-group" size={20} color={p.accent} />
-                <Text style={[styles.label, { color: p.text, flex: 1 }]}>Share with the Tidecut community</Text>
+                <Text style={[styles.label, { color: p.text, flex: 1 }]}>{t('Share with the Tidecut community')}</Text>
               </View>
               <Switch value={shared} onValueChange={setShared} trackColor={{ true: p.accent, false: p.border }}
-                thumbColor="#fff" accessibilityLabel="Share with the Tidecut community" />
+                thumbColor="#fff" accessibilityLabel={t('Share with the Tidecut community')} />
             </View>
             <Text style={{ color: p.muted, fontSize: 13, lineHeight: 18 }}>
               {shared
-                ? 'Pro hunters near this beach will see the photo, what it is and the conditions. Never your exact spot or your notes.'
-                : 'Off: only you can see this find.'}
+                ? t('Pro hunters near this beach will see the photo, what it is and the conditions. Never your exact spot or your notes.')
+                : t('Off: only you can see this find.')}
             </Text>
           </Card>
 
           {/* Where & when */}
           <Card style={{ gap: 6 }}>
             <View style={styles.rowBetween}>
-              <Text style={[styles.label, { color: p.text }]}>Location</Text>
+              <Text style={[styles.label, { color: p.text }]}>{t('Location')}</Text>
               <Pressable onPress={locate} disabled={locating} hitSlop={8} accessibilityRole="button">
-                <Text style={{ color: p.accent, fontWeight: '600' }}>{locating ? 'Locating…' : 'Update'}</Text>
+                <Text style={{ color: p.accent, fontWeight: '600' }}>{locating ? t('Locating…') : t('Update')}</Text>
               </Pressable>
             </View>
             {locating && !pos ? (
-              <View style={styles.inline}><ActivityIndicator size="small" /><Text style={{ color: p.muted }}>Getting a GPS fix…</Text></View>
+              <View style={styles.inline}><ActivityIndicator size="small" /><Text style={{ color: p.muted }}>{t('Getting a GPS fix…')}</Text></View>
             ) : pos ? (
               <Text style={{ color: p.text }}>
                 {pos.latitude.toFixed(5)}, {pos.longitude.toFixed(5)}{' '}
@@ -247,39 +248,37 @@ export default function NewFindScreen() {
 
           {/* Beach */}
           <Card style={{ gap: 8 }}>
-            <Text style={[styles.label, { color: p.text }]}>Beach</Text>
+            <Text style={[styles.label, { color: p.text }]}>{t('Beach')}</Text>
             <View style={styles.chips}>
               {choices.map((b) => (
                 <Chip key={b.id} label={b.id === nearest?.id ? `${b.name} (here)` : b.name}
                   selected={chosenBeach === b.id} onPress={() => { setBeachTouched(true); setBeachId(b.id); }} />
               ))}
-              <Chip label="Other / none" selected={chosenBeach === null} onPress={() => { setBeachTouched(true); setBeachId(null); }} />
+              <Chip label={t('Other / none')} selected={chosenBeach === null} onPress={() => { setBeachTouched(true); setBeachId(null); }} />
             </View>
           </Card>
 
           {/* Details */}
           <Card style={{ gap: 12 }}>
-            <Field label={`Depth (${settings.units === 'ft' ? 'inches' : 'cm'})`} error={depthInvalid ? 'Enter a number, like 6' : null}>
+            <Field label={t('Depth ({{v}})', { v: settings.units === 'ft' ? t('inches') : 'cm' })} error={depthInvalid ? t('Enter a number, like 6') : null}>
               <TextInput value={depth} onChangeText={setDepth} keyboardType="decimal-pad" placeholder={settings.units === 'ft' ? 'e.g. 6' : 'e.g. 15'}
                 placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: depthInvalid ? p.errText : p.border }]} />
             </Field>
-            <Field label="Detector reading">
-              <TextInput value={reading} onChangeText={setReading} placeholder="e.g. VDI 78, high tone" maxLength={200}
+            <Field label={t('Detector reading')}>
+              <TextInput value={reading} onChangeText={setReading} placeholder={t('e.g. VDI 78, high tone')} maxLength={200}
                 placeholderTextColor={p.muted} style={[styles.input, { color: p.text, borderColor: p.border }]} />
             </Field>
-            <Field label="Notes">
-              <TextInput value={notes} onChangeText={setNotes} placeholder="What is it? Where on the beach?" multiline maxLength={5000}
+            <Field label={t('Notes')}>
+              <TextInput value={notes} onChangeText={setNotes} placeholder={t('What is it? Where on the beach?')} multiline maxLength={5000}
                 placeholderTextColor={p.muted} style={[styles.input, styles.notes, { color: p.text, borderColor: p.border }]} />
             </Field>
           </Card>
 
           <Pressable onPress={save} disabled={!canSave} accessibilityRole="button"
             style={[styles.save, { backgroundColor: p.accent, opacity: canSave ? 1 : 0.5 }]}>
-            <Text style={styles.saveText}>{saving ? 'Saving…' : pos ? 'Save find' : 'Waiting for location…'}</Text>
+            <Text style={styles.saveText}>{saving ? t('Saving…') : pos ? t('Save find') : t('Waiting for location…')}</Text>
           </Pressable>
-          <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
-            Saved on your phone right away, and uploaded when you have signal.
-          </Text>
+          <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>{t('Saved on your phone right away, and uploaded when you have signal.')}</Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </>

@@ -10,6 +10,7 @@ import { MiniMap } from '../../components/MiniMap';
 import { Card, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
 import { facingLabel, normalizeDeg } from '../../lib/facing';
+import { t } from '../../lib/i18n';
 
 export default function FacingScreen() {
   const params = useLocalSearchParams<{ id: string; name?: string; lat: string; lon: string; deg: string; defaultDeg: string }>();
@@ -27,21 +28,19 @@ export default function FacingScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: params.name ? `${params.name}: direction` : 'Beach direction' }} />
+      <Stack.Screen options={{ title: params.name ? t('{{name}}: direction', { name: params.name }) : 'Beach direction' }} />
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
         <Card style={{ gap: 12, alignItems: 'center' }}>
-          <Text style={{ color: p.muted, textAlign: 'center' }}>
-            Point the arrow straight out to sea. Waves and wind from that direction count as onshore in the scores.
-          </Text>
+          <Text style={{ color: p.muted, textAlign: 'center' }}>{t('Point the arrow straight out to sea. Waves and wind from that direction count as onshore in the scores.')}</Text>
           <FacingPicker value={deg} onChange={setDeg}
             background={Number.isFinite(lat) && Number.isFinite(lon) ? <MiniMap latitude={lat} longitude={lon} /> : undefined} />
         </Card>
         <Pressable onPress={() => save(deg)} style={[styles.button, { backgroundColor: p.accent }]} accessibilityRole="button">
-          <Text style={styles.buttonText}>Save direction</Text>
+          <Text style={styles.buttonText}>{t('Save direction')}</Text>
         </Pressable>
         {deg !== defaultDeg ? (
           <Pressable onPress={() => setDeg(defaultDeg)} accessibilityRole="button" style={{ alignItems: 'center', padding: 8 }}>
-            <Text style={{ color: p.accent, fontWeight: '600' }}>Reset to {facingLabel(defaultDeg)}</Text>
+            <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Reset to {{facingLabel}}', { facingLabel: facingLabel(defaultDeg) })}</Text>
           </Pressable>
         ) : null}
       </ScrollView>

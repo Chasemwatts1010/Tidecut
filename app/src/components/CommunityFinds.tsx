@@ -21,6 +21,7 @@ import { usePro } from '../lib/pro/ProContext';
 import { FONTS, Text } from './Text';
 import { SceneBanner } from './BeachScene';
 import { Card, ScoreBadge, scoreNeon, useNow, usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 const SHOW_FIRST = 5;
 
@@ -42,7 +43,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
 
   // Fetch the summary, then (for Pro) the finds. Pure, so the effect can apply the result.
   const fetchAll = useCallback(async (): Promise<{ summary: CommunitySummary; finds: CommunityFind[]; locked: boolean }> => {
-    if (!token) throw new Error('Not signed in.');
+    if (!token) throw new Error(t('Not signed in.'));
     const sum = await getCommunitySummary(url, token, beachId);
     if (!sum.pro || sum.count === 0) return { summary: sum, finds: [], locked: !sum.pro };
     try {
@@ -93,18 +94,18 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
       report('other');
       return;
     }
-    Alert.alert(f.title || categoryLabel(f.category), `Shared by ${f.author_name}`, [
-      { text: 'Report as inappropriate', onPress: () => report('inappropriate') },
-      { text: 'Report as spam', onPress: () => report('spam') },
-      { text: 'Report: shows a private spot', onPress: () => report('location') },
+    Alert.alert(f.title || categoryLabel(f.category), t('Shared by {{author_name}}', { author_name: f.author_name }), [
+      { text: t('Report as inappropriate'), onPress: () => report('inappropriate') },
+      { text: t('Report as spam'), onPress: () => report('spam') },
+      { text: t('Report: shows a private spot'), onPress: () => report('location') },
       {
-        text: `Block ${f.author_name}`, style: 'destructive',
-        onPress: () => Alert.alert(`Block ${f.author_name}?`, 'You won’t see their finds anywhere in Tidecut. You can unblock them on your Profile.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Block', style: 'destructive', onPress: block },
+        text: t('Block {{author_name}}', { author_name: f.author_name }), style: 'destructive',
+        onPress: () => Alert.alert(t('Block {{author_name}}?', { author_name: f.author_name }), t('You won’t see their finds anywhere in Tidecut. You can unblock them on your Profile.'), [
+          { text: t('Cancel'), style: 'cancel' },
+          { text: t('Block'), style: 'destructive', onPress: block },
         ]),
       },
-      { text: 'Cancel', style: 'cancel' },
+      { text: t('Cancel'), style: 'cancel' },
     ]);
   }
 
@@ -115,7 +116,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
   const place = scopePlace(summary);
   const header = (
     <View style={styles.headRow}>
-      <Text style={[styles.h2, { color: p.text }]}>{area ? 'Hunters’ finds nearby' : 'Hunters’ finds here'}</Text>
+      <Text style={[styles.h2, { color: p.text }]}>{area ? t('Hunters’ finds nearby') : t('Hunters’ finds here')}</Text>
       {count > 0 ? (
         <View style={[styles.countPill, { backgroundColor: p.accent }]}>
           <Text style={{ color: p.onAccent, fontWeight: '900', fontSize: 12 }}>{count}</Text>
@@ -139,8 +140,8 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
         {header}
         <Pressable onPress={load} accessibilityRole="button">
           <Card style={{ gap: 4 }}>
-            <Text style={{ color: p.muted }}>Couldn’t load hunters’ finds. {error}</Text>
-            <Text style={{ color: p.accent, fontWeight: '700' }}>Try again</Text>
+            <Text style={{ color: p.muted }}>{t('Couldn’t load hunters’ finds. {{error}}', { error: error })}</Text>
+            <Text style={{ color: p.accent, fontWeight: '700' }}>{t('Try again')}</Text>
           </Card>
         </Pressable>
       </View>
@@ -157,10 +158,8 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
             <SceneBanner mood="sunset" height={70} leftPalm={0.5} rightPalm={0} style={{ borderRadius: 14 }} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Text style={{ color: p.text, fontWeight: '800' }}>No shared finds here yet</Text>
-            <Text style={{ color: p.muted, fontSize: 13, lineHeight: 18 }}>
-              Be the first: turn on “Share with the Tidecut community” when you log a find.
-            </Text>
+            <Text style={{ color: p.text, fontWeight: '800' }}>{t('No shared finds here yet')}</Text>
+            <Text style={{ color: p.muted, fontSize: 13, lineHeight: 18 }}>{t('Be the first: turn on “Share with the Tidecut community” when you log a find.')}</Text>
           </View>
         </Card>
       </View>
@@ -174,7 +173,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
       <View style={{ gap: 10 }}>
         {header}
         <Pressable onPress={() => openPaywall('community')} accessibilityRole="button"
-          accessibilityLabel={`${count} finds shared ${place}. Unlock with Tidecut Pro`}>
+          accessibilityLabel={t('{{count}} finds shared {{place}}. Unlock with Tidecut Pro', { count: count, place: place })}>
           <Card style={{ gap: 12, borderColor: p.accent }}>
             {[0, 1, 2].slice(0, Math.min(3, count)).map((i) => (
               <View key={i} style={[styles.ghostRow, { opacity: 0.55 - i * 0.15 }]}>
@@ -189,17 +188,15 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
               </View>
             ))}
             <View style={{ gap: 4 }}>
-              <Text style={{ color: p.text, fontWeight: '900', fontSize: 17 }}>
-                {count === 1 ? '1 find' : `${count} finds`} shared {place} in the last {summary?.days ?? 30} days
-              </Text>
-              {kinds ? <Text style={{ color: p.muted }}>{kinds}{summary && summary.hunters > 1 ? ` · by ${summary.hunters} hunters` : ''}</Text> : null}
+              <Text style={{ color: p.text, fontWeight: '900', fontSize: 17 }}>{t('{{count}} finds shared {{place}} in the last {{days}} days', { count, place, days: summary?.days ?? 30 })}</Text>
+              {kinds ? <Text style={{ color: p.muted }}>{kinds}{summary && summary.hunters > 1 ? t(' · by {{hunters}} hunters', { hunters: summary.hunters }) : ''}</Text> : null}
               {summary?.avg_score != null ? (
-                <Text style={{ color: p.muted }}>Found at an average score of {summary.avg_score}</Text>
+                <Text style={{ color: p.muted }}>{t('Found at an average score of {{avg_score}}', { avg_score: summary.avg_score })}</Text>
               ) : null}
             </View>
             <View style={[styles.unlock, { backgroundColor: p.accent }]}>
               <Ionicons name="lock-open" size={18} color={p.onAccent} />
-              <Text style={{ color: p.onAccent, fontWeight: '900', fontSize: 16 }}>See what they found</Text>
+              <Text style={{ color: p.onAccent, fontWeight: '900', fontSize: 16 }}>{t('See what they found')}</Text>
             </View>
           </Card>
         </Pressable>
@@ -213,10 +210,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
     <View style={{ gap: 10 }}>
       {header}
       {summary ? (
-        <Text style={{ color: p.muted, fontSize: 13 }}>
-          {categorySummary(summary.categories)} {area ? `${place} ` : ''}in the last {summary.days} days
-          {summary.avg_score != null ? ` · average score ${summary.avg_score}` : ''}
-        </Text>
+        <Text style={{ color: p.muted, fontSize: 13 }}>{t('{{categorySummary}} {{v}}in the last {{days}} days{{v2}}', { categorySummary: categorySummary(summary.categories), v: area ? `${place} ` : '', days: summary.days, v2: summary.avg_score != null ? t(' · average score {{avg_score}}', { avg_score: summary.avg_score }) : '' })}</Text>
       ) : null}
       {shown.map((f) => (
         <CommunityFindCard key={f.id} find={f} now={now} token={token} url={url} units={settings.units}
@@ -225,11 +219,11 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
       ))}
       {list.length > SHOW_FIRST ? (
         <Pressable onPress={() => setShowAll((v) => !v)} accessibilityRole="button" style={styles.more}>
-          <Text style={{ color: p.accent, fontWeight: '800' }}>{showAll ? 'Show fewer' : `Show all ${list.length}`}</Text>
+          <Text style={{ color: p.accent, fontWeight: '800' }}>{showAll ? t('Show fewer') : t('Show all {{length}}', { length: list.length })}</Text>
         </Pressable>
       ) : null}
       <Modal visible={!!viewing} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
-        <Pressable style={styles.viewer} onPress={() => setViewing(null)} accessibilityRole="button" accessibilityLabel="Close photo">
+        <Pressable style={styles.viewer} onPress={() => setViewing(null)} accessibilityRole="button" accessibilityLabel={t('Close photo')}>
           {viewing ? (
             <>
               <Image source={communityPhotoSource(url, token, viewing.id)} style={styles.viewerPhoto} resizeMode="contain" />
@@ -237,7 +231,7 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
                 {viewing.title || categoryLabel(viewing.category)}
               </Text>
               <Text style={{ color: 'rgba(255,255,255,0.7)', textAlign: 'center' }}>
-                {viewing.mine ? 'You' : viewing.author_name} · {agoLabel(viewing.found_at, now)}
+                {viewing.mine ? t('You') : viewing.author_name} · {agoLabel(viewing.found_at, now)}
               </Text>
             </>
           ) : null}
@@ -245,8 +239,8 @@ export function CommunityFinds({ beachId }: { beachId: string }) {
       </Modal>
       <Text style={{ color: p.muted, fontSize: 12 }}>
         {area
-          ? 'This beach is quiet lately, so these are from beaches nearby. Times are rounded and exact spots are never shown.'
-          : 'Shared by hunters within a few miles. Times are rounded and exact spots are never shown.'}
+          ? t('This beach is quiet lately, so these are from beaches nearby. Times are rounded and exact spots are never shown.')
+          : t('Shared by hunters within a few miles. Times are rounded and exact spots are never shown.')}
       </Text>
     </View>
   );
@@ -260,8 +254,8 @@ function CommunityFindCard({ find: f, now, token, url, units, onMore, onOpenPhot
   const c = f.conditions;
   const details = [
     c ? lowTideOffset(c.hours_from_low) : null,
-    c?.surf_ft != null ? `surf ${formatHeight(c.surf_ft, units, 1)}` : null,
-    f.depth_in != null ? `${formatDepth(f.depth_in, units)} deep` : null,
+    c?.surf_ft != null ? t('surf {{formatHeight}}', { formatHeight: formatHeight(c.surf_ft, units, 1) }) : null,
+    f.depth_in != null ? t('{{formatDepth}} deep', { formatDepth: formatDepth(f.depth_in, units) }) : null,
   ].filter(Boolean).join(' · ');
   return (
     <Card style={styles.findCard}>
@@ -280,22 +274,22 @@ function CommunityFindCard({ find: f, now, token, url, units, onMore, onOpenPhot
           {f.title || categoryLabel(f.category)}
         </Text>
         <Text style={{ color: p.muted, fontSize: 13 }} numberOfLines={1}>
-          {[milesAwayLabel(f.miles_away), f.mine ? 'You' : f.author_name, agoLabel(f.found_at, now)].filter(Boolean).join(' · ')}
+          {[milesAwayLabel(f.miles_away), f.mine ? t('You') : f.author_name, agoLabel(f.found_at, now)].filter(Boolean).join(' · ')}
         </Text>
         {details ? <Text style={{ color: p.muted, fontSize: 12 }} numberOfLines={1}>{details}</Text> : null}
         {f.detector_reading ? (
-          <Text style={{ color: p.muted, fontSize: 12 }} numberOfLines={1}>Reading: {f.detector_reading}</Text>
+          <Text style={{ color: p.muted, fontSize: 12 }} numberOfLines={1}>{t('Reading: {{detector_reading}}', { detector_reading: f.detector_reading })}</Text>
         ) : null}
       </View>
       <View style={styles.right}>
         {c?.score != null ? (
           <>
             <ScoreBadge score={c.score} size={38} />
-            <Text style={{ color: scoreNeon(c.score), fontSize: 10, fontWeight: '800', fontFamily: FONTS.extrabold }}>SCORE</Text>
+            <Text style={{ color: scoreNeon(c.score), fontSize: 10, fontWeight: '800', fontFamily: FONTS.extrabold }}>{t('SCORE')}</Text>
           </>
         ) : null}
         {onMore ? (
-          <Pressable onPress={onMore} hitSlop={10} accessibilityRole="button" accessibilityLabel="Report or block">
+          <Pressable onPress={onMore} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Report or block')}>
             <Ionicons name="ellipsis-horizontal" size={18} color={p.muted} />
           </Pressable>
         ) : null}

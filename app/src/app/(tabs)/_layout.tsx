@@ -8,6 +8,7 @@ import { OCEAN, OceanBackground } from '../../components/Ocean';
 import { FONTS } from '../../components/Text';
 import { useAppState } from '../../lib/AppState';
 import { needsOnboarding } from '../../lib/onboarding';
+import { t } from '../../lib/i18n';
 
 export default function TabsLayout() {
   const { ready, settings, saved } = useAppState();
@@ -29,7 +30,7 @@ export default function TabsLayout() {
       sceneStyle: { backgroundColor: p.bg },
       // Settings lives behind the gear in the top-left corner of every tab.
       headerLeft: () => (
-        <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityRole="button" accessibilityLabel="Settings"
+        <Pressable onPress={() => router.push('/settings')} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Settings')}
           style={{ marginLeft: 16, marginRight: 4, padding: 4 }}>
           <Ionicons name="settings-outline" size={24} color={p.onBrand} />
         </Pressable>
@@ -38,28 +39,28 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Beaches',
+          title: t('Beaches'),
           tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'umbrella' : 'umbrella-outline'} color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
         name="map"
         options={{
-          title: 'Map',
+          title: t('Map'),
           tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'map' : 'map-outline'} color={color as string} size={size} />,
         }}
       />
       <Tabs.Screen
         name="finds"
         options={{
-          title: 'Finds',
+          title: t('Finds'),
           tabBarIcon: ({ color, size, focused }) => <MaterialCommunityIcons name={focused ? 'treasure-chest' : 'treasure-chest-outline'} color={color as string} size={size + 2} />,
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
+          title: t('Profile'),
           tabBarIcon: ({ color, size, focused }) => <Ionicons name={focused ? 'person-circle' : 'person-circle-outline'} color={color as string} size={size + 2} />,
         }}
       />

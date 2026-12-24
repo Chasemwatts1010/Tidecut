@@ -8,6 +8,7 @@ import { Text } from './Text';
 import { CAN_SHARE_IMAGES, shareCard } from '../lib/shareImage';
 import type { CardRef } from './ShareCards';
 import { usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 export function SharePreview({ card, cardRef, message, options }: {
   card: ReactNode; cardRef: RefObject<CardRef | null>; message: string; options?: ReactNode;
@@ -36,10 +37,10 @@ export function SharePreview({ card, cardRef, message, options }: {
         <Pressable onPress={share} disabled={busy} accessibilityRole="button"
           style={[styles.button, { backgroundColor: p.accent, opacity: busy ? 0.7 : 1 }]}>
           {busy ? <ActivityIndicator color="#1A1206" /> : <Ionicons name="share-outline" size={20} color="#1A1206" />}
-          <Text style={styles.buttonText}>Share</Text>
+          <Text style={styles.buttonText}>{t('Share')}</Text>
         </Pressable>
       ) : (
-        <Text style={{ color: p.muted, textAlign: 'center' }}>Sharing pictures works in the iPhone app.</Text>
+        <Text style={{ color: p.muted, textAlign: 'center' }}>{t('Sharing pictures works in the iPhone app.')}</Text>
       )}
       {error ? <Text style={{ color: p.errText, textAlign: 'center' }}>{error}</Text> : null}
     </ScrollView>

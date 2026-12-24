@@ -3,12 +3,13 @@
 import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type BestWindow, type Units } from './forecast';
 import type { Find } from './finds/types';
 import { formatDepth } from './finds/geo';
+import { t } from './i18n';
 
 /** What the find is: the first line of its notes, or a plain fallback. */
 export function findTitle(f: Pick<Find, 'notes' | 'kind'>): string {
   const first = (f.notes ?? '').split('\n').map((l) => l.trim()).find(Boolean);
   if (first) return first.length > 60 ? `${first.slice(0, 57).trimEnd()}…` : first;
-  return f.kind === 'spot' ? 'A marked spot' : 'Beach find';
+  return f.kind === 'spot' ? t('A marked spot') : 'Beach find';
 }
 
 export interface FindCardData {
@@ -45,7 +46,7 @@ export interface BeachCardData {
 /** The beach's best window this week, on the beach's clock (`zone`: its name when it isn't the phone's). */
 export function beachCardData(beach: string, best: BestWindow, units: Units, tz: string | null,
   zone: string | null): BeachCardData {
-  const t = ms(best.low.time);
+  const at = ms(best.low.time);
   // The strongest reason with points, without its "+2:" prefix.
   const top = best.low.reasons
     .map(splitReason)
@@ -55,9 +56,9 @@ export function beachCardData(beach: string, best: BestWindow, units: Units, tz:
     beach,
     score: best.low.score,
     label: scoreLabel(best.low.score),
-    day: formatDay(t, tz),
+    day: formatDay(at, tz),
     window: `${formatTime(best.start, tz)} – ${formatTime(best.end, tz)}${zone ? ` ${zone}` : ''}`,
-    low: `Low tide ${formatTime(t, tz)}, ${formatHeight(best.low.height_ft, units, 1)}`,
+    low: t('Low tide {{formatTime}}, {{formatHeight}}', { formatTime: formatTime(at, tz), formatHeight: formatHeight(best.low.height_ft, units, 1) }),
     reason: top ? top.text : null,
   };
 }
@@ -66,8 +67,8 @@ export function beachCardData(beach: string, best: BestWindow, units: Units, tz:
 export function shareMessage(kind: 'find' | 'beach', d: FindCardData | BeachCardData): string {
   if (kind === 'find') {
     const f = d as FindCardData;
-    return `${f.title}${f.beach ? ` at ${f.beach}` : ''}, ${f.date}. Found with Tidecut.`;
+    return t('{{title}}{{v}}, {{date}}. Found with Tidecut.', { title: f.title, v: f.beach ? ` at ${f.beach}` : '', date: f.date });
   }
   const b = d as BeachCardData;
-  return `Best detecting window at ${b.beach} this week: ${b.day}, ${b.window} (score ${b.score}/10). From Tidecut.`;
+  return t('Best detecting window at {{beach}} this week: {{day}}, {{window}} (score {{score}}/10). From Tidecut.', { beach: b.beach, day: b.day, window: b.window, score: b.score });
 }

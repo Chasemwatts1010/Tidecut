@@ -16,6 +16,7 @@ import {
   FREE_FEATURES, PAYWALL_HEADLINE, PRO_FEATURES, periodLabel, priceLabel, trialDuration, trialLabel, type PaywallReason,
 } from '../lib/pro/plan';
 import { usePro } from '../lib/pro/ProContext';
+import { t } from '../lib/i18n';
 
 const APP_ICON = require('../../assets/icon.png');
 
@@ -31,7 +32,7 @@ export default function PaywallScreen() {
 
   const product = pro.annual?.product ?? null;
   const price = product ? priceLabel(product.priceString, product.subscriptionPeriod) : null;
-  const period = periodLabel(product?.subscriptionPeriod) ?? 'period';
+  const period = periodLabel(product?.subscriptionPeriod) ?? t('period');
   const trial = pro.trialEligible === false ? null : trialLabel(product?.introPrice);
   const trialFor = pro.trialEligible === false ? null : trialDuration(product?.introPrice);
   // Unknown eligibility: mention the trial, but don't promise it on the button.
@@ -45,11 +46,11 @@ export default function PaywallScreen() {
     const r = await pro.purchase();
     setBusy(null);
     if (r.outcome === 'purchased') {
-      Alert.alert('Welcome to Tidecut Pro', 'Community finds, every beach, unlimited find scans and alerts are unlocked.', [{ text: 'OK', onPress: close }]);
+      Alert.alert(t('Welcome to Tidecut Pro'), t('Community finds, every beach, unlimited find scans and alerts are unlocked.'), [{ text: t('OK'), onPress: close }]);
     } else if (r.outcome === 'pending') {
       setNotice({ ok: true, text: r.message ?? '' });
     } else if (r.outcome === 'failed') {
-      setNotice({ ok: false, text: r.message ?? 'The purchase didn’t go through.' });
+      setNotice({ ok: false, text: r.message ?? t('The purchase didn’t go through.') });
     }
   }
 
@@ -59,9 +60,9 @@ export default function PaywallScreen() {
     const r = await pro.restore();
     setBusy(null);
     if (r.restored) {
-      Alert.alert('Purchases restored', 'Tidecut Pro is active on this iPhone.', [{ text: 'OK', onPress: close }]);
+      Alert.alert(t('Purchases restored'), t('Tidecut Pro is active on this iPhone.'), [{ text: t('OK'), onPress: close }]);
     } else {
-      setNotice({ ok: false, text: r.message ?? 'Nothing to restore.' });
+      setNotice({ ok: false, text: r.message ?? t('Nothing to restore.') });
     }
   }
 
@@ -71,7 +72,7 @@ export default function PaywallScreen() {
         options={{
           title: '',
           headerLeft: () => (
-            <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
+            <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Close')}>
               <Ionicons name="close" size={26} color={p.onBrand} />
             </Pressable>
           ),
@@ -81,19 +82,19 @@ export default function PaywallScreen() {
         <View style={styles.hero}>
           <BeachScene mood="sunset" height={330} leftPalm={0.55} rightPalm={0.55} sky={false} />
           <Image source={APP_ICON} style={styles.appIcon} />
-          <Text style={[styles.kicker, { color: OCEAN.sand }]}>TIDECUT PRO</Text>
-          <Text style={[styles.headline, styles.heroShadow, { color: '#fff' }]}>{PAYWALL_HEADLINE[reason]}</Text>
+          <Text style={[styles.kicker, { color: OCEAN.sand }]}>{t('TIDECUT PRO')}</Text>
+          <Text style={[styles.headline, styles.heroShadow, { color: '#fff' }]}>{t(PAYWALL_HEADLINE[reason])}</Text>
         </View>
 
         {pro.isPro ? (
           <Card style={{ gap: 10 }}>
             <View style={styles.row}>
               <Ionicons name="checkmark-circle" size={24} color="#F2B33D" />
-              <Text style={[styles.feature, { color: p.text }]}>You have Tidecut Pro</Text>
+              <Text style={[styles.feature, { color: p.text }]}>{t('You have Tidecut Pro')}</Text>
             </View>
-            <Text style={{ color: p.muted }}>Community finds, hot beaches, every beach, unlimited find scans, alerts and insights are unlocked.</Text>
+            <Text style={{ color: p.muted }}>{t('Community finds, hot beaches, every beach, unlimited find scans, alerts and insights are unlocked.')}</Text>
             <Pressable onPress={pro.manageSubscription} accessibilityRole="button">
-              <Text style={{ color: p.accent, fontWeight: '600' }}>Manage subscription</Text>
+              <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Manage subscription')}</Text>
             </Pressable>
           </Card>
         ) : (
@@ -103,16 +104,16 @@ export default function PaywallScreen() {
                 <View key={f.title} style={styles.row}>
                   <Ionicons name={f.icon} size={22} color={p.accent} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.feature, { color: p.text }]}>{f.title}</Text>
-                    <Text style={{ color: p.muted }}>{f.text}</Text>
+                    <Text style={[styles.feature, { color: p.text }]}>{t(f.title)}</Text>
+                    <Text style={{ color: p.muted }}>{t(f.text)}</Text>
                   </View>
                 </View>
               ))}
             </Card>
 
             <View style={{ gap: 4, paddingHorizontal: 4 }}>
-              <Text style={[styles.small, { color: p.muted, fontWeight: '600' }]}>ALWAYS FREE</Text>
-              <Text style={[styles.small, { color: p.muted }]}>{FREE_FEATURES.join(' · ')}</Text>
+              <Text style={[styles.small, { color: p.muted, fontWeight: '600' }]}>{t('ALWAYS FREE')}</Text>
+              <Text style={[styles.small, { color: p.muted }]}>{FREE_FEATURES.map((f) => t(f)).join(' · ')}</Text>
             </View>
 
             {pro.status === 'loading' ? (
@@ -122,20 +123,18 @@ export default function PaywallScreen() {
                 <Pressable onPress={buy} disabled={busy !== null} accessibilityRole="button"
                   style={[styles.cta, { backgroundColor: p.accent, opacity: busy ? 0.6 : 1 }]}>
                   {busy === 'buy' ? <ActivityIndicator color="#1A1206" /> : (
-                    <Text style={styles.ctaText}>{trialCertain ? `Start ${trial}` : `Subscribe for ${price}`}</Text>
+                    <Text style={styles.ctaText}>{trialCertain ? t('Start {{trial}}', { trial: trial }) : t('Subscribe for {{price}}', { price: price })}</Text>
                   )}
                 </Pressable>
-                <Text style={[styles.priceLine, { color: p.text }]}>
-                  {trialFor ? `Free for ${trialFor}${trialCertain ? '' : ' for new subscribers'}, then ${price}.` : `${price}.`} Cancel anytime.
-                </Text>
+                <Text style={[styles.priceLine, { color: p.text }]}>{t('{{v}} Cancel anytime.', { v: trialFor ? t('Free for {{trialFor}}{{v}}, then {{price}}.', { trialFor: trialFor, v: trialCertain ? '' : t(' for new subscribers'), price: price }) : `${price}.` })}</Text>
               </View>
             ) : (
               <Card style={{ gap: 8 }}>
-                <Text style={{ color: p.text, fontWeight: '600' }}>Tidecut Pro isn’t available right now</Text>
-                <Text style={{ color: p.muted }}>{pro.statusMessage ?? 'The App Store didn’t return the subscription. Try again in a moment.'}</Text>
+                <Text style={{ color: p.text, fontWeight: '600' }}>{t('Tidecut Pro isn’t available right now')}</Text>
+                <Text style={{ color: p.muted }}>{pro.statusMessage ?? t('The App Store didn’t return the subscription. Try again in a moment.')}</Text>
                 {pro.status !== 'unavailable' ? (
                   <Pressable onPress={pro.refresh} accessibilityRole="button">
-                    <Text style={{ color: p.accent, fontWeight: '600' }}>Try again</Text>
+                    <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Try again')}</Text>
                   </Pressable>
                 ) : null}
               </Card>
@@ -150,31 +149,24 @@ export default function PaywallScreen() {
             <Pressable onPress={restore} disabled={busy !== null || pro.status === 'unavailable'} accessibilityRole="button"
               style={styles.restore}>
               {busy === 'restore' ? <ActivityIndicator /> : (
-                <Text style={{ color: pro.status === 'unavailable' ? p.muted : p.accent, fontWeight: '600', fontSize: 16 }}>
-                  Restore purchases
-                </Text>
+                <Text style={{ color: pro.status === 'unavailable' ? p.muted : p.accent, fontWeight: '600', fontSize: 16 }}>{t('Restore purchases')}</Text>
               )}
             </Pressable>
 
             {product && price ? (
-              <Text style={[styles.legal, { color: p.muted }]}>
-                {trialFor
-                  ? `If you start the free trial, payment of ${product.priceString} is charged to your Apple ID when the ${trialFor} trial ends, unless you cancel before then. `
-                  : `Payment of ${product.priceString} is charged to your Apple ID when you confirm the purchase. `}
-                Tidecut Pro renews automatically every {period} at {product.priceString} unless auto-renew is turned off at
-                least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours
-                before the period ends. Manage or cancel your subscription in your Apple ID’s App Store settings.
-              </Text>
+              <Text style={[styles.legal, { color: p.muted }]}>{t('{{v}}Tidecut Pro renews automatically every {{period}} at {{priceString}} unless auto-renew is turned off at least 24 hours before the end of the current period. Your account is charged for renewal within 24 hours before the period ends. Manage or cancel your subscription in your Apple ID’s App Store settings.', { v: trialFor
+                  ? t('If you start the free trial, payment of {{priceString}} is charged to your Apple ID when the {{trialFor}} trial ends, unless you cancel before then. ', { priceString: product.priceString, trialFor: trialFor })
+                  : t('Payment of {{priceString}} is charged to your Apple ID when you confirm the purchase. ', { priceString: product.priceString }), period: period, priceString: product.priceString })}</Text>
             ) : null}
           </>
         )}
 
         <View style={styles.links}>
           <Pressable onPress={() => Linking.openURL(TERMS_URL)} accessibilityRole="link">
-            <Text style={[styles.link, { color: p.muted }]}>Terms of Use</Text>
+            <Text style={[styles.link, { color: p.muted }]}>{t('Terms of Use')}</Text>
           </Pressable>
           <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} accessibilityRole="link">
-            <Text style={[styles.link, { color: p.muted }]}>Privacy Policy</Text>
+            <Text style={[styles.link, { color: p.muted }]}>{t('Privacy Policy')}</Text>
           </Pressable>
         </View>
       </ScrollView>

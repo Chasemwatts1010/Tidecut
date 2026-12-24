@@ -7,6 +7,7 @@ import { FONTS, Text } from './Text';
 
 import { formatDayTime, timeAgo } from '../lib/forecast';
 import type { LoadStatus } from '../lib/useOfflineData';
+import { t } from '../lib/i18n';
 
 export function usePalette() {
   return NIGHT;
@@ -51,11 +52,11 @@ export function scoreNeon(score: number): string {
 
 /** The metal name for a score: Gold, Silver, Copper, Iron or Trash. */
 export function scoreTier(score: number): string {
-  if (score >= 8) return 'Gold';
-  if (score >= 6) return 'Silver';
-  if (score >= 5) return 'Copper';
-  if (score >= 3) return 'Iron';
-  return 'Trash';
+  if (score >= 8) return t('Gold');
+  if (score >= 6) return t('Silver');
+  if (score >= 5) return t('Copper');
+  if (score >= 3) return t('Iron');
+  return t('Trash');
 }
 
 /** A glowing ring with the score inside: dark centre, neon ring and number. */
@@ -90,7 +91,7 @@ export function FreshnessBar({
     return (
       <View style={[styles.bar, { backgroundColor: p.accentSoft }]}>
         <ActivityIndicator size="small" />
-        <Text style={[styles.barText, { color: p.muted }]}>Downloading forecast…</Text>
+        <Text style={[styles.barText, { color: p.muted }]}>{t('Downloading forecast…')}</Text>
       </View>
     );
   }
@@ -99,11 +100,11 @@ export function FreshnessBar({
   if (!offline) {
     // All good: one quiet line, not a box of timestamps.
     return (
-      <Pressable onPress={onRetry} accessibilityRole="button" accessibilityHint="Downloads the latest forecast"
+      <Pressable onPress={onRetry} accessibilityRole="button" accessibilityHint={t('Downloads the latest forecast')}
         style={styles.quiet} hitSlop={8}>
         {status === 'refreshing' ? <ActivityIndicator size="small" /> : <View style={[styles.dot, { backgroundColor: '#4FD1C5', shadowColor: '#4FD1C5', shadowOpacity: 0.9, shadowRadius: 6 }]} />}
         <Text style={[styles.quietText, { color: p.muted }]}>
-          {status === 'refreshing' ? 'Checking the latest tides…' : when ? `Fresh forecast · updated ${timeAgo(when, now)}` : 'Not downloaded yet'}
+          {status === 'refreshing' ? t('Checking the latest tides…') : when ? t('Fresh forecast · updated {{timeAgo}}', { timeAgo: timeAgo(when, now) }) : t('Not downloaded yet')}
         </Text>
       </Pressable>
     );
@@ -112,19 +113,19 @@ export function FreshnessBar({
     <Pressable
       onPress={onRetry}
       accessibilityRole="button"
-      accessibilityHint="Downloads the latest forecast"
+      accessibilityHint={t('Downloads the latest forecast')}
       style={[styles.bar, { backgroundColor: p.warnBg }]}
     >
       <Ionicons name="cloud-offline-outline" size={20} color={p.warnText} />
       <View style={{ flex: 1 }}>
         <Text style={[styles.barText, { color: p.warnText }]}>
-          {when ? `You’re offline. Showing the forecast from ${timeAgo(when, now)}.` : 'You’re offline, and there’s no saved forecast yet.'}
+          {when ? t('You’re offline. Showing the forecast from {{timeAgo}}.', { timeAgo: timeAgo(when, now) }) : t('You’re offline, and there’s no saved forecast yet.')}
         </Text>
         <Text style={[styles.barSub, { color: p.warnText }]}>
           {error ? `${error} ` : ''}
-          {when ? `Saved ${formatDayTime(when)}` : ''}
-          {forecastAt ? ` · forecast from ${formatDayTime(forecastAt)}` : ''}
-          {' · Tap to try again'}
+          {when ? t('Saved {{formatDayTime}}', { formatDayTime: formatDayTime(when) }) : ''}
+          {forecastAt ? t(' · forecast from {{formatDayTime}}', { formatDayTime: formatDayTime(forecastAt) }) : ''}
+          {t(' · Tap to try again')}
         </Text>
       </View>
     </Pressable>

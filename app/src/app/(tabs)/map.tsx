@@ -19,6 +19,7 @@ import { Card, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
 import { useSaveBeach } from '../../lib/pro/useSaveBeach';
 import { useBeachList } from '../../lib/useOfflineData';
+import { t } from '../../lib/i18n';
 
 export default function MapScreen() {
   const p = usePalette();
@@ -49,7 +50,7 @@ export default function MapScreen() {
       if (perm.status !== 'granted' && ask && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync();
       if (perm.status !== 'granted') {
         if (ask && !perm.canAskAgain) {
-          Alert.alert('Location is off', 'To jump to where you are, allow location for Tidecut in Settings > Privacy > Location Services.');
+          Alert.alert(t('Location is off'), t('To jump to where you are, allow location for Tidecut in Settings > Privacy > Location Services.'));
         }
         return;
       }
@@ -66,8 +67,8 @@ export default function MapScreen() {
   const goToMeRef = useRef(goToMe);
   useEffect(() => {
     // iOS asks only the first time; after that this just recenters if allowed.
-    const t = setTimeout(() => void goToMeRef.current(true), 300);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => void goToMeRef.current(true), 300);
+    return () => clearTimeout(timer);
   }, []);
 
   // Beaches on OpenStreetMap in view, fetched once the map stops moving.
@@ -80,14 +81,14 @@ export default function MapScreen() {
   useEffect(() => {
     if (!box) return;
     let live = true;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       setLoading(true);
       discoverBeaches(settings.backendUrl, box)
         .then((r) => { if (live) setFound(r.beaches); })
         .catch(() => {})
         .finally(() => { if (live) setLoading(false); });
     }, 350);
-    return () => { live = false; clearTimeout(t); };
+    return () => { live = false; clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boxKey, settings.backendUrl]);
   // Hide blue pins that sit on a beach already in Tidecut.
@@ -124,8 +125,8 @@ export default function MapScreen() {
           <Ionicons name={box ? 'hand-left-outline' : 'search'} size={18} color={p.accent} />
           <Text style={{ color: p.text, flex: 1, fontSize: 14 }}>
             {box
-              ? 'Tap a pin to see its forecast or add it, or tap the coast to add your own spot.'
-              : 'Zoom in on any coast in the world to see its beaches.'}
+              ? t('Tap a pin to see its forecast or add it, or tap the coast to add your own spot.')
+              : t('Zoom in on any coast in the world to see its beaches.')}
           </Text>
           {loading ? <ActivityIndicator size="small" color={p.accent} /> : null}
         </View>
@@ -134,13 +135,13 @@ export default function MapScreen() {
       <Pressable
         onPress={() => mapRef.current?.animateToRegion(WORLD_REGION, 600)}
         style={[styles.globe, { backgroundColor: 'rgba(11,13,16,0.88)', borderColor: p.border }]}
-        accessibilityRole="button" accessibilityLabel="Show the whole world">
+        accessibilityRole="button" accessibilityLabel={t('Show the whole world')}>
         <Ionicons name="globe-outline" size={22} color={p.accent} />
       </Pressable>
       <Pressable
         onPress={() => void goToMe(true)}
         style={[styles.globe, { top: 130, backgroundColor: 'rgba(11,13,16,0.88)', borderColor: p.border }]}
-        accessibilityRole="button" accessibilityLabel="Go to my location">
+        accessibilityRole="button" accessibilityLabel={t('Go to my location')}>
         <Ionicons name="navigate-outline" size={21} color={p.accent} />
       </Pressable>
 
@@ -149,13 +150,13 @@ export default function MapScreen() {
           <Ionicons name="location" size={26} color="#2f8fd8" />
           <View style={{ flex: 1 }}>
             <Text style={[styles.title, { color: p.text }]} numberOfLines={2}>{picked.name}</Text>
-            <Text style={{ color: p.muted, fontSize: 13 }}>From OpenStreetMap</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>{t('From OpenStreetMap')}</Text>
           </View>
           <Pressable onPress={() => { addAt(picked.latitude, picked.longitude, picked.name); setPicked(null); }}
             style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
-            <Text style={{ color: p.onAccent, fontWeight: '800' }}>Add beach</Text>
+            <Text style={{ color: p.onAccent, fontWeight: '800' }}>{t('Add beach')}</Text>
           </Pressable>
-          <Pressable onPress={() => setPicked(null)} hitSlop={12} accessibilityLabel="Cancel">
+          <Pressable onPress={() => setPicked(null)} hitSlop={12} accessibilityLabel={t('Cancel')}>
             <Ionicons name="close" size={22} color={p.muted} />
           </Pressable>
         </Card>
@@ -163,14 +164,14 @@ export default function MapScreen() {
         <Card style={[styles.sheet, styles.row]}>
           <Ionicons name="location" size={26} color="#e8890c" />
           <View style={{ flex: 1 }}>
-            <Text style={[styles.title, { color: p.text }]}>New spot</Text>
+            <Text style={[styles.title, { color: p.text }]}>{t('New spot')}</Text>
             <Text style={{ color: p.muted }}>{pending.latitude.toFixed(4)}, {pending.longitude.toFixed(4)}</Text>
           </View>
           <Pressable onPress={() => { addAt(pending.latitude, pending.longitude); setPending(null); }}
             style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
-            <Text style={{ color: p.onAccent, fontWeight: '800' }}>Add beach here</Text>
+            <Text style={{ color: p.onAccent, fontWeight: '800' }}>{t('Add beach here')}</Text>
           </Pressable>
-          <Pressable onPress={() => setPending(null)} hitSlop={12} accessibilityLabel="Cancel">
+          <Pressable onPress={() => setPending(null)} hitSlop={12} accessibilityLabel={t('Cancel')}>
             <Ionicons name="close" size={22} color={p.muted} />
           </Pressable>
         </Card>
@@ -179,9 +180,9 @@ export default function MapScreen() {
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={[styles.title, { color: p.text }]} numberOfLines={1}>{selected.name}</Text>
-              {'noaa_station' in selected ? <Text style={{ color: p.muted }}>NOAA station {String(selected.noaa_station)}</Text> : null}
+              {'noaa_station' in selected ? <Text style={{ color: p.muted }}>{t('NOAA station {{station}}', { station: String(selected.noaa_station) })}</Text> : null}
             </View>
-            <Pressable onPress={() => setSelectedId(null)} hitSlop={12} accessibilityLabel="Close">
+            <Pressable onPress={() => setSelectedId(null)} hitSlop={12} accessibilityLabel={t('Close')}>
               <Ionicons name="close" size={22} color={p.muted} />
             </Pressable>
           </View>
@@ -192,11 +193,11 @@ export default function MapScreen() {
               accessibilityRole="button">
               <Ionicons name={isSaved(selected.id) ? 'star' : 'star-outline'} size={16} color={isSaved(selected.id) ? p.onAccent : p.accent} />
               <Text style={{ color: isSaved(selected.id) ? p.onAccent : p.accent, fontWeight: '800' }}>
-                {isSaved(selected.id) ? 'Saved' : 'Save'}
+                {isSaved(selected.id) ? t('Saved') : t('Save')}
               </Text>
             </Pressable>
             <Pressable onPress={() => open(selected.id)} style={[styles.button, styles.grow, { borderColor: p.accent }]} accessibilityRole="button">
-              <Text style={{ color: p.accent, fontWeight: '800' }}>See forecast</Text>
+              <Text style={{ color: p.accent, fontWeight: '800' }}>{t('See forecast')}</Text>
               <Ionicons name="chevron-forward" size={16} color={p.accent} />
             </Pressable>
           </View>

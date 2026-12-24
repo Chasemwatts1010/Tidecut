@@ -1,7 +1,9 @@
-jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'));
-
 import i18n, { addTranslations, resolveLanguage, showLanguage, t } from './index';
+
+jest.mock('@react-native-async-storage/async-storage', () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 
 describe('translations from the server', () => {
   afterAll(() => showLanguage('en'));

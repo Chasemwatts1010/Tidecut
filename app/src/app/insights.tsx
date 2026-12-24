@@ -14,6 +14,7 @@ import { computeInsights, MIN_FINDS } from '../lib/insights';
 import { openPaywall } from '../lib/pro/openPaywall';
 import { usePro } from '../lib/pro/ProContext';
 import { useKnownBeaches } from '../lib/useOfflineData';
+import { t } from '../lib/i18n';
 
 export default function InsightsScreen() {
   const p = usePalette();
@@ -24,70 +25,57 @@ export default function InsightsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Your insights' }} />
+      <Stack.Screen options={{ title: t('Your insights') }} />
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
         {!isPro ? (
           <Card style={{ gap: 10 }}>
-            <Text style={[styles.h2, { color: p.text }]}>See what your finds have in common</Text>
-            <Text style={{ color: p.muted }}>
-              Tidecut Pro shows the score, tide and surf each find came at, sums up the conditions you do best in, and
-              ranks your most productive beaches.
-            </Text>
+            <Text style={[styles.h2, { color: p.text }]}>{t('See what your finds have in common')}</Text>
+            <Text style={{ color: p.muted }}>{t('Tidecut Pro shows the score, tide and surf each find came at, sums up the conditions you do best in, and ranks your most productive beaches.')}</Text>
             <Pressable onPress={() => openPaywall('insights')} accessibilityRole="button"
               style={[styles.button, { backgroundColor: p.accent }]}>
-              <Text style={styles.buttonText}>See insights with Pro</Text>
+              <Text style={styles.buttonText}>{t('See insights with Pro')}</Text>
             </Pressable>
           </Card>
         ) : !r.ready ? (
           <Card style={{ gap: 8, alignItems: 'center', paddingVertical: 24 }}>
             <Ionicons name="analytics-outline" size={40} color={p.accent} />
             <Text style={[styles.h2, { color: p.text, textAlign: 'center' }]}>
-              {r.finds === 0 ? 'Your insights start with your first find' : `${r.needed} more ${r.needed === 1 ? 'find' : 'finds'} to go`}
+              {r.finds === 0 ? t('Your insights start with your first find') : t('{{count}} more finds to go', { count: r.needed })}
             </Text>
-            <Text style={{ color: p.muted, textAlign: 'center' }}>
-              Log {MIN_FINDS} finds and Tidecut will show the scores, tides and surf you find things in, and your best
-              beaches. You’ve logged {r.finds} so far. Happy hunting!
-            </Text>
+            <Text style={{ color: p.muted, textAlign: 'center' }}>{t('Log {{MIN_FINDS}} finds and Tidecut will show the scores, tides and surf you find things in, and your best beaches. You’ve logged {{finds}} so far. Happy hunting!', { MIN_FINDS: MIN_FINDS, finds: r.finds })}</Text>
             <Pressable onPress={() => router.push('/finds/new')} accessibilityRole="button"
               style={[styles.button, { backgroundColor: p.accent, alignSelf: 'stretch' }]}>
-              <Text style={styles.buttonText}>Log a find</Text>
+              <Text style={styles.buttonText}>{t('Log a find')}</Text>
             </Pressable>
           </Card>
         ) : (
           <>
             <OceanPanel style={{ gap: 8 }} from={OCEAN.deep} to={OCEAN.teal}>
-              <Text style={[styles.kicker, { color: p.sand }]}>YOUR BEST CONDITIONS</Text>
+              <Text style={[styles.kicker, { color: p.sand }]}>{t('YOUR BEST CONDITIONS')}</Text>
               <Text style={[styles.headline, { color: p.onBrand }]}>
-                {r.headline ?? 'Conditions are still being worked out for your finds.'}
+                {r.headline ?? t('Conditions are still being worked out for your finds.')}
               </Text>
               {r.avgHoursFromLow !== null ? (
-                <Text style={{ color: p.onBrandMuted }}>On average you find things {r.avgHoursFromLow} h from low tide.</Text>
+                <Text style={{ color: p.onBrandMuted }}>{t('On average you find things {{avgHoursFromLow}} h from low tide.', { avgHoursFromLow: r.avgHoursFromLow })}</Text>
               ) : null}
               {r.afterBigSurf ? (
-                <Text style={{ color: p.onBrandMuted }}>
-                  {r.afterBigSurf} of your {r.finds} finds came after big surf (6 ft or more in the 3 days before).
-                </Text>
+                <Text style={{ color: p.onBrandMuted }}>{t('{{afterBigSurf}} of your {{finds}} finds came after big surf (6 ft or more in the 3 days before).', { afterBigSurf: r.afterBigSurf, finds: r.finds })}</Text>
               ) : null}
               {r.known < r.finds ? (
-                <Text style={{ color: p.onBrandMuted, fontSize: 12, marginTop: 4 }}>
-                  Conditions are known for {r.known} of {r.finds} finds. Finds older than two weeks when first
-                  uploaded, or not at a beach, don’t have them.
-                </Text>
+                <Text style={{ color: p.onBrandMuted, fontSize: 12, marginTop: 4 }}>{t('Conditions are known for {{known}} of {{finds}} finds. Finds older than two weeks when first uploaded, or not at a beach, don’t have them.', { known: r.known, finds: r.finds })}</Text>
               ) : null}
             </OceanPanel>
 
-            <Text style={[styles.h2, { color: p.text }]}>Finds by score</Text>
+            <Text style={[styles.h2, { color: p.text }]}>{t('Finds by score')}</Text>
             <Card>
               {r.known ? (
                 <ScoreBars counts={r.byScore} p={p} />
               ) : (
-                <Text style={{ color: p.muted }}>
-                  No scores yet. They show up here once Tidecut has worked out the conditions for your finds.
-                </Text>
+                <Text style={{ color: p.muted }}>{t('No scores yet. They show up here once Tidecut has worked out the conditions for your finds.')}</Text>
               )}
             </Card>
 
-            <Text style={[styles.h2, { color: p.text }]}>Most productive beaches</Text>
+            <Text style={[styles.h2, { color: p.text }]}>{t('Most productive beaches')}</Text>
             <Card style={{ gap: 0, paddingVertical: 4 }}>
               {r.beaches.map((b, i) => (
                 <View key={b.beachId ?? 'none'} style={[styles.beachRow,
@@ -96,8 +84,8 @@ export default function InsightsScreen() {
                   <View style={{ flex: 1 }}>
                     <Text style={{ color: p.text, fontWeight: '600', fontSize: 16 }}>{b.name}</Text>
                     <Text style={{ color: p.muted }}>
-                      {b.finds} {b.finds === 1 ? 'find' : 'finds'}
-                      {b.avgScore !== null ? ` · average score ${b.avgScore}` : ''}
+                      {t('{{count}} finds', { count: b.finds })}
+                      {b.avgScore !== null ? t(' · average score {{avgScore}}', { avgScore: b.avgScore }) : ''}
                     </Text>
                   </View>
                 </View>
@@ -131,12 +119,9 @@ function ScoreBars({ counts, p }: { counts: number[]; p: Palette }) {
 
   return (
     <View style={{ gap: 6 }}>
-      <Text style={{ color: p.muted, fontSize: 13 }} accessibilityLiveRegion="polite">
-        {counts[focus]} {counts[focus] === 1 ? 'find' : 'finds'} at score {focus + 1}
-        {picked === null ? ' (your most common)' : ''}. Tap a bar to see its count.
-      </Text>
+      <Text style={{ color: p.muted, fontSize: 13 }} accessibilityLiveRegion="polite">{t('{{count}} finds at score {{score}}{{note}}. Tap a bar to see its count.', { count: counts[focus], score: focus + 1, note: picked === null ? t(' (your most common)') : '' })}</Text>
       <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`} accessibilityLabel={
-        `Finds by score: ${counts.map((c, i) => `${i + 1}: ${c}`).join(', ')}`}>
+        t('Finds by score: {{join}}', { join: counts.map((c, i) => `${i + 1}: ${c}`).join(', ') })}>
         <Defs>
           {counts.map((_, i) => (
             <LinearGradient key={`g${i}`} id={`sb${uid}${i}`} x1="0" y1="0" x2="0" y2="1">
@@ -165,10 +150,10 @@ function ScoreBars({ counts, p }: { counts: number[]; p: Palette }) {
       <View style={[StyleSheet.absoluteFill, { flexDirection: 'row', marginLeft: `${(LEFT / W) * 100}%`, top: 24 }]}>
         {counts.map((c, i) => (
           <Pressable key={i} style={{ flex: 1 }} onPress={() => setPicked(picked === i ? null : i)}
-            accessibilityRole="button" accessibilityLabel={`Score ${i + 1}: ${c} ${c === 1 ? 'find' : 'finds'}`} />
+            accessibilityRole="button" accessibilityLabel={t('Score {{score}}: {{count}} finds', { score: i + 1, count: c })} />
         ))}
       </View>
-      <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>Score of the nearest low tide</Text>
+      <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>{t('Score of the nearest low tide')}</Text>
     </View>
   );
 }

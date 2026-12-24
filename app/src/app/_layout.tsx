@@ -19,7 +19,7 @@ import { AuthProvider } from '../lib/account/AuthContext';
 import { AppStateProvider } from '../lib/AppState';
 import { FindsProvider } from '../lib/finds/FindsContext';
 import { ProProvider } from '../lib/pro/ProContext';
-import { useTranslation } from '../lib/i18n';
+import { t, useTranslation } from '../lib/i18n';
 
 // Keep the splash screen up until the typeface has loaded, so text never jumps fonts.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -31,13 +31,11 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <View style={{ flex: 1, backgroundColor: OCEAN.deep, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 }}>
-      <Text style={{ color: '#FFF8EB', fontSize: 22, fontWeight: '800', textAlign: 'center' }}>Something went wrong</Text>
-      <Text style={{ color: 'rgba(255,248,235,0.7)', textAlign: 'center' }}>
-        Your beaches and finds are safe. {error.message}
-      </Text>
+      <Text style={{ color: '#FFF8EB', fontSize: 22, fontWeight: '800', textAlign: 'center' }}>{t('Something went wrong')}</Text>
+      <Text style={{ color: 'rgba(255,248,235,0.7)', textAlign: 'center' }}>{t('Your beaches and finds are safe. {{message}}', { message: error.message })}</Text>
       <Pressable onPress={retry} accessibilityRole="button"
         style={{ backgroundColor: '#F2B33D', borderRadius: 12, paddingHorizontal: 24, paddingVertical: 12, marginTop: 8 }}>
-        <Text style={{ color: '#1A1206', fontWeight: '900', fontSize: 16 }}>Try again</Text>
+        <Text style={{ color: '#1A1206', fontWeight: '900', fontSize: 16 }}>{t('Try again')}</Text>
       </Pressable>
     </View>
   );
@@ -77,21 +75,21 @@ export default function RootLayout() {
                 contentStyle: { backgroundColor: p.bg },
               }}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: 'Beaches' }} />
-                <Stack.Screen name="beach/new" options={{ title: 'Add a beach', presentation: 'modal' }} />
-                <Stack.Screen name="beach/facing" options={{ title: 'Beach direction', presentation: 'modal' }} />
-                <Stack.Screen name="finds/new" options={{ title: 'Log a find', presentation: 'modal' }} />
-                <Stack.Screen name="finds/[id]" options={{ title: '', headerBackTitle: 'Finds' }} />
-                <Stack.Screen name="scan/index" options={{ title: 'Identify a find', headerBackTitle: 'Back' }} />
-                <Stack.Screen name="scan/[id]" options={{ title: 'Scan result', headerBackTitle: 'Back' }} />
-                <Stack.Screen name="insights" options={{ title: 'Your insights', headerBackTitle: 'Finds' }} />
+                <Stack.Screen name="beach/[id]" options={{ title: '', headerBackTitle: t('Beaches') }} />
+                <Stack.Screen name="beach/new" options={{ title: t('Add a beach'), presentation: 'modal' }} />
+                <Stack.Screen name="beach/facing" options={{ title: t('Beach direction'), presentation: 'modal' }} />
+                <Stack.Screen name="finds/new" options={{ title: t('Log a find'), presentation: 'modal' }} />
+                <Stack.Screen name="finds/[id]" options={{ title: '', headerBackTitle: t('Finds') }} />
+                <Stack.Screen name="scan/index" options={{ title: t('Identify a find'), headerBackTitle: t('Back') }} />
+                <Stack.Screen name="scan/[id]" options={{ title: t('Scan result'), headerBackTitle: t('Back') }} />
+                <Stack.Screen name="insights" options={{ title: t('Your insights'), headerBackTitle: t('Finds') }} />
                 <Stack.Screen name="paywall" options={{ title: '', presentation: 'modal' }} />
-                <Stack.Screen name="share/find/[id]" options={{ title: 'Share', presentation: 'modal' }} />
-                <Stack.Screen name="share/beach/[id]" options={{ title: 'Share', presentation: 'modal' }} />
+                <Stack.Screen name="share/find/[id]" options={{ title: t('Share'), presentation: 'modal' }} />
+                <Stack.Screen name="share/beach/[id]" options={{ title: t('Share'), presentation: 'modal' }} />
                 <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
-                <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
-                <Stack.Screen name="language" options={{ title: 'Language', headerBackTitle: 'Settings' }} />
-                <Stack.Screen name="account/delete" options={{ title: 'Delete account', presentation: 'modal' }} />
+                <Stack.Screen name="settings" options={{ title: t('Settings'), headerBackTitle: t('Back') }} />
+                <Stack.Screen name="language" options={{ title: t('Language'), headerBackTitle: t('Settings') }} />
+                <Stack.Screen name="account/delete" options={{ title: t('Delete account'), presentation: 'modal' }} />
               </Stack>
             </FindsProvider>
           </ProProvider>

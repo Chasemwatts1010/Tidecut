@@ -4,6 +4,7 @@ import { Text } from './Text';
 import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type Units } from '../lib/forecast';
 import type { ScoredLow } from '../lib/types';
 import { Card, ScoreBadge, scoreTier, usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 export function LowTideCard({ low, units, highlight, timeZone, zone, showDay = true }: {
   low: ScoredLow; units: Units; highlight?: boolean;
@@ -13,19 +14,16 @@ export function LowTideCard({ low, units, highlight, timeZone, zone, showDay = t
   timeZone?: string | null; zone?: string | null;
 }) {
   const p = usePalette();
-  const t = ms(low.time);
+  const at = ms(low.time);
   return (
     <Card style={highlight ? { borderColor: p.accent, borderWidth: 2 } : undefined}>
       <View style={styles.head}>
         <ScoreBadge score={low.score} />
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: p.text }]}>
-            {showDay ? `${formatDay(t, timeZone)} · ` : 'Low tide '}{formatTime(t, timeZone)}{zone ? ` ${zone}` : ''}
+            {showDay ? `${formatDay(at, timeZone)} · ` : t('Low tide ')}{formatTime(at, timeZone)}{zone ? ` ${zone}` : ''}
           </Text>
-          <Text style={{ color: p.muted }}>
-            {scoreTier(low.score)} dig · {scoreLabel(low.score)} · {formatHeight(low.height_ft, units, 2)}
-            {highlight ? ' · best this week' : ''}
-          </Text>
+          <Text style={{ color: p.muted }}>{t('{{scoreTier}} dig · {{scoreLabel}} · {{formatHeight}}{{v}}', { scoreTier: scoreTier(low.score), scoreLabel: scoreLabel(low.score), formatHeight: formatHeight(low.height_ft, units, 2), v: highlight ? t(' · best this week') : '' })}</Text>
         </View>
       </View>
       <View style={styles.reasons}>

@@ -1,9 +1,10 @@
 // Web preview only: there's no app folder, so photos are kept as data URLs.
 
 import { ApiError, authHeaders, normalizeBaseUrl } from '../api';
+import { t } from '../i18n';
 
 const store = new Map<string, string>();
-const KEY = (name: string) => `tidecut:photo:${name}`;
+const KEY = (name: string) => t('tidecut:photo:{{name}}', { name: name });
 
 export async function storePhoto(sourceUri: string, id: string): Promise<string> {
   const blob = await (await fetch(sourceUri)).blob();
@@ -38,7 +39,7 @@ export function deletePhoto(name: string): void {
 
 export async function uploadPhoto(baseUrl: string, token: string, findId: string, name: string): Promise<void> {
   const uri = photoUri(name);
-  if (!uri) throw new ApiError('Photo file is missing on this device.');
+  if (!uri) throw new ApiError(t('Photo file is missing on this device.'));
   const blob = await (await fetch(uri)).blob();
   let res: Response;
   try {
@@ -48,9 +49,9 @@ export async function uploadPhoto(baseUrl: string, token: string, findId: string
       body: blob,
     });
   } catch {
-    throw new ApiError("Can't reach the server to upload the photo.", true);
+    throw new ApiError(t('Can\'t reach the server to upload the photo.'), true);
   }
-  if (!res.ok) throw new ApiError(`Photo upload failed (${res.status})`);
+  if (!res.ok) throw new ApiError(t('Photo upload failed ({{status}})', { status: res.status }));
 }
 
 export async function downloadPhoto(baseUrl: string, token: string, findId: string): Promise<string> {
@@ -58,9 +59,9 @@ export async function downloadPhoto(baseUrl: string, token: string, findId: stri
   try {
     res = await fetch(`${normalizeBaseUrl(baseUrl)}/finds/${findId}/photo`, { headers: authHeaders(token) });
   } catch {
-    throw new ApiError("Can't reach the server to download the photo.", true);
+    throw new ApiError(t('Can\'t reach the server to download the photo.'), true);
   }
-  if (!res.ok) throw new ApiError(`Photo download failed (${res.status})`);
+  if (!res.ok) throw new ApiError(t('Photo download failed ({{status}})', { status: res.status }));
   const blob = await res.blob();
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const r = new FileReader();

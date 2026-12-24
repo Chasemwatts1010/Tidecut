@@ -13,6 +13,7 @@ import { useMoney } from '../lib/currency';
 import { collectionValue, findValue, latestScanByFind } from '../lib/valuation';
 import { FONTS, Text } from './Text';
 import { Card, usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 const GREEN = '#7BD88F';
 
@@ -27,14 +28,14 @@ export function FindValueCard({ find }: { find: Find }) {
 
   if (!isPro) {
     return (
-      <Pressable onPress={() => openPaywall('value')} accessibilityRole="button" accessibilityLabel="See what this find could be worth with Tidecut Pro">
+      <Pressable onPress={() => openPaywall('value')} accessibilityRole="button" accessibilityLabel={t('See what this find could be worth with Tidecut Pro')}>
         <Card style={styles.row}>
           <View style={[styles.icon, { backgroundColor: 'rgba(123,216,143,0.14)' }]}>
             <Ionicons name="cash-outline" size={22} color={GREEN} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>What could it be worth?</Text>
-            <Text style={{ color: p.muted, fontSize: 13 }}>See an estimated value for every find with Pro.</Text>
+            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>{t('What could it be worth?')}</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>{t('See an estimated value for every find with Pro.')}</Text>
           </View>
           <Ionicons name="lock-closed" size={18} color={p.accent} />
         </Card>
@@ -50,8 +51,8 @@ export function FindValueCard({ find }: { find: Find }) {
             <Ionicons name="cash-outline" size={22} color={GREEN} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>Estimated value</Text>
-            <Text style={{ color: p.muted, fontSize: 13 }}>Identify this find to see what it could be worth.</Text>
+            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>{t('Estimated value')}</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>{t('Identify this find to see what it could be worth.')}</Text>
           </View>
           <Ionicons name="chevron-forward" size={20} color={p.muted} />
         </Card>
@@ -65,9 +66,9 @@ export function FindValueCard({ find }: { find: Find }) {
         <Ionicons name="cash" size={22} color={GREEN} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text style={{ color: p.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1 }}>ESTIMATED VALUE</Text>
-        <Text style={styles.big}>{value.high === 0 ? 'Not much' : money.range(value)}</Text>
-        <Text style={{ color: p.muted, fontSize: 12 }}>From your scan. Condition and a real appraisal decide the true price.</Text>
+        <Text style={{ color: p.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1 }}>{t('ESTIMATED VALUE')}</Text>
+        <Text style={styles.big}>{value.high === 0 ? t('Not much') : money.range(value)}</Text>
+        <Text style={{ color: p.muted, fontSize: 12 }}>{t('From your scan. Condition and a real appraisal decide the true price.')}</Text>
       </View>
     </Card>
   );
@@ -85,16 +86,14 @@ export function CollectionValueCard({ finds }: { finds: readonly Find[] }) {
   if (!isPro) {
     return (
       <Pressable onPress={() => openPaywall('value')} accessibilityRole="button"
-        accessibilityLabel="See what your finds could be worth with Tidecut Pro">
+        accessibilityLabel={t('See what your finds could be worth with Tidecut Pro')}>
         <Card style={[styles.row, { borderColor: 'rgba(123,216,143,0.35)' }]}>
           <View style={[styles.icon, { backgroundColor: 'rgba(123,216,143,0.14)' }]}>
             <Ionicons name="cash-outline" size={22} color={GREEN} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>What are your finds worth?</Text>
-            <Text style={{ color: p.muted, fontSize: 13 }}>
-              {v.total === 1 ? 'See your find’s estimated value' : `See the estimated value of your ${v.total} finds`} with Pro.
-            </Text>
+            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>{t('What are your finds worth?')}</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>{(v.total === 1 ? t('See your find’s estimated value with Pro.') : t('See the estimated value of your {{count}} finds with Pro.', { count: v.total }))}</Text>
           </View>
           <Ionicons name="lock-closed" size={18} color={p.accent} />
         </Card>
@@ -106,13 +105,13 @@ export function CollectionValueCard({ finds }: { finds: readonly Find[] }) {
     <Card style={[styles.collection, { borderColor: 'rgba(123,216,143,0.35)' }]}>
       <View style={styles.row}>
         <Ionicons name="cash" size={20} color={GREEN} />
-        <Text style={{ color: p.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1, flex: 1 }}>YOUR COLLECTION COULD BE WORTH</Text>
+        <Text style={{ color: p.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1, flex: 1 }}>{t('YOUR COLLECTION COULD BE WORTH')}</Text>
       </View>
       <Text style={styles.big}>{v.valued ? money.range(v) : '—'}</Text>
       <Text style={{ color: p.muted, fontSize: 13 }}>
         {v.valued === v.total
-          ? `Based on all ${v.total} identified ${v.total === 1 ? 'find' : 'finds'}.`
-          : `${v.valued} of ${v.total} finds valued. Tap a find, then “Identify this find” to add the rest.`}
+          ? t('Based on all {{count}} identified finds.', { count: v.total })
+          : t('{{valued}} of {{total}} finds valued. Tap a find, then “Identify this find” to add the rest.', { valued: v.valued, total: v.total })}
       </Text>
     </Card>
   );

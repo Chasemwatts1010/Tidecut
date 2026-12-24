@@ -22,6 +22,7 @@ import { usePro } from '../../lib/pro/ProContext';
 import { photoUri } from '../../lib/finds/photos';
 import type { Find } from '../../lib/finds/types';
 import { useKnownBeaches } from '../../lib/useOfflineData';
+import { t } from '../../lib/i18n';
 
 export default function FindsScreen() {
   const p = usePalette();
@@ -52,7 +53,7 @@ export default function FindsScreen() {
         detectorReading: null,
         notes: null,
       });
-      setNotice({ ok: true, text: `Spot saved (${formatAccuracy(pos.accuracyM, settings.units)}). Tap to add a note.`, id: f.id });
+      setNotice({ ok: true, text: t('Spot saved ({{formatAccuracy}}). Tap to add a note.', { formatAccuracy: formatAccuracy(pos.accuracyM, settings.units) }), id: f.id });
     } catch (e) {
       setNotice({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -70,24 +71,24 @@ export default function FindsScreen() {
         <Pressable onPress={() => router.push('/finds/new')} accessibilityRole="button"
           style={[styles.primary, { backgroundColor: p.accent }]}>
           <Ionicons name="camera" size={18} color="#1A1206" />
-          <Text style={styles.primaryText}>Log a find</Text>
+          <Text style={styles.primaryText}>{t('Log a find')}</Text>
         </Pressable>
         <Pressable onPress={markSpot} disabled={marking} accessibilityRole="button"
           style={[styles.secondary, { borderColor: p.accent, opacity: marking ? 0.6 : 1 }]}>
           {marking ? <ActivityIndicator size="small" /> : <Ionicons name="location" size={18} color={p.accent} />}
-          <Text style={[styles.secondaryText, { color: p.accent }]}>{marking ? 'Getting GPS…' : 'Mark spot'}</Text>
+          <Text style={[styles.secondaryText, { color: p.accent }]}>{marking ? t('Getting GPS…') : t('Mark spot')}</Text>
         </Pressable>
       </View>
       <Pressable onPress={() => router.push('/scan')} accessibilityRole="button"
         style={[styles.identify, { borderColor: p.border, backgroundColor: p.card }]}>
         <Ionicons name="search" size={18} color={p.accent} />
-        <Text style={{ color: p.text, fontWeight: '600', flex: 1 }}>Identify a find from photos</Text>
+        <Text style={{ color: p.text, fontWeight: '600', flex: 1 }}>{t('Identify a find from photos')}</Text>
         <Ionicons name="chevron-forward" size={18} color={p.muted} />
       </Pressable>
       <Pressable onPress={() => router.push('/insights')} accessibilityRole="button"
         style={[styles.identify, { borderColor: p.border, backgroundColor: p.card }]}>
         <Ionicons name="analytics-outline" size={18} color={p.accent} />
-        <Text style={{ color: p.text, fontWeight: '600', flex: 1 }}>Your insights</Text>
+        <Text style={{ color: p.text, fontWeight: '600', flex: 1 }}>{t('Your insights')}</Text>
         {!isPro ? <Ionicons name="lock-closed" size={14} color={p.muted} /> : null}
         <Ionicons name="chevron-forward" size={18} color={p.muted} />
       </Pressable>
@@ -111,7 +112,7 @@ export default function FindsScreen() {
                 <Pressable key={k} onPress={() => setFilter(k)} accessibilityRole="button" accessibilityState={{ selected: filter === k }}
                   style={[styles.chip, { borderColor: p.accent, backgroundColor: filter === k ? p.accent : 'transparent' }]}>
                   <Text style={{ color: filter === k ? '#1A1206' : p.accent, fontWeight: '600' }}>
-                    {k === 'all' ? `All (${finds.length})` : k === 'find' ? 'Finds' : 'Spots'}
+                    {k === 'all' ? t('All ({{length}})', { length: finds.length }) : k === 'find' ? t('Finds') : t('Spots')}
                   </Text>
                 </Pressable>
               ))}
@@ -120,12 +121,12 @@ export default function FindsScreen() {
         }
         ListEmptyComponent={
           finds.length ? (
-            <Text style={{ color: p.muted, textAlign: 'center', marginTop: 12 }}>Nothing here.</Text>
+            <Text style={{ color: p.muted, textAlign: 'center', marginTop: 12 }}>{t('Nothing here.')}</Text>
           ) : (
             <View style={{ gap: 10, marginTop: 4 }}>
               <SceneBanner mood="day" height={150} />
-              <Text style={{ color: p.text, textAlign: 'center', fontWeight: '800', fontSize: 17 }}>Your treasure chest is empty</Text>
-              <Text style={{ color: p.muted, textAlign: 'center' }}>Tap “Log a find” when you dig something up. Finds and spots save here, even without signal.</Text>
+              <Text style={{ color: p.text, textAlign: 'center', fontWeight: '800', fontSize: 17 }}>{t('Your treasure chest is empty')}</Text>
+              <Text style={{ color: p.muted, textAlign: 'center' }}>{t('Tap “Log a find” when you dig something up. Finds and spots save here, even without signal.')}</Text>
             </View>
           )
         }
@@ -161,7 +162,7 @@ function FindRow({ find, beach, units, onPress }: { find: Find; beach: string | 
           <Text numberOfLines={1} style={{ color: p.text, fontWeight: '600', fontSize: 16 }}>{title}</Text>
           <Text style={{ color: p.muted }}>
             {formatDayTime(ms(find.foundAt))}
-            {find.shared ? <Text style={{ color: p.accent, fontWeight: '700' }}>  · Shared</Text> : null}
+            {find.shared ? <Text style={{ color: p.accent, fontWeight: '700' }}> {t('· Shared')}</Text> : null}
           </Text>
           {details ? <Text numberOfLines={1} style={{ color: p.muted }}>{details}</Text> : null}
         </View>

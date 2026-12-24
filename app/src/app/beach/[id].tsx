@@ -23,6 +23,7 @@ import { useSaveBeach } from '../../lib/pro/useSaveBeach';
 import { useBeachSnapshot } from '../../lib/useOfflineData';
 import { zoneLabel } from '../../lib/zone';
 import { OceanPanel, scoreGradient } from '../../components/Ocean';
+import { t } from '../../lib/i18n';
 
 export default function BeachScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -69,8 +70,8 @@ export default function BeachScreen() {
   const tz = s?.detail.beach.timezone ?? null;
   const zone = zoneLabel(tz, now);
   const timesNote = zone
-    ? `Times are local to the beach (${zone}).`
-    : tz ? 'Times are local to the beach.' : 'Times are in your phone’s time zone.';
+    ? t('Times are local to the beach ({{zone}}).', { zone: zone })
+    : tz ? t('Times are local to the beach.') : t('Times are in your phone’s time zone.');
 
   return (
     <>
@@ -79,7 +80,7 @@ export default function BeachScreen() {
           title: name,
           headerRight: () => (
             <Pressable onPress={() => toggleSaved(id, info)} hitSlop={10} accessibilityRole="button">
-              <Text style={{ color: isSaved(id) ? p.sand : p.onBrand, fontSize: 16, fontWeight: '700' }}>{isSaved(id) ? 'Saved ★' : 'Save ☆'}</Text>
+              <Text style={{ color: isSaved(id) ? p.sand : p.onBrand, fontSize: 16, fontWeight: '700' }}>{isSaved(id) ? t('Saved ★') : t('Save ☆')}</Text>
             </Pressable>
           ),
         }}
@@ -95,10 +96,8 @@ export default function BeachScreen() {
 
         {snap.status === 'error' && !s ? (
           <Card>
-            <Text style={{ color: p.text, fontWeight: '600' }}>No forecast for this beach yet</Text>
-            <Text style={{ color: p.muted, marginTop: 4 }}>
-              {snap.error} Once it downloads, it’s saved on your phone for offline use.
-            </Text>
+            <Text style={{ color: p.text, fontWeight: '600' }}>{t('No forecast for this beach yet')}</Text>
+            <Text style={{ color: p.muted, marginTop: 4 }}>{t('{{error}} Once it downloads, it’s saved on your phone for offline use.', { error: snap.error })}</Text>
           </Card>
         ) : null}
 
@@ -113,20 +112,20 @@ export default function BeachScreen() {
           <Card style={{ gap: 10, borderColor: p.accent, borderWidth: 2 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <Ionicons name="lock-closed" size={18} color={p.accent} />
-              <Text style={[styles.lockTitle, { color: p.text }]}>Scores for this beach are in Tidecut Pro</Text>
+              <Text style={[styles.lockTitle, { color: p.text }]}>{t('Scores for this beach are in Tidecut Pro')}</Text>
             </View>
             <Text style={{ color: p.muted }}>
               {saved.length < FREE_SAVED_BEACHES
-                ? 'Save this beach to see its scores and best window for free. Tidecut Pro adds scores for every beach.'
-                : `The free plan includes scores for ${FREE_SAVED_BEACHES} saved beach. Tidecut Pro adds every beach, plus unlimited find scans.`}
+                ? t('Save this beach to see its scores and best window for free. Tidecut Pro adds scores for every beach.')
+                : t('The free plan includes scores for {{FREE_SAVED_BEACHES}} saved beach. Tidecut Pro adds every beach, plus unlimited find scans.', { FREE_SAVED_BEACHES: FREE_SAVED_BEACHES })}
             </Text>
             {saved.length < FREE_SAVED_BEACHES ? (
               <Pressable onPress={() => toggleSaved(id)} style={[styles.lockButton, { backgroundColor: p.accent }]} accessibilityRole="button">
-                <Text style={styles.lockButtonText}>Save this beach</Text>
+                <Text style={styles.lockButtonText}>{t('Save this beach')}</Text>
               </Pressable>
             ) : (
               <Pressable onPress={() => openPaywall('scores')} style={[styles.lockButton, { backgroundColor: p.accent }]} accessibilityRole="button">
-                <Text style={styles.lockButtonText}>See Tidecut Pro</Text>
+                <Text style={styles.lockButtonText}>{t('See Tidecut Pro')}</Text>
               </Pressable>
             )}
           </Card>
@@ -134,28 +133,24 @@ export default function BeachScreen() {
 
         {s && view && !unlocked ? (
           <>
-            <Text style={[styles.h2, { color: p.text }]}>The week ahead</Text>
+            <Text style={[styles.h2, { color: p.text }]}>{t('The week ahead')}</Text>
             <Card style={{ paddingHorizontal: 6 }}>
               <TideChart tides={s.detail.tides} marine={s.detail.marine_hourly} sun={s.detail.sun}
                 lows={[]} best={null} units={settings.units} now={now} timeZone={tz} />
             </Card>
-            <Text style={{ color: p.muted, fontSize: 12 }}>
-              {timesNote} Scroll the chart sideways.
-            </Text>
+            <Text style={{ color: p.muted, fontSize: 12 }}>{t('{{timesNote}} Scroll the chart sideways.', { timesNote: timesNote })}</Text>
           </>
         ) : null}
 
         {s && view && unlocked ? (
           <>
-            <Text style={[styles.h2, { color: p.text }]}>Best dig this week</Text>
+            <Text style={[styles.h2, { color: p.text }]}>{t('Best dig this week')}</Text>
             {view.best ? (
               <OceanPanel {...scoreGradient(view.best.low.score)}>
                 <View style={styles.bestHead}>
                   <ScoreBadge score={view.best.low.score} size={72} />
                   <View style={{ flex: 1 }}>
-                    <Text style={[styles.heroLabel, { color: scoreNeon(view.best.low.score) }]}>
-                      {scoreTier(view.best.low.score).toUpperCase()} DIG · {scoreLabel(view.best.low.score).toUpperCase()}
-                    </Text>
+                    <Text style={[styles.heroLabel, { color: scoreNeon(view.best.low.score) }]}>{t('{{tier}} DIG · {{label}}', { tier: scoreTier(view.best.low.score).toUpperCase(), label: scoreLabel(view.best.low.score).toUpperCase() })}</Text>
                     <Text style={[styles.bestDay, { color: p.onBrand }]}>
                       {dayName(ms(view.best.low.time), now, tz)} · {shortDate(ms(view.best.low.time), tz)}
                     </Text>
@@ -167,11 +162,7 @@ export default function BeachScreen() {
                 <Text style={[styles.bestTime, { color: p.onBrand }]}>
                   {formatTime(view.best.start, tz)} – {formatTime(view.best.end, tz)}
                 </Text>
-                <Text style={{ color: p.onBrandMuted }}>
-                  Low tide {formatTime(ms(view.best.low.time), tz)}, {formatHeight(view.best.low.height_ft, settings.units, 2)}
-                  {zone ? ` · times in ${zone}` : ''}
-                  {view.best.daylight === false ? ' · at night' : ''}
-                </Text>
+                <Text style={{ color: p.onBrandMuted }}>{t('Low tide {{formatTime}}, {{formatHeight}}{{v}}{{v2}}', { formatTime: formatTime(ms(view.best.low.time), tz), formatHeight: formatHeight(view.best.low.height_ft, settings.units, 2), v: zone ? t(' · times in {{zone}}', { zone: zone }) : '', v2: view.best.daylight === false ? t(' · at night') : '' })}</Text>
                 <View style={[styles.heroReasons, { borderColor: 'rgba(255,255,255,0.14)' }]}>
                   {view.best.low.reasons.map((r, i) => (
                     <View key={i} style={styles.heroReason}>
@@ -183,23 +174,23 @@ export default function BeachScreen() {
                 <Pressable onPress={() => router.push({ pathname: '/share/beach/[id]', params: { id } })}
                   accessibilityRole="button" style={[styles.heroShare, { backgroundColor: p.accent }]}>
                   <Ionicons name="share-outline" size={18} color={p.onAccent} />
-                  <Text style={{ color: p.onAccent, fontWeight: '800' }}>Share this dig</Text>
+                  <Text style={{ color: p.onAccent, fontWeight: '800' }}>{t('Share this dig')}</Text>
                 </Pressable>
                 {settings.daylightOnly && view.best.daylight === false ? (
-                  <Text style={{ color: p.onBrandMuted, marginTop: 8, fontSize: 12 }}>No daylight low tides this week, so this one is at night.</Text>
+                  <Text style={{ color: p.onBrandMuted, marginTop: 8, fontSize: 12 }}>{t('No daylight low tides this week, so this one is at night.')}</Text>
                 ) : null}
               </OceanPanel>
             ) : (
-              <Card><Text style={{ color: p.muted }}>No upcoming low tides in this forecast. Pull down to refresh.</Text></Card>
+              <Card><Text style={{ color: p.muted }}>{t('No upcoming low tides in this forecast. Pull down to refresh.')}</Text></Card>
             )}
 
-            <Text style={[styles.h2, { color: p.text }]}>Day by day</Text>
+            <Text style={[styles.h2, { color: p.text }]}>{t('Day by day')}</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.strip}>
               {view.days.map((d) => {
                 const isBest = view.best ? d.items.some((l) => l.time === view.best!.low.time) : false;
                 return (
                   <Pressable key={d.key} accessibilityRole="button"
-                    accessibilityLabel={`${dayName(d.t, now, tz)}, best score ${d.top}`}
+                    accessibilityLabel={t('{{dayName}}, best score {{top}}', { dayName: dayName(d.t, now, tz), top: d.top })}
                     onPress={() => {
                       const y = dayY.current[d.key];
                       if (y !== undefined) scrollRef.current?.scrollTo({ y: listY.current + y - 8, animated: true });
@@ -213,9 +204,9 @@ export default function BeachScreen() {
                 );
               })}
             </ScrollView>
-            <Text style={{ color: p.muted, fontSize: 12 }}>Each day’s best low tide. Tap a day for the details.</Text>
+            <Text style={{ color: p.muted, fontSize: 12 }}>{t('Each day’s best low tide. Tap a day for the details.')}</Text>
 
-            <Text style={[styles.h2, { color: p.text }]}>The week ahead</Text>
+            <Text style={[styles.h2, { color: p.text }]}>{t('The week ahead')}</Text>
             <Card style={{ paddingHorizontal: 6 }}>
               <TideChart
                 tides={s.detail.tides}
@@ -226,20 +217,18 @@ export default function BeachScreen() {
                 units={settings.units}
                 now={now}
                 timeZone={tz}
-                onSelectLow={(t) => {
-                  const c = cardY.current[t];
+                onSelectLow={(when) => {
+                  const c = cardY.current[when];
                   const dy = c ? dayY.current[c.day] : undefined;
                   if (c && dy !== undefined) scrollRef.current?.scrollTo({ y: listY.current + dy + c.y - 8, animated: true });
                 }}
               />
             </Card>
-            <Text style={{ color: p.muted, fontSize: 12 }}>
-              {timesNote} Scroll the chart sideways; tap a score to jump to it below.
-            </Text>
+            <Text style={{ color: p.muted, fontSize: 12 }}>{t('{{timesNote}} Scroll the chart sideways; tap a score to jump to it below.', { timesNote: timesNote })}</Text>
 
             <CommunityFinds beachId={id} />
 
-            <Text style={[styles.h2, { color: p.text }]}>Every low tide</Text>
+            <Text style={[styles.h2, { color: p.text }]}>{t('Every low tide')}</Text>
             <View style={{ gap: 18 }} onLayout={(e) => (listY.current = e.nativeEvent.layout.y)}>
               {view.days.map((d) => (
                 <View key={d.key} style={{ gap: 10 }} onLayout={(e) => (dayY.current[d.key] = e.nativeEvent.layout.y)}>
@@ -260,28 +249,23 @@ export default function BeachScreen() {
         ) : null}
         {s ? (
           <>
-          <Text style={[styles.h2, { color: p.text }]}>About this forecast</Text>
+          <Text style={[styles.h2, { color: p.text }]}>{t('About this forecast')}</Text>
           <Card style={{ gap: 8 }}>
             <View style={styles.infoRow}>
               <Ionicons name="water-outline" size={18} color={p.accent} />
               <Text style={{ color: p.text, flex: 1 }}>
                 {station?.source === 'model' || s.detail.beach.noaa_station === 'model'
-                  ? 'Tides from a global ocean model (no tide station nearby). Times can be off by up to half an hour.'
-                  : `Tides from NOAA station ${station?.name ?? s.detail.beach.noaa_station}${
-                    station?.distance_mi != null ? `, ${station.distance_mi} mi away` : ''}`}
+                  ? t('Tides from a global ocean model (no tide station nearby). Times can be off by up to half an hour.')
+                  : t('Tides from NOAA station {{v}}{{v2}}', { v: station?.name ?? s.detail.beach.noaa_station, v2: station?.distance_mi != null ? t(', {{distance_mi}} mi away', { distance_mi: station.distance_mi }) : '' })}
               </Text>
             </View>
             {station?.far ? (
-              <Text style={{ color: p.warnText }}>
-                ⚠︎ That’s more than 15 miles from this beach, so tide times and heights here may be less accurate.
-              </Text>
+              <Text style={{ color: p.warnText }}>{t('⚠︎ That’s more than 15 miles from this beach, so tide times and heights here may be less accurate.')}</Text>
             ) : null}
             {facing != null ? (
               <View style={styles.infoRow}>
                 <Ionicons name="navigate-outline" size={18} color={p.accent} style={{ transform: [{ rotate: `${facing - 45}deg` }] }} />
-                <Text style={{ color: p.text, flex: 1 }}>
-                  Faces {facingLabel(facing)}{facingFor(id) != null ? ' (your setting)' : ''}
-                </Text>
+                <Text style={{ color: p.text, flex: 1 }}>{t('Faces {{facingLabel}}{{v}}', { facingLabel: facingLabel(facing), v: facingFor(id) != null ? t(' (your setting)') : '' })}</Text>
                 <Pressable
                   onPress={() => router.push({
                     pathname: '/beach/facing',
@@ -289,7 +273,7 @@ export default function BeachScreen() {
                       deg: String(facing), defaultDeg: String(defaultFacing) },
                   })}
                   hitSlop={8} accessibilityRole="button">
-                  <Text style={{ color: p.accent, fontWeight: '600' }}>Change</Text>
+                  <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Change')}</Text>
                 </Pressable>
               </View>
             ) : null}

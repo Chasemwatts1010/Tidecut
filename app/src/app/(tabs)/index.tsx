@@ -21,6 +21,7 @@ import { usePro } from '../../lib/pro/ProContext';
 import { useSaveBeach } from '../../lib/pro/useSaveBeach';
 import type { PlaceResult } from '../../lib/types';
 import { useBeachList } from '../../lib/useOfflineData';
+import { t } from '../../lib/i18n';
 
 export default function BeachesScreen() {
   const p = usePalette();
@@ -90,7 +91,7 @@ export default function BeachesScreen() {
       <View style={styles.hero}>
         <BeachScene mood={moodForHour(new Date().getHours())} height={380} leftPalm={0.42} rightPalm={0.86} />
         <Text style={styles.hello}>{greeting(new Date().getHours(), settings.name).toUpperCase()}</Text>
-        <Text style={styles.ask} accessibilityRole="header">Where are we hunting?</Text>
+        <Text style={styles.ask} accessibilityRole="header">{t('Where are we hunting?')}</Text>
         <View style={styles.searchBar}>
           <Ionicons name="search" size={20} color="rgba(255,248,235,0.7)" />
           <TextInput
@@ -98,14 +99,14 @@ export default function BeachesScreen() {
             onChangeText={setQuery}
             onSubmitEditing={search}
             returnKeyType="search"
-            placeholder="Search any US beach or town"
+            placeholder={t('Search any beach or town')}
             placeholderTextColor="rgba(255,248,235,0.6)"
             style={styles.searchInput}
             autoCorrect={false}
-            accessibilityLabel="Search for a beach"
+            accessibilityLabel={t('Search for a beach')}
           />
           {searching ? <ActivityIndicator color="#fff" /> : query ? (
-            <Pressable onPress={clearSearch} hitSlop={12} accessibilityLabel="Clear search">
+            <Pressable onPress={clearSearch} hitSlop={12} accessibilityLabel={t('Clear search')}>
               <Ionicons name="close-circle" size={20} color="rgba(255,248,235,0.7)" />
             </Pressable>
           ) : null}
@@ -114,12 +115,12 @@ export default function BeachesScreen() {
           <View style={styles.stats}>
             <View style={styles.stat}>
               <Text style={styles.statNum}>{saved.length}</Text>
-              <Text style={styles.statLabel}>{saved.length === 1 ? 'BEACH' : 'BEACHES'}</Text>
+              <Text style={styles.statLabel}>{saved.length === 1 ? t('BEACH') : t('BEACHES')}</Text>
             </View>
             <View style={styles.statDivider} />
             <View style={styles.stat}>
               <Text style={styles.statNum}>{finds.filter((f) => f.kind !== 'spot').length}</Text>
-              <Text style={styles.statLabel}>FINDS LOGGED</Text>
+              <Text style={styles.statLabel}>{t('FINDS LOGGED')}</Text>
             </View>
           </View>
         ) : null}
@@ -129,11 +130,11 @@ export default function BeachesScreen() {
         <View style={[styles.results, { backgroundColor: p.card, borderColor: p.border }]}>
           {searchError ? <Text style={{ color: p.errText, padding: 14 }}>{searchError}</Text> : null}
           {results && !results.length ? (
-            <Text style={{ color: p.muted, padding: 14 }}>Nothing found. Try a town name, or find it on the Map tab.</Text>
+            <Text style={{ color: p.muted, padding: 14 }}>{t('Nothing found. Try a town name, or find it on the Map tab.')}</Text>
           ) : null}
           {results?.map((r) => (
             <Pressable key={`${r.latitude},${r.longitude}`} onPress={() => { clearSearch(); addAt(r.latitude, r.longitude, r.name); }}
-              style={[styles.result, { borderColor: p.border }]} accessibilityRole="button" accessibilityLabel={`Add ${r.label}`}>
+              style={[styles.result, { borderColor: p.border }]} accessibilityRole="button" accessibilityLabel={t('Add {{label}}', { label: r.label })}>
               <Ionicons name={r.kind === 'beach' ? 'umbrella-outline' : 'location-outline'} size={20} color={p.accent} />
               <Text style={{ color: p.text, flex: 1, fontSize: 16 }} numberOfLines={2}>{r.label}</Text>
               <Ionicons name="add-circle" size={24} color={p.accent} />
@@ -149,9 +150,9 @@ export default function BeachesScreen() {
         {showChecklist ? (
           <Card style={{ gap: 4 }}>
             <View style={styles.checkHead}>
-              <Text style={[styles.checkTitle, { color: p.text }]}>Getting started · {doneCount} of {steps.length}</Text>
+              <Text style={[styles.checkTitle, { color: p.text }]}>{t('Getting started · {{doneCount}} of {{length}}', { doneCount: doneCount, length: steps.length })}</Text>
               <Pressable onPress={() => updateSettings({ checklistDone: true })} hitSlop={12}
-                accessibilityRole="button" accessibilityLabel="Hide getting started">
+                accessibilityRole="button" accessibilityLabel={t('Hide getting started')}>
                 <Ionicons name="close" size={20} color={p.muted} />
               </Pressable>
             </View>
@@ -172,21 +173,19 @@ export default function BeachesScreen() {
         ) : null}
 
         <View style={styles.headRow}>
-          <Text style={[styles.heading, { color: p.text, flex: 1 }]} accessibilityRole="header">Your beaches</Text>
+          <Text style={[styles.heading, { color: p.text, flex: 1 }]} accessibilityRole="header">{t('Your beaches')}</Text>
           {saved.length ? (
-            <Pressable onPress={() => runStep('beach')} accessibilityRole="button" accessibilityLabel="Add a beach"
+            <Pressable onPress={() => runStep('beach')} accessibilityRole="button" accessibilityLabel={t('Add a beach')}
               style={[styles.addBtn, { borderColor: p.accent }]}>
               <Ionicons name="add" size={18} color={p.accent} />
-              <Text style={{ color: p.accent, fontWeight: '800' }}>Add</Text>
+              <Text style={{ color: p.accent, fontWeight: '800' }}>{t('Add')}</Text>
             </Pressable>
           ) : null}
         </View>
         {list.status === 'error' && !featured.length ? (
           <Card>
-            <Text style={{ color: p.text, fontWeight: '600' }}>Couldn’t load beaches</Text>
-            <Text style={{ color: p.muted, marginTop: 4 }}>
-              {list.error} Check your connection, then tap the bar above to try again.
-            </Text>
+            <Text style={{ color: p.text, fontWeight: '600' }}>{t('Couldn’t load beaches')}</Text>
+            <Text style={{ color: p.muted, marginTop: 4 }}>{t('{{error}} Check your connection, then tap the bar above to try again.', { error: list.error })}</Text>
           </Card>
         ) : null}
         {savedBeaches.length ? (
@@ -197,18 +196,16 @@ export default function BeachesScreen() {
         ) : (
           <Card style={styles.empty}>
             <SceneBanner mood="day" height={130} style={{ alignSelf: 'stretch' }} />
-            <Text style={[styles.emptyTitle, { color: p.text }]}>No beaches yet</Text>
-            <Text style={{ color: p.muted, textAlign: 'center' }}>
-              Search for your beach above, or pick one on the map. Its best dig times show up here.
-            </Text>
+            <Text style={[styles.emptyTitle, { color: p.text }]}>{t('No beaches yet')}</Text>
+            <Text style={{ color: p.muted, textAlign: 'center' }}>{t('Search for your beach above, or pick one on the map. Its best dig times show up here.')}</Text>
             <Pressable onPress={() => runStep('beach')} accessibilityRole="button"
               style={[styles.bigButton, { backgroundColor: p.accent }]}>
-              <Text style={{ color: p.onAccent, fontWeight: '800', fontSize: 16 }}>Show me the map</Text>
+              <Text style={{ color: p.onAccent, fontWeight: '800', fontSize: 16 }}>{t('Show me the map')}</Text>
             </Pressable>
           </Card>
         )}
         {!isPro && saved.length >= FREE_SAVED_BEACHES ? (
-          <Text style={{ color: p.muted, fontSize: 13 }}>Free plan: 1 saved beach. Tidecut Pro saves as many as you like.</Text>
+          <Text style={{ color: p.muted, fontSize: 13 }}>{t('Free plan: 1 saved beach. Tidecut Pro saves as many as you like.')}</Text>
         ) : null}
 
         <HotBeaches />
@@ -219,8 +216,8 @@ export default function BeachesScreen() {
               <Ionicons name="map" size={22} color={p.tide} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>Find more beaches on the map</Text>
-              <Text style={{ color: p.muted, fontSize: 13 }}>Tap a pin, or tap the coast to add your own spot.</Text>
+              <Text style={{ color: p.text, fontWeight: '800', fontSize: 16 }}>{t('Find more beaches on the map')}</Text>
+              <Text style={{ color: p.muted, fontSize: 13 }}>{t('Tap a pin, or tap the coast to add your own spot.')}</Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={p.muted} />
           </Card>

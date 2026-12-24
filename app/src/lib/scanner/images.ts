@@ -4,6 +4,7 @@
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import type { ScanImage } from './types';
+import { t } from '../i18n';
 
 const MAX_SIDE = 1600;
 const THUMB_SIDE = 160;
@@ -16,7 +17,7 @@ async function jpegBase64(uri: string, maxSide: number, width?: number, height?:
   }
   const image = await ctx.renderAsync();
   const saved = await image.saveAsync({ compress, format: SaveFormat.JPEG, base64: true });
-  if (!saved.base64) throw new Error('Couldn’t prepare the photo.');
+  if (!saved.base64) throw new Error(t('Couldn’t prepare the photo.'));
   return saved.base64.replace(/^data:image\/\w+;base64,/, '');
 }
 
@@ -26,7 +27,7 @@ export async function prepareScanImage(uri: string, width?: number, height?: num
 
 export async function makeThumb(uri: string): Promise<string | null> {
   try {
-    return `data:image/jpeg;base64,${await jpegBase64(uri, THUMB_SIDE, undefined, undefined, 0.6)}`;
+    return t('data:image/jpeg;base64,{{v}}', { v: await jpegBase64(uri, THUMB_SIDE, undefined, undefined, 0.6) });
   } catch {
     return null;
   }

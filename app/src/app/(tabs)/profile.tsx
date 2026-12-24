@@ -16,6 +16,7 @@ import { useFinds } from '../../lib/finds/FindsContext';
 import { cleanName } from '../../lib/onboarding';
 import { openPaywall } from '../../lib/pro/openPaywall';
 import { usePro } from '../../lib/pro/ProContext';
+import { appLocale, t } from '../../lib/i18n';
 
 export default function ProfileScreen() {
   const p = usePalette();
@@ -40,18 +41,18 @@ export default function ProfileScreen() {
     const r = await pro.restore();
     setRestoring(false);
     Alert.alert(r.restored ? 'Purchases restored' : 'Nothing restored',
-      r.restored ? 'Tidecut Pro is active on this iPhone.' : r.message ?? 'No active Tidecut Pro subscription was found.');
+      r.restored ? t('Tidecut Pro is active on this iPhone.') : r.message ?? t('No active Tidecut Pro subscription was found.'));
   }
 
   const sub = pro.subscription;
-  const endDate = sub?.expiresAt ? new Date(sub.expiresAt).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' }) : null;
+  const endDate = sub?.expiresAt ? new Date(sub.expiresAt).toLocaleDateString(appLocale(), { month: 'long', day: 'numeric', year: 'numeric' }) : null;
   const proLine = !pro.isPro
-    ? 'Free plan: scores for 1 saved beach, tide charts, finds log, 3 find scans a month.'
+    ? t('Free plan: scores for 1 saved beach, tide charts, finds log, 3 find scans a month.')
     : !sub || !endDate
-      ? 'Everything in Pro is unlocked: community finds, every beach, unlimited scans, alerts and insights.'
+      ? t('Everything in Pro is unlocked: community finds, every beach, unlimited scans, alerts and insights.')
       : sub.inTrial
-        ? `Free trial${sub.willRenew ? `, then your subscription starts on ${endDate}` : ` ends on ${endDate}`}.`
-        : sub.willRenew ? `Renews on ${endDate}.` : `Ends on ${endDate}. It won’t renew.`;
+        ? t('Free trial{{v}}.', { v: sub.willRenew ? t(', then your subscription starts on {{endDate}}', { endDate: endDate }) : t(' ends on {{endDate}}', { endDate: endDate }) })
+        : sub.willRenew ? t('Renews on {{endDate}}.', { endDate: endDate }) : t('Ends on {{endDate}}. It won’t renew.', { endDate: endDate });
 
   return (
     <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
@@ -64,33 +65,33 @@ export default function ProfileScreen() {
           <View style={{ flex: 1, gap: 4 }}>
             {editing ? (
               <View style={styles.nameEdit}>
-                <TextInput value={draft} onChangeText={setDraft} autoFocus maxLength={24} placeholder="Your first name"
+                <TextInput value={draft} onChangeText={setDraft} autoFocus maxLength={24} placeholder={t('Your first name')}
                   placeholderTextColor="rgba(255,248,235,0.5)" onSubmitEditing={saveName} returnKeyType="done"
-                  style={styles.nameInput} accessibilityLabel="Your name" />
+                  style={styles.nameInput} accessibilityLabel={t('Your name')} />
                 <Pressable onPress={saveName} hitSlop={8} accessibilityRole="button">
-                  <Text style={{ color: p.accent, fontWeight: '900' }}>Save</Text>
+                  <Text style={{ color: p.accent, fontWeight: '900' }}>{t('Save')}</Text>
                 </Pressable>
               </View>
             ) : (
               <Pressable onPress={() => { setDraft(name ?? ''); setEditing(true); }} accessibilityRole="button"
-                accessibilityLabel={name ? `Your name, ${name}. Edit` : 'Add your name'} style={styles.nameRow}>
-                <Text style={styles.name} numberOfLines={1}>{name ?? 'Add your name'}</Text>
+                accessibilityLabel={name ? t('Your name, {{name}}. Edit', { name: name }) : t('Add your name')} style={styles.nameRow}>
+                <Text style={styles.name} numberOfLines={1}>{name ?? t('Add your name')}</Text>
                 <Ionicons name="pencil" size={16} color="rgba(255,248,235,0.7)" />
               </Pressable>
             )}
             <View style={[styles.plan, { backgroundColor: pro.isPro ? p.accent : 'rgba(255,255,255,0.14)' }]}>
               {pro.isPro ? <Ionicons name="star" size={12} color={p.onAccent} /> : null}
               <Text style={{ color: pro.isPro ? p.onAccent : '#FFF8EB', fontWeight: '900', fontSize: 12, letterSpacing: 1 }}>
-                {pro.isPro ? 'TIDECUT PRO' : 'FREE PLAN'}
+                {pro.isPro ? t('TIDECUT PRO') : t('FREE PLAN')}
               </Text>
             </View>
           </View>
         </View>
         <View style={styles.stats}>
           {([
-            [saved.length, saved.length === 1 ? 'BEACH' : 'BEACHES'],
-            [realFinds.length, realFinds.length === 1 ? 'FIND' : 'FINDS'],
-            [sharedCount, 'SHARED'],
+            [saved.length, saved.length === 1 ? t('BEACH') : t('BEACHES')],
+            [realFinds.length, realFinds.length === 1 ? t('FIND') : t('FINDS')],
+            [sharedCount, t('SHARED')],
           ] as const).map(([n, label], i) => (
             <View key={label} style={[styles.stat, i > 0 && styles.statBorder]}>
               <Text style={styles.statNum}>{n}</Text>
@@ -104,34 +105,34 @@ export default function ProfileScreen() {
         <Pressable onPress={() => router.push('/insights')} accessibilityRole="button">
           <Card style={styles.linkRow}>
             <Ionicons name="analytics" size={22} color={p.accent} />
-            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16, flex: 1 }}>Your insights</Text>
+            <Text style={{ color: p.text, fontWeight: '800', fontSize: 16, flex: 1 }}>{t('Your insights')}</Text>
             {!pro.isPro ? <Ionicons name="lock-closed" size={16} color={p.muted} /> : null}
             <Ionicons name="chevron-forward" size={20} color={p.muted} />
           </Card>
         </Pressable>
 
-        <Text style={[styles.section, { color: p.muted }]}>TIDECUT PRO</Text>
+        <Text style={[styles.section, { color: p.muted }]}>{t('TIDECUT PRO')}</Text>
         <Card style={{ gap: 10 }}>
           <View style={styles.row}>
-            <Text style={{ color: p.text, fontSize: 16, fontWeight: '700' }}>{pro.isPro ? 'Tidecut Pro' : 'Free'}</Text>
-            {pro.isPro ? <Text style={{ color: p.tide, fontWeight: '700' }}>Active</Text> : null}
+            <Text style={{ color: p.text, fontSize: 16, fontWeight: '700' }}>{pro.isPro ? t('Tidecut Pro') : t('Free')}</Text>
+            {pro.isPro ? <Text style={{ color: p.tide, fontWeight: '700' }}>{t('Active')}</Text> : null}
           </View>
           <Text style={{ color: p.muted }}>{proLine}</Text>
           {sub?.billingIssue ? (
-            <Text style={{ color: p.warnText }}>Apple couldn’t take your last payment. Update your payment method to keep Pro.</Text>
+            <Text style={{ color: p.warnText }}>{t('Apple couldn’t take your last payment. Update your payment method to keep Pro.')}</Text>
           ) : null}
           {pro.isPro ? (
             <Pressable onPress={pro.manageSubscription} disabled={pro.status === 'unavailable'} accessibilityRole="button">
-              <Text style={{ color: p.accent, fontWeight: '700' }}>Manage subscription</Text>
+              <Text style={{ color: p.accent, fontWeight: '700' }}>{t('Manage subscription')}</Text>
             </Pressable>
           ) : (
             <Pressable onPress={() => openPaywall('settings')} style={[styles.button, { backgroundColor: p.accent }]} accessibilityRole="button">
-              <Text style={{ color: p.onAccent, fontWeight: '800', fontSize: 16 }}>See Tidecut Pro</Text>
+              <Text style={{ color: p.onAccent, fontWeight: '800', fontSize: 16 }}>{t('See Tidecut Pro')}</Text>
             </Pressable>
           )}
           <Pressable onPress={restore} disabled={restoring || pro.status === 'unavailable'} accessibilityRole="button">
             {restoring ? <ActivityIndicator style={{ alignSelf: 'flex-start' }} /> : (
-              <Text style={{ color: pro.status === 'unavailable' ? p.muted : p.accent, fontWeight: '700' }}>Restore purchases</Text>
+              <Text style={{ color: pro.status === 'unavailable' ? p.muted : p.accent, fontWeight: '700' }}>{t('Restore purchases')}</Text>
             )}
           </Pressable>
           {pro.status === 'unavailable' || pro.status === 'error' ? (
@@ -139,10 +140,10 @@ export default function ProfileScreen() {
           ) : null}
         </Card>
 
-        <Text style={[styles.section, { color: p.muted }]}>ACCOUNT</Text>
+        <Text style={[styles.section, { color: p.muted }]}>{t('ACCOUNT')}</Text>
         <AccountCard />
 
-        <Text style={[styles.section, { color: p.muted }]}>COMMUNITY</Text>
+        <Text style={[styles.section, { color: p.muted }]}>{t('COMMUNITY')}</Text>
         <CommunityCard />
       </View>
     </ScrollView>

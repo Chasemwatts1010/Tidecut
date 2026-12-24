@@ -12,6 +12,7 @@ import { zoneLabel } from '../lib/zone';
 import { PalmCorner } from './BeachScene';
 import { OCEAN, OceanPanel, scoreGradient } from './Ocean';
 import { ScoreBadge, scoreNeon, scoreTier, useNow } from './ui';
+import { t } from '../lib/i18n';
 
 export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
   id: string; name: string; unlocked: boolean; onOpen: () => void; onRemove: () => void;
@@ -31,12 +32,12 @@ export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
   const g = scoreGradient(best ? best.low.score : null);
 
   return (
-    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Open ${name}`}>
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={t('Open {{name}}', { name: name })}>
       <OceanPanel from={g.from} to={g.to} style={styles.tile}>
         <PalmCorner opacity={0.4} />
         <View style={styles.top}>
           <Text style={styles.name} numberOfLines={1}>{s?.detail.beach.name ?? name}</Text>
-          <Pressable onPress={onRemove} hitSlop={12} accessibilityLabel={`Remove ${name}`}>
+          <Pressable onPress={onRemove} hitSlop={12} accessibilityLabel={t('Remove {{name}}', { name: name })}>
             <Ionicons name="close" size={18} color="rgba(255,255,255,0.7)" />
           </Pressable>
         </View>
@@ -44,8 +45,8 @@ export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
           <View style={styles.row}>
             <View style={styles.lock}><Ionicons name="lock-closed" size={22} color={OCEAN.sand} /></View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.label}>TIDECUT PRO</Text>
-              <Text style={styles.when}>Unlock this beach’s scores</Text>
+              <Text style={styles.label}>{t('TIDECUT PRO')}</Text>
+              <Text style={styles.when}>{t('Unlock this beach’s scores')}</Text>
             </View>
           </View>
         ) : best ? (
@@ -53,7 +54,7 @@ export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
             <ScoreBadge score={best.low.score} size={58} />
             <View style={{ flex: 1 }}>
               <View style={styles.labelRow}>
-                <Text style={[styles.label, { color: scoreNeon(best.low.score) }]}>BEST DIG · {scoreTier(best.low.score).toUpperCase()}</Text>
+                <Text style={[styles.label, { color: scoreNeon(best.low.score) }]}>{t('BEST DIG · {{tier}}', { tier: scoreTier(best.low.score).toUpperCase() })}</Text>
                 <View style={styles.pill}><Text style={styles.pillText}>{whenLabel(ms(best.low.time), now, tz).toUpperCase()}</Text></View>
               </View>
               <Text style={styles.when}>{dayName(ms(best.low.time), now, tz)} · {shortDate(ms(best.low.time), tz)}</Text>
@@ -66,7 +67,7 @@ export function BeachTile({ id, name, unlocked, onOpen, onRemove }: {
         ) : (
           <View style={styles.row}>
             {snap.status === 'loading' ? <ActivityIndicator color="#fff" /> : null}
-            <Text style={styles.time}>{snap.status === 'loading' ? 'Reading the tides…' : 'No upcoming low tides yet'}</Text>
+            <Text style={styles.time}>{snap.status === 'loading' ? t('Reading the tides…') : t('No upcoming low tides yet')}</Text>
           </View>
         )}
       </OceanPanel>

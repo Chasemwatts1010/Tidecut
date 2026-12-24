@@ -17,6 +17,7 @@ import { openPaywall } from '../lib/pro/openPaywall';
 import { usePro } from '../lib/pro/ProContext';
 import { useKnownBeaches } from '../lib/useOfflineData';
 import { Card, usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 export function StormAlertsCard() {
   const p = usePalette();
@@ -95,7 +96,7 @@ export function StormAlertsCard() {
       if (mine === seq.current) {
         latest.current = saved.current;
         setPrefs(saved.current);
-        setPrefsError('Couldn’t save that. Check your connection and try again.');
+        setPrefsError(t('Couldn’t save that. Check your connection and try again.'));
       }
     }
   }
@@ -106,29 +107,26 @@ export function StormAlertsCard() {
     <Card style={{ gap: 10 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Ionicons name="thunderstorm-outline" size={20} color={p.accent} />
-        <Text style={{ color: p.text, fontSize: 16, fontWeight: '600', flex: 1 }}>Storm alerts</Text>
+        <Text style={{ color: p.text, fontSize: 16, fontWeight: '600', flex: 1 }}>{t('Storm alerts')}</Text>
         {!isPro ? <Ionicons name="lock-closed" size={16} color={p.muted} /> : null}
       </View>
-      <Text style={{ color: p.muted }}>
-        One notification per storm when the surf at a saved beach builds well above normal and then calms, with the best
-        low tide to go out after it.
-      </Text>
+      <Text style={{ color: p.muted }}>{t('One notification per storm when the surf at a saved beach builds well above normal and then calms, with the best low tide to go out after it.')}</Text>
 
       {!isPro ? (
         <Pressable onPress={() => openPaywall('alerts')} accessibilityRole="button"
           style={{ backgroundColor: p.accent, borderRadius: 8, padding: 12, alignItems: 'center' }}>
-          <Text style={{ color: '#1A1206', fontWeight: '600' }}>Get storm alerts with Pro</Text>
+          <Text style={{ color: '#1A1206', fontWeight: '600' }}>{t('Get storm alerts with Pro')}</Text>
         </Pressable>
       ) : (!setup && token) || busy ? (
         <ActivityIndicator style={{ alignSelf: 'flex-start' }} />
       ) : setup?.status === 'undetermined' ? (
         <Pressable onPress={() => check(true)} accessibilityRole="button"
           style={{ backgroundColor: p.accent, borderRadius: 8, padding: 12, alignItems: 'center' }}>
-          <Text style={{ color: '#1A1206', fontWeight: '600' }}>Turn on notifications</Text>
+          <Text style={{ color: '#1A1206', fontWeight: '600' }}>{t('Turn on notifications')}</Text>
         </Pressable>
       ) : setup?.status === 'denied' ? (
         <Pressable onPress={() => Linking.openSettings()} accessibilityRole="button">
-          <Text style={{ color: p.warnText }}>Notifications are off for Tidecut. Tap to open Settings and allow them.</Text>
+          <Text style={{ color: p.warnText }}>{t('Notifications are off for Tidecut. Tap to open Settings and allow them.')}</Text>
         </Pressable>
       ) : setup?.status === 'unavailable' ? (
         <Text style={{ color: p.warnText }}>{setup.message}</Text>
@@ -138,38 +136,34 @@ export function StormAlertsCard() {
         <View style={{ gap: 8, borderTopWidth: 1, borderColor: p.border, paddingTop: 10 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
             <View style={{ flex: 1 }}>
-              <Text style={{ color: p.text, fontWeight: '600' }}>Great window alerts</Text>
-              <Text style={{ color: p.muted, fontSize: 13 }}>
-                The evening before a daylight low tide that scores {prefs.min_score} or more. At most one a day per beach.
-              </Text>
+              <Text style={{ color: p.text, fontWeight: '600' }}>{t('Great window alerts')}</Text>
+              <Text style={{ color: p.muted, fontSize: 13 }}>{t('The evening before a daylight low tide that scores {{min_score}} or more. At most one a day per beach.', { min_score: prefs.min_score })}</Text>
             </View>
             <Switch value={prefs.great_windows} onValueChange={(on) => changePrefs({ great_windows: on })}
-              accessibilityLabel="Great window alerts" />
+              accessibilityLabel={t('Great window alerts')} />
           </View>
           {prefs.great_windows ? (
             <>
-              <Stepper label="Minimum score" value={String(prefs.min_score)}
+              <Stepper label={t('Minimum score')} value={String(prefs.min_score)}
                 onMinus={prefs.min_score > MIN_SCORE_RANGE.min ? () => changePrefs((c) => ({ min_score: stepScore(c.min_score, -1) })) : undefined}
                 onPlus={prefs.min_score < MIN_SCORE_RANGE.max ? () => changePrefs((c) => ({ min_score: stepScore(c.min_score, 1) })) : undefined} />
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <Text style={{ color: p.text, flex: 1 }}>Quiet hours</Text>
+                <Text style={{ color: p.text, flex: 1 }}>{t('Quiet hours')}</Text>
                 <Switch value={prefs.quiet_start !== null}
                   onValueChange={(on) => changePrefs(on ? { quiet_start: DEFAULT_QUIET.start, quiet_end: DEFAULT_QUIET.end }
                     : { quiet_start: null, quiet_end: null })}
-                  accessibilityLabel="Quiet hours" />
+                  accessibilityLabel={t('Quiet hours')} />
               </View>
               {prefs.quiet_start !== null && prefs.quiet_end !== null ? (
                 <>
-                  <Stepper label="From" value={hourLabel(prefs.quiet_start)}
+                  <Stepper label={t('From')} value={hourLabel(prefs.quiet_start)}
                     onMinus={() => changePrefs((c) => ({ quiet_start: stepHour(c.quiet_start ?? DEFAULT_QUIET.start, -1) }))}
                     onPlus={() => changePrefs((c) => ({ quiet_start: stepHour(c.quiet_start ?? DEFAULT_QUIET.start, 1) }))} />
-                  <Stepper label="Until" value={hourLabel(prefs.quiet_end)}
+                  <Stepper label={t('Until')} value={hourLabel(prefs.quiet_end)}
                     onMinus={() => changePrefs((c) => ({ quiet_end: stepHour(c.quiet_end ?? DEFAULT_QUIET.end, -1) }))}
                     onPlus={() => changePrefs((c) => ({ quiet_end: stepHour(c.quiet_end ?? DEFAULT_QUIET.end, 1) }))} />
                   {quietBlocksEvening(prefs) ? (
-                    <Text style={{ color: p.warnText, fontSize: 13 }}>
-                      Great window alerts go out between 5 and 10 PM, so these quiet hours block all of them.
-                    </Text>
+                    <Text style={{ color: p.warnText, fontSize: 13 }}>{t('Great window alerts go out between 5 and 10 PM, so these quiet hours block all of them.')}</Text>
                   ) : null}
                 </>
               ) : null}
@@ -182,19 +176,19 @@ export function StormAlertsCard() {
       {isPro ? (
         app.saved.length ? (
           <View style={{ gap: 4, borderTopWidth: 1, borderColor: p.border, paddingTop: 10 }}>
-            <Text style={{ color: p.muted, fontSize: 13 }}>Alerts for each beach</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>{t('Alerts for each beach')}</Text>
             {app.saved.map((id) => (
               <View key={id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
                 <Text style={{ color: p.text, flex: 1 }}>{name(id)}</Text>
                 <Switch value={app.alertsOn(id)} onValueChange={(on) => {
                   app.setAlerts(id, on);
                   if (on && setup?.status === 'undetermined') check(true);
-                }} accessibilityLabel={`Alerts for ${name(id)}`} />
+                }} accessibilityLabel={t('Alerts for {{name}}', { name: name(id) })} />
               </View>
             ))}
           </View>
         ) : (
-          <Text style={{ color: p.muted }}>Save a beach to get alerts for it.</Text>
+          <Text style={{ color: p.muted }}>{t('Save a beach to get alerts for it.')}</Text>
         )
       ) : null}
     </Card>
@@ -215,9 +209,9 @@ function Stepper({ label, value, onMinus, onPlus }: {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
       <Text style={{ color: p.text, flex: 1 }}>{label}</Text>
-      {btn('remove', onMinus, `${label}: less`)}
+      {btn('remove', onMinus, t('{{label}}: less', { label: label }))}
       <Text style={{ color: p.text, fontWeight: '600', minWidth: 52, textAlign: 'center' }}>{value}</Text>
-      {btn('add', onPlus, `${label}: more`)}
+      {btn('add', onPlus, t('{{label}}: more', { label: label }))}
     </View>
   );
 }

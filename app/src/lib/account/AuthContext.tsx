@@ -15,6 +15,7 @@ import { useAppState } from '../AppState';
 import { deleteAllPhotos } from '../finds/photos';
 import { clearAccountData, readLegacyDeviceId } from '../storage';
 import { clearSession, loadSession, saveSession, type Session } from './session';
+import { t } from '../i18n';
 
 /** Uploads anything not yet on the server. Resolves true when nothing is left waiting. */
 export type Flusher = () => Promise<boolean>;
@@ -146,11 +147,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return null;
       throw e;
     }
-    if (!cred.identityToken) throw new Error('Apple didn’t return a sign-in token. Try again.');
+    if (!cred.identityToken) throw new Error(t('Apple didn’t return a sign-in token. Try again.'));
     // Upload anything waiting first: if this account merges into another, the guest's
     // data moves on the server, and this phone's copy is replaced by the account's.
     if (!(await flushAll())) {
-      throw new UnsyncedChangesError('Some finds haven’t uploaded yet. Connect to the internet and try again, so nothing is lost.');
+      throw new UnsyncedChangesError(t('Some finds haven’t uploaded yet. Connect to the internet and try again, so nothing is lost.'));
     }
     const reply = await signInWithAppleRemote(baseUrl, sessionRef.current?.token ?? null, {
       identity_token: cred.identityToken, authorization_code: cred.authorizationCode, email: cred.email,
@@ -175,7 +176,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const deleteAccount = useCallback(async () => {
     const token = sessionRef.current?.token;
-    if (!token) throw new ApiError('Not signed in.');
+    if (!token) throw new ApiError(t('Not signed in.'));
     await deleteAccountRemote(baseUrl, token); // throws if it didn't work: nothing is cleared then
     await switchAccount(null);
   }, [baseUrl, switchAccount]);

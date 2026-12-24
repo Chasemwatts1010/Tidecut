@@ -3,12 +3,13 @@
 import type { Find, FindCategory, FindConditions } from './finds/types';
 import type { ScanContext, ScanImage, ScanQuota, ScanResult } from './scanner/types';
 import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary, PlaceResult, SpotLookup } from './types';
+import { t } from './i18n';
 
 const TIMEOUT_MS = 15_000;
 
 /** Headers that sign a request in as the current account. */
 export function authHeaders(token: string): Record<string, string> {
-  return { Authorization: `Bearer ${token}` };
+  return { Authorization: t('Bearer {{token}}', { token: token }) };
 }
 
 // Called when the server says a sign-in is no longer valid (expired, or the account was
@@ -48,7 +49,7 @@ export function normalizeBaseUrl(url: string): string {
 
 async function getJson<T>(baseUrl: string, path: string): Promise<T> {
   const base = normalizeBaseUrl(baseUrl);
-  if (!base) throw new ApiError('Set your backend address in Settings.');
+  if (!base) throw new ApiError(t('Set your backend address in Settings.'));
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   let res: Response;
@@ -57,7 +58,7 @@ async function getJson<T>(baseUrl: string, path: string): Promise<T> {
   } catch {
     const timedOut = controller.signal.aborted;
     throw new ApiError(
-      timedOut ? 'The server took too long to answer.' : `Can't reach the server at ${base}.`,
+      timedOut ? t('The server took too long to answer.') : t('Can\'t reach the server at {{base}}.', { base: base }),
       true,
     );
   } finally {
@@ -69,12 +70,12 @@ async function getJson<T>(baseUrl: string, path: string): Promise<T> {
       body = await res.json();
     } catch {}
     const detail = detailMessage(body);
-    throw new ApiError(`Server error ${res.status}${detail ? `: ${detail}` : ''}`, false, res.status, body);
+    throw new ApiError(t('Server error {{status}}{{v}}', { status: res.status, v: detail ? `: ${detail}` : '' }), false, res.status, body);
   }
   try {
     return (await res.json()) as T;
   } catch {
-    throw new ApiError('The server sent something that isn\'t valid data.');
+    throw new ApiError(t('The server sent something that isn\'t valid data.'));
   }
 }
 
@@ -87,7 +88,7 @@ export const fetchBeaches = (baseUrl: string) => getJson<BeachSummary[]>(baseUrl
 /** `facing`: the user's own direction for this beach, if they changed it. */
 export async function fetchSnapshot(baseUrl: string, beachId: string, facing?: number | null): Promise<BeachSnapshot> {
   const id = encodeURIComponent(beachId);
-  const f = facing == null ? '' : `facing=${Math.round(facing) % 360}`;
+  const f = facing == null ? '' : t('facing={{v}}', { v: Math.round(facing) % 360 });
   // Six hours of history so the chart starts a little before "now"; 7 days + a bit ahead.
   const [detail, scores] = await Promise.all([
     getJson<BeachDetail>(baseUrl, `/beaches/${id}?hours_back=6&hours_ahead=180${f ? `&${f}` : ''}`),
@@ -163,8 +164,8 @@ export async function addBeachRemote(
 export async function checkServer(baseUrl: string): Promise<string> {
   const health = await getJson<{ status: string; problems: unknown[] }>(baseUrl, '/health');
   return health.status === 'ok'
-    ? 'Connected. All data sources are up to date.'
-    : `Connected, but ${health.problems.length} data source(s) are failing or out of date.`;
+    ? t('Connected. All data sources are up to date.')
+    : t('Connected, but {{length}} data source(s) are failing or out of date.', { length: health.problems.length });
 }
 
 // ---- finds log --------------------------------------------------------------
@@ -173,7 +174,7 @@ async function send(
   baseUrl: string, path: string, init: RequestInit, timeoutMs = TIMEOUT_MS, ignore401 = false,
 ): Promise<Response> {
   const base = normalizeBaseUrl(baseUrl);
-  if (!base) throw new ApiError('Set your backend address in Settings.', true);
+  if (!base) throw new ApiError(t('Set your backend address in Settings.'), true);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
@@ -181,7 +182,7 @@ async function send(
     res = await fetch(`${base}${path}`, { ...init, signal: controller.signal });
   } catch {
     throw new ApiError(
-      controller.signal.aborted ? 'The server took too long to answer.' : `Can't reach the server at ${base}.`,
+      controller.signal.aborted ? t('The server took too long to answer.') : t('Can\'t reach the server at {{base}}.', { base: base }),
       true,
     );
   } finally {
@@ -195,7 +196,7 @@ async function send(
     const detail = detailMessage(body);
     const authorized = !!(init.headers as Record<string, string> | undefined)?.Authorization;
     if (res.status === 401 && authorized && !ignore401) onUnauthorized?.();
-    throw new ApiError(`Server error ${res.status}${detail ? `: ${detail}` : ''}`, false, res.status, body);
+    throw new ApiError(t('Server error {{status}}{{v}}', { status: res.status, v: detail ? `: ${detail}` : '' }), false, res.status, body);
   }
   return res;
 }
@@ -274,7 +275,7 @@ export async function scanFind(
   extra: { scan_id?: string; find_id?: string | null; thumb?: string | null } = {},
 ): Promise<{ result: ScanResult; quota: ScanQuota; scan_id?: string }> {
   const base = normalizeBaseUrl(baseUrl);
-  if (!base) throw new ScanError('Set your backend address in Settings.', true, null, null);
+  if (!base) throw new ScanError(t('Set your backend address in Settings.'), true, null, null);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), SCAN_TIMEOUT_MS);
   let res: Response;
@@ -288,8 +289,8 @@ export async function scanFind(
   } catch {
     throw new ScanError(
       controller.signal.aborted
-        ? 'The scan took too long. Your free scan wasn’t used if it didn’t finish. Try again.'
-        : 'Scanning needs a connection. Try again when you have signal.',
+        ? t('The scan took too long. Your free scan wasn’t used if it didn’t finish. Try again.')
+        : t('Scanning needs a connection. Try again when you have signal.'),
       true, null, null,
     );
   } finally {
@@ -303,7 +304,7 @@ export async function scanFind(
     const d = (body as { detail?: { quota?: ScanQuota } } | null)?.detail;
     const quota = d && typeof d === 'object' && 'quota' in d ? (d.quota ?? null) : null;
     if (res.status === 401) onUnauthorized?.();
-    throw new ScanError(detailMessage(body) || `Server error ${res.status}`, false, res.status, quota);
+    throw new ScanError(detailMessage(body) || t('Server error {{status}}', { status: res.status }), false, res.status, quota);
   }
   return body as { result: ScanResult; quota: ScanQuota; scan_id?: string };
 }

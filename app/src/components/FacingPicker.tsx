@@ -7,6 +7,7 @@ import Svg, { Circle, G, Line, Polygon, Text as SvgText } from 'react-native-svg
 
 import { bearingFromTouch, facingLabel, normalizeDeg, pointAt } from '../lib/facing';
 import { usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 interface Props {
   value: number;
@@ -41,7 +42,7 @@ export function FacingPicker({ value, onChange, background, size = 260 }: Props)
         style={{ width: size, height: size, borderRadius: c, overflow: 'hidden', backgroundColor: p.card }}
         accessible
         accessibilityRole="adjustable"
-        accessibilityLabel="Direction the beach faces"
+        accessibilityLabel={t('Direction the beach faces')}
         accessibilityValue={{ text: facingLabel(value) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(e) => nudge(e.nativeEvent.actionName === 'increment' ? 5 : -5)}
@@ -78,11 +79,11 @@ export function FacingPicker({ value, onChange, background, size = 260 }: Props)
         </Svg>
       </View>
       <View style={styles.row}>
-        <Pressable onPress={() => nudge(-5)} style={[styles.nudge, { borderColor: p.accent }]} accessibilityLabel="Turn left 5 degrees" accessibilityRole="button">
+        <Pressable onPress={() => nudge(-5)} style={[styles.nudge, { borderColor: p.accent }]} accessibilityLabel={t('Turn left 5 degrees')} accessibilityRole="button">
           <Text style={{ color: p.accent, fontWeight: '700' }}>−5°</Text>
         </Pressable>
-        <Text style={[styles.label, { color: p.text }]}>Faces {facingLabel(value)}</Text>
-        <Pressable onPress={() => nudge(5)} style={[styles.nudge, { borderColor: p.accent }]} accessibilityLabel="Turn right 5 degrees" accessibilityRole="button">
+        <Text style={[styles.label, { color: p.text }]}>{t('Faces {{facingLabel}}', { facingLabel: facingLabel(value) })}</Text>
+        <Pressable onPress={() => nudge(5)} style={[styles.nudge, { borderColor: p.accent }]} accessibilityLabel={t('Turn right 5 degrees')} accessibilityRole="button">
           <Text style={{ color: p.accent, fontWeight: '700' }}>+5°</Text>
         </Pressable>
       </View>

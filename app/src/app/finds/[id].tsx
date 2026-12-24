@@ -22,6 +22,7 @@ import { lowTideOffset } from '../../lib/insights';
 import { openPaywall } from '../../lib/pro/openPaywall';
 import { usePro } from '../../lib/pro/ProContext';
 import { useKnownBeaches } from '../../lib/useOfflineData';
+import { t } from '../../lib/i18n';
 
 export default function FindDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,7 +39,7 @@ export default function FindDetailScreen() {
     return (
       <View style={[styles.empty, { backgroundColor: p.bg }]}>
         <Stack.Screen options={{ title: '' }} />
-        <Text style={{ color: p.muted }}>This find was deleted.</Text>
+        <Text style={{ color: p.muted }}>{t('This find was deleted.')}</Text>
       </View>
     );
   }
@@ -58,9 +59,9 @@ export default function FindDetailScreen() {
       go();
       return;
     }
-    Alert.alert(`Delete this ${what}?`, 'It’s removed from this phone and from the server.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: go },
+    Alert.alert(t('Delete this {{what}}?', { what: what }), t('It’s removed from this phone and from the server.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('Delete'), style: 'destructive', onPress: go },
     ]);
   }
 
@@ -82,7 +83,7 @@ export default function FindDetailScreen() {
     ['Score', c.score !== null ? `${c.score}/10 (${lowTideOffset(c.hours_from_low) ?? 'nearest low tide'})` : null],
     ['Tide', c.tide_ft !== null ? formatHeight(c.tide_ft, settings.units, 1) : null],
     ['Surf', c.surf_ft !== null ? `${formatHeight(c.surf_ft, settings.units, 1)}${c.surf_peak_ft !== null
-      ? `, peak ${formatHeight(c.surf_peak_ft, settings.units, 0)} in the 3 days before` : ''}` : null],
+      ? t(', peak {{formatHeight}} in the 3 days before', { formatHeight: formatHeight(c.surf_peak_ft, settings.units, 0) }) : ''}` : null],
     ['Wind', c.wind_mph !== null ? formatWind(c.wind_mph, settings.units) : null],
   ] : [];
 
@@ -92,13 +93,13 @@ export default function FindDetailScreen() {
         title: isSpot ? 'Marked spot' : 'Find',
         headerRight: isSpot ? undefined : () => (
           <Pressable onPress={() => router.push({ pathname: '/share/find/[id]', params: { id: find.id } })}
-            hitSlop={10} accessibilityRole="button" accessibilityLabel="Share this find">
+            hitSlop={10} accessibilityRole="button" accessibilityLabel={t('Share this find')}>
             <Ionicons name="share-outline" size={22} color={p.onBrand} />
           </Pressable>
         ),
       }} />
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
-        {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="cover" accessibilityLabel="Photo of the find" /> : null}
+        {uri ? <Image source={{ uri }} style={styles.photo} resizeMode="cover" accessibilityLabel={t('Photo of the find')} /> : null}
 
         {!isSpot ? (
           <Card style={{ gap: 10 }}>
@@ -110,7 +111,7 @@ export default function FindDetailScreen() {
                 <Text style={{ color: p.text, fontSize: 18, fontWeight: '800' }} numberOfLines={2}>
                   {find.title || categoryLabel(find.category)}
                 </Text>
-                <Text style={{ color: p.muted, fontSize: 13 }}>{beach ?? 'Find'} · {formatDayTime(ms(find.foundAt))}</Text>
+                <Text style={{ color: p.muted, fontSize: 13 }}>{beach ?? t('Find')} · {formatDayTime(ms(find.foundAt))}</Text>
               </View>
             </View>
             <View style={styles.chips}>
@@ -127,14 +128,14 @@ export default function FindDetailScreen() {
             </View>
             <View style={[styles.rowBetween, { borderTopWidth: 1, borderTopColor: p.border, paddingTop: 10 }]}>
               <View style={{ flex: 1, paddingRight: 10 }}>
-                <Text style={{ color: p.text, fontWeight: '700' }}>Shared with the community</Text>
+                <Text style={{ color: p.text, fontWeight: '700' }}>{t('Shared with the community')}</Text>
                 <Text style={{ color: p.muted, fontSize: 12, lineHeight: 17 }}>
-                  {find.shared ? 'Pro hunters nearby see the photo, what it is and the conditions. Never your exact spot or notes.'
-                    : 'Only you can see this find.'}
+                  {find.shared ? t('Pro hunters nearby see the photo, what it is and the conditions. Never your exact spot or notes.')
+                    : t('Only you can see this find.')}
                 </Text>
               </View>
               <Switch value={!!find.shared} onValueChange={(v) => update(find.id, { shared: v })}
-                trackColor={{ true: p.accent, false: p.border }} thumbColor="#fff" accessibilityLabel="Share with the community" />
+                trackColor={{ true: p.accent, false: p.border }} thumbColor="#fff" accessibilityLabel={t('Share with the community')} />
             </View>
           </Card>
         ) : null}
@@ -145,7 +146,7 @@ export default function FindDetailScreen() {
           <Pressable onPress={() => router.push({ pathname: '/scan', params: { findId: find.id } })}
             style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
             <Ionicons name="search" size={18} color="#1A1206" />
-            <Text style={{ color: '#1A1206', fontWeight: '700' }}>Identify this find</Text>
+            <Text style={{ color: '#1A1206', fontWeight: '700' }}>{t('Identify this find')}</Text>
           </Pressable>
         ) : null}
 
@@ -154,7 +155,7 @@ export default function FindDetailScreen() {
         </View>
         <Pressable onPress={directions} style={[styles.button, { borderColor: p.accent }]} accessibilityRole="button">
           <Ionicons name="navigate-outline" size={18} color={p.accent} />
-          <Text style={{ color: p.accent, fontWeight: '600' }}>Open in Maps</Text>
+          <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Open in Maps')}</Text>
         </Pressable>
 
         <Card style={{ gap: 8 }}>
@@ -168,7 +169,7 @@ export default function FindDetailScreen() {
 
         {!isSpot && condRows.some(([, v]) => v) ? (
           <Card style={{ gap: 8 }}>
-            <Text style={{ color: p.text, fontWeight: '600', fontSize: 15 }}>Conditions then</Text>
+            <Text style={{ color: p.text, fontWeight: '600', fontSize: 15 }}>{t('Conditions then')}</Text>
             {isPro ? condRows.filter(([, v]) => v).map(([k, v]) => (
               <View key={k} style={styles.row}>
                 <Text style={[styles.key, { color: p.muted }]}>{k}</Text>
@@ -176,7 +177,7 @@ export default function FindDetailScreen() {
               </View>
             )) : (
               <Pressable onPress={() => openPaywall('insights')} accessibilityRole="button">
-                <Text style={{ color: p.accent }}>See the score, tide and surf this find came at with Tidecut Pro</Text>
+                <Text style={{ color: p.accent }}>{t('See the score, tide and surf this find came at with Tidecut Pro')}</Text>
               </Pressable>
             )}
           </Card>
@@ -184,17 +185,17 @@ export default function FindDetailScreen() {
 
         <Card style={{ gap: 8 }}>
           <View style={styles.rowBetween}>
-            <Text style={{ color: p.text, fontWeight: '600', fontSize: 15 }}>Notes</Text>
+            <Text style={{ color: p.text, fontWeight: '600', fontSize: 15 }}>{t('Notes')}</Text>
             {editing ? (
               <View style={{ flexDirection: 'row', gap: 16 }}>
-                <Pressable onPress={() => setEditing(false)} hitSlop={8}><Text style={{ color: p.muted, fontWeight: '600' }}>Cancel</Text></Pressable>
+                <Pressable onPress={() => setEditing(false)} hitSlop={8}><Text style={{ color: p.muted, fontWeight: '600' }}>{t('Cancel')}</Text></Pressable>
                 <Pressable onPress={() => { update(find.id, { notes: draft.trim() || null }); setEditing(false); }} hitSlop={8}>
-                  <Text style={{ color: p.accent, fontWeight: '700' }}>Save</Text>
+                  <Text style={{ color: p.accent, fontWeight: '700' }}>{t('Save')}</Text>
                 </Pressable>
               </View>
             ) : (
               <Pressable onPress={() => { setDraft(find.notes ?? ''); setEditing(true); }} hitSlop={8} accessibilityRole="button">
-                <Text style={{ color: p.accent, fontWeight: '600' }}>{find.notes ? 'Edit' : 'Add'}</Text>
+                <Text style={{ color: p.accent, fontWeight: '600' }}>{find.notes ? t('Edit') : t('Add')}</Text>
               </Pressable>
             )}
           </View>
@@ -202,7 +203,7 @@ export default function FindDetailScreen() {
             <TextInput value={draft} onChangeText={setDraft} multiline autoFocus maxLength={5000}
               style={[styles.input, { color: p.text, borderColor: p.border }]} />
           ) : (
-            <Text style={{ color: find.notes ? p.text : p.muted }}>{find.notes ?? 'No notes.'}</Text>
+            <Text style={{ color: find.notes ? p.text : p.muted }}>{find.notes ?? t('No notes.')}</Text>
           )}
         </Card>
 
@@ -211,12 +212,12 @@ export default function FindDetailScreen() {
             <Ionicons name={sync.done ? 'cloud-done-outline' : 'cloud-upload-outline'} size={20}
               color={sync.done ? '#4FD1C5' : p.warnText} />
             <Text style={{ color: sync.done ? p.text : p.warnText, flex: 1 }}>{sync.text}</Text>
-            {!sync.done ? <Text style={{ color: p.accent, fontWeight: '600' }}>Retry</Text> : null}
+            {!sync.done ? <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Retry')}</Text> : null}
           </Card>
         </Pressable>
 
         <Pressable onPress={confirmDelete} style={styles.delete} accessibilityRole="button">
-          <Text style={{ color: p.errText, fontWeight: '600' }}>Delete {isSpot ? 'spot' : 'find'}</Text>
+          <Text style={{ color: p.errText, fontWeight: '600' }}>{(isSpot ? t('Delete spot') : t('Delete find'))}</Text>
         </Pressable>
       </ScrollView>
     </>

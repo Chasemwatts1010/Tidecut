@@ -1,5 +1,7 @@
 // What Tidecut Pro unlocks, and how its price is worded. Pure functions so they can be tested.
 
+import { t, tk } from '../i18n';
+
 /** RevenueCat entitlement that means "has Tidecut Pro". Must match the dashboard and the server. */
 export const PRO_ENTITLEMENT = 'pro';
 
@@ -8,34 +10,34 @@ export const FREE_SAVED_BEACHES = 1;
 
 /** Shown on the paywall. Only list features that exist in the app (App Review guideline 2.3.1). */
 export const PRO_FEATURES = [
-  { icon: 'cash', title: 'What your finds are worth', text: 'An estimated value for every identified find, and your whole collection added up.' },
-  { icon: 'star', title: 'Unlimited beaches', text: 'Save every beach you hunt and see its scores and best window.' },
-  { icon: 'thunderstorm', title: 'Storm alerts', text: 'A notification when storm surf builds at a saved beach, with the best calm low tide after it.' },
-  { icon: 'notifications', title: 'Great window alerts', text: 'A heads-up the evening before a daylight low tide that scores 8 or more.' },
-  { icon: 'sparkles', title: 'Unlimited find scans', text: 'Identify every find with Claude, with no monthly limit.' },
-  { icon: 'analytics', title: 'Personal insights', text: 'See the scores, tides and surf your finds came at, and your best beaches.' },
-  { icon: 'people', title: 'See what others are finding', text: 'Photos, finds and the conditions other hunters shared at your beaches and nearby. Growing every day.' },
-  { icon: 'flame', title: 'Hot beaches', text: 'The beaches near you where the most finds are being shared right now.' },
+  { icon: 'cash', title: tk('What your finds are worth'), text: tk('An estimated value for every identified find, and your whole collection added up.') },
+  { icon: 'star', title: tk('Unlimited beaches'), text: tk('Save every beach you hunt and see its scores and best window.') },
+  { icon: 'thunderstorm', title: tk('Storm alerts'), text: tk('A notification when storm surf builds at a saved beach, with the best calm low tide after it.') },
+  { icon: 'notifications', title: tk('Great window alerts'), text: tk('A heads-up the evening before a daylight low tide that scores 8 or more.') },
+  { icon: 'sparkles', title: tk('Unlimited find scans'), text: tk('Identify every find with Claude, with no monthly limit.') },
+  { icon: 'analytics', title: tk('Personal insights'), text: tk('See the scores, tides and surf your finds came at, and your best beaches.') },
+  { icon: 'people', title: tk('See what others are finding'), text: tk('Photos, finds and the conditions other hunters shared at your beaches and nearby. Growing every day.') },
+  { icon: 'flame', title: tk('Hot beaches'), text: tk('The beaches near you where the most finds are being shared right now.') },
 ] as const;
 
 export const FREE_FEATURES = [
-  'Beach scores for 1 saved beach',
-  'Tide charts for every beach',
-  'Finds log with photos and map',
-  '3 find scans a month',
+  tk('Beach scores for 1 saved beach'),
+  tk('Tide charts for every beach'),
+  tk('Finds log with photos and map'),
+  tk('3 find scans a month'),
 ] as const;
 
 export type PaywallReason = 'beaches' | 'scores' | 'scans' | 'alerts' | 'insights' | 'community' | 'value' | 'settings';
 
 export const PAYWALL_HEADLINE: Record<PaywallReason, string> = {
-  beaches: 'Save more than one beach with Pro',
-  scores: 'See scores for every beach with Pro',
-  scans: 'Get unlimited find scans with Pro',
-  alerts: 'Get storm alerts with Pro',
-  insights: 'See your personal insights with Pro',
-  community: 'See what hunters are finding at your beach',
-  value: 'See what your finds could be worth',
-  settings: 'Tidecut Pro',
+  beaches: tk('Save more than one beach with Pro'),
+  scores: tk('See scores for every beach with Pro'),
+  scans: tk('Get unlimited find scans with Pro'),
+  alerts: tk('Get storm alerts with Pro'),
+  insights: tk('See your personal insights with Pro'),
+  community: tk('See what hunters are finding at your beach'),
+  value: tk('See what your finds could be worth'),
+  settings: tk('Tidecut Pro'),
 };
 
 /** Whether beach scores (and the best window) are shown for this beach. */
@@ -72,13 +74,23 @@ export function canSaveAnother(isPro: boolean, savedCount: number): boolean {
 
 const UNIT_WORD: Record<string, string> = { D: 'day', W: 'week', M: 'month', Y: 'year', DAY: 'day', WEEK: 'week', MONTH: 'month', YEAR: 'year' };
 
+/** "day" / "3 days" (and so on) in the app's language. */
+function unitLabel(word: string, n: number): string {
+  if (n === 1) return word === 'day' ? t('day') : word === 'week' ? t('week') : word === 'month' ? t('month') : t('year');
+  const count = n;
+  return word === 'day' ? t('{{count}} days', { count }) : word === 'week' ? t('{{count}} weeks', { count })
+    : word === 'month' ? t('{{count}} months', { count }) : t('{{count}} years', { count });
+}
+
+function parsePeriod(iso: string | null | undefined): { n: number; word: string } | null {
+  const m = /^P(\d+)([DWMY])$/.exec(iso ?? '');
+  return m ? { n: Number(m[1]), word: UNIT_WORD[m[2]] } : null;
+}
+
 /** "P1Y" → "year", "P3M" → "3 months", "P1W" → "week". Null if unreadable. */
 export function periodLabel(iso: string | null | undefined): string | null {
-  const m = /^P(\d+)([DWMY])$/.exec(iso ?? '');
-  if (!m) return null;
-  const n = Number(m[1]);
-  const word = UNIT_WORD[m[2]];
-  return n === 1 ? word : `${n} ${word}s`;
+  const p = parsePeriod(iso);
+  return p ? unitLabel(p.word, p.n) : null;
 }
 
 export interface IntroLike {
@@ -91,7 +103,10 @@ export interface IntroLike {
 export function trialLabel(intro: IntroLike | null | undefined): string | null {
   if (!intro || intro.price !== 0 || intro.periodNumberOfUnits <= 0) return null;
   const word = UNIT_WORD[intro.periodUnit.toUpperCase()];
-  return word ? `${intro.periodNumberOfUnits}-${word} free trial` : null;
+  const count = intro.periodNumberOfUnits;
+  if (!word) return null;
+  return word === 'day' ? t('{{count}}-day free trial', { count }) : word === 'week' ? t('{{count}}-week free trial', { count })
+    : word === 'month' ? t('{{count}}-month free trial', { count }) : t('{{count}}-year free trial', { count });
 }
 
 /** "3 days" for a free intro offer; null if there is none or it isn't free. */
@@ -99,12 +114,13 @@ export function trialDuration(intro: IntroLike | null | undefined): string | nul
   if (!trialLabel(intro)) return null;
   const n = intro!.periodNumberOfUnits;
   const word = UNIT_WORD[intro!.periodUnit.toUpperCase()];
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
+  return n === 1 ? t('1 {{unit}}', { unit: unitLabel(word, 1) }) : unitLabel(word, n);
 }
 
 /** "$39.99/year" from the store's localized price. */
 export function priceLabel(priceString: string, subscriptionPeriod: string | null | undefined): string {
-  const period = periodLabel(subscriptionPeriod);
-  if (!period) return priceString;
-  return period.includes(' ') ? `${priceString} every ${period}` : `${priceString}/${period}`;
+  const p = parsePeriod(subscriptionPeriod);
+  if (!p) return priceString;
+  const period = unitLabel(p.word, p.n);
+  return p.n === 1 ? t('{{price}}/{{period}}', { price: priceString, period }) : t('{{price}} every {{period}}', { price: priceString, period });
 }

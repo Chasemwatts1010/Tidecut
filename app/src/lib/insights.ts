@@ -2,6 +2,7 @@
 // Pure, so it can be tested.
 
 import type { Find } from './finds/types';
+import { t } from './i18n';
 
 /** Insights appear once there are this many finds (marked spots don't count). */
 export const MIN_FINDS = 5;
@@ -63,7 +64,7 @@ export function computeInsights(all: Find[], beachName: (id: string) => string |
       const s = list.map((f) => f.conditions?.score).filter((x): x is number => typeof x === 'number');
       return {
         beachId: id || null,
-        name: id ? beachName(id) ?? id : 'No beach',
+        name: id ? beachName(id) ?? id : t('No beach'),
         finds: list.length,
         avgScore: s.length ? Math.round((s.reduce((a, b) => a + b, 0) / s.length) * 10) / 10 : null,
       };
@@ -87,6 +88,7 @@ export function computeInsights(all: Find[], beachName: (id: string) => string |
 /** "0.5 h after low", "1.2 h before low", "at low tide". */
 export function lowTideOffset(hours: number | null | undefined): string | null {
   if (hours === null || hours === undefined) return null;
-  if (Math.abs(hours) < 0.25) return 'at low tide';
-  return `${Math.abs(hours).toFixed(1)} h ${hours > 0 ? 'after' : 'before'} low tide`;
+  if (Math.abs(hours) < 0.25) return t('at low tide');
+  const h = Math.abs(hours).toFixed(1);
+  return hours > 0 ? t('{{h}} h after low tide', { h }) : t('{{h}} h before low tide', { h });
 }

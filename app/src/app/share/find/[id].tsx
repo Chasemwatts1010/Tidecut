@@ -13,6 +13,7 @@ import { useFinds } from '../../../lib/finds/FindsContext';
 import { photoUri } from '../../../lib/finds/photos';
 import { findCardData, shareMessage } from '../../../lib/share';
 import { useKnownBeaches } from '../../../lib/useOfflineData';
+import { t } from '../../../lib/i18n';
 
 export default function ShareFindScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -27,8 +28,8 @@ export default function ShareFindScreen() {
   if (!find) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: p.bg }}>
-        <Stack.Screen options={{ title: 'Share' }} />
-        <Text style={{ color: p.muted }}>This find was deleted.</Text>
+        <Stack.Screen options={{ title: t('Share') }} />
+        <Text style={{ color: p.muted }}>{t('This find was deleted.')}</Text>
       </View>
     );
   }
@@ -43,7 +44,7 @@ export default function ShareFindScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Share find' }} />
+      <Stack.Screen options={{ title: t('Share find') }} />
       <SharePreview
         cardRef={ref}
         message={shareMessage('find', data)}
@@ -51,13 +52,13 @@ export default function ShareFindScreen() {
         options={
           <Card style={{ alignSelf: 'stretch', gap: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <Text style={{ color: p.text, flex: 1, fontSize: 16 }}>Show exact location</Text>
-              <Switch value={withLocation} onValueChange={setWithLocation} accessibilityLabel="Show exact location" />
+              <Text style={{ color: p.text, flex: 1, fontSize: 16 }}>{t('Show exact location')}</Text>
+              <Switch value={withLocation} onValueChange={setWithLocation} accessibilityLabel={t('Show exact location')} />
             </View>
             <Text style={{ color: p.muted, fontSize: 13 }}>
               {withLocation
-                ? 'The card shows where you found it, to about 30 ft. Anyone who sees it can find your spot.'
-                : 'Off: the card names the beach only, so nobody can find your spot.'}
+                ? t('The card shows where you found it, to about 30 ft. Anyone who sees it can find your spot.')
+                : t('Off: the card names the beach only, so nobody can find your spot.')}
             </Text>
           </Card>
         }

@@ -8,6 +8,7 @@ import { useAuth } from '../lib/account/AuthContext';
 import { getCommunityProfile, putCommunityProfile, unblockAll, type CommunityProfile } from '../lib/community';
 import { Text, TextInput } from './Text';
 import { Card, usePalette } from './ui';
+import { t } from '../lib/i18n';
 
 export function CommunityCard() {
   const p = usePalette();
@@ -19,7 +20,7 @@ export function CommunityCard() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const fetchProfile = useCallback(() => (token ? getCommunityProfile(url, token) : Promise.reject(new Error('Not signed in.'))), [token, url]);
+  const fetchProfile = useCallback(() => (token ? getCommunityProfile(url, token) : Promise.reject(new Error(t('Not signed in.')))), [token, url]);
   const show = useCallback((pr: CommunityProfile) => { setProfile(pr); setName(pr.display_name ?? ''); }, []);
   const load = () => fetchProfile().then(show, () => setProfile(null));
   useEffect(() => {
@@ -41,7 +42,7 @@ export function CommunityCard() {
     setMsg(null);
     try {
       setProfile(await putCommunityProfile(url, token, trimmed));
-      setMsg({ ok: true, text: 'Saved.' });
+      setMsg({ ok: true, text: t('Saved.') });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) });
     } finally {
@@ -56,39 +57,34 @@ export function CommunityCard() {
       await load();
     };
     if (Platform.OS === 'web') { void go(); return; }
-    Alert.alert('Unblock everyone?', 'You’ll see finds from hunters you blocked again.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Unblock', onPress: () => void go() },
+    Alert.alert(t('Unblock everyone?'), t('You’ll see finds from hunters you blocked again.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      { text: t('Unblock'), onPress: () => void go() },
     ]);
   }
 
   return (
     <Card style={{ gap: 10 }}>
-      <Text style={[styles.label, { color: p.text }]}>Your name on shared finds</Text>
+      <Text style={[styles.label, { color: p.text }]}>{t('Your name on shared finds')}</Text>
       <View style={styles.row}>
-        <TextInput value={name} onChangeText={setName} maxLength={24} placeholder={profile?.default_name ?? 'A Tidecut hunter'}
+        <TextInput value={name} onChangeText={setName} maxLength={24} placeholder={profile?.default_name ?? t('A Tidecut hunter')}
           placeholderTextColor={p.muted} autoCapitalize="words"
           style={[styles.input, { color: p.text, borderColor: p.border, flex: 1 }]} />
         <Pressable onPress={save} disabled={!changed || !valid || busy} accessibilityRole="button"
           style={[styles.save, { backgroundColor: p.accent, opacity: changed && valid && !busy ? 1 : 0.4 }]}>
-          {busy ? <ActivityIndicator color={p.onAccent} /> : <Text style={{ color: p.onAccent, fontWeight: '800' }}>Save</Text>}
+          {busy ? <ActivityIndicator color={p.onAccent} /> : <Text style={{ color: p.onAccent, fontWeight: '800' }}>{t('Save')}</Text>}
         </Pressable>
       </View>
       {msg ? <Text style={{ color: msg.ok ? p.muted : p.errText, fontSize: 12 }}>{msg.text}</Text> : null}
-      <Text style={{ color: p.muted, fontSize: 13, lineHeight: 18 }}>
-        {profile ? `You’ve shared ${profile.shared_count} ${profile.shared_count === 1 ? 'find' : 'finds'}. ` : ''}
-        Shared finds show the photo, what it is and the conditions to Pro hunters nearby, never your exact spot or notes.
-      </Text>
+      <Text style={{ color: p.muted, fontSize: 13, lineHeight: 18 }}>{profile ? t('You’ve shared {{count}} finds. ', { count: profile.shared_count }) : ''}{t('Shared finds show the photo, what it is and the conditions to Pro hunters nearby, never your exact spot or notes.')}</Text>
       <View style={styles.row}>
-        <Text style={{ color: p.text, flex: 1 }}>Share new finds by default</Text>
+        <Text style={{ color: p.text, flex: 1 }}>{t('Share new finds by default')}</Text>
         <Switch value={!!settings.shareFinds} onValueChange={(v) => updateSettings({ shareFinds: v })}
-          trackColor={{ true: p.accent, false: p.border }} thumbColor="#fff" accessibilityLabel="Share new finds by default" />
+          trackColor={{ true: p.accent, false: p.border }} thumbColor="#fff" accessibilityLabel={t('Share new finds by default')} />
       </View>
       {profile && profile.blocked_count > 0 ? (
         <Pressable onPress={unblock} accessibilityRole="button">
-          <Text style={{ color: p.accent, fontWeight: '600' }}>
-            Unblock {profile.blocked_count} {profile.blocked_count === 1 ? 'hunter' : 'hunters'}
-          </Text>
+          <Text style={{ color: p.accent, fontWeight: '600' }}>{t('Unblock {{count}} hunters', { count: profile.blocked_count })}</Text>
         </Pressable>
       ) : null}
     </Card>

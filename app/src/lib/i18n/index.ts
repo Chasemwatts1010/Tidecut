@@ -58,9 +58,15 @@ export function showLanguage(code: string): void {
   if (i18n.language !== code) i18n.changeLanguage(code);
 }
 
-/** The app's current language as a locale for dates and numbers ("fr", "zh-Hant", ...). */
+/** The locale for dates and numbers: the phone's own (e.g. en-GB, with its 24-hour clock) when the
+ * app speaks the phone's language, else the app's language ("fr", "zh-Hant", ...). */
 export function appLocale(): string {
-  return i18n.language || 'en';
+  const lang = i18n.language || 'en';
+  try {
+    const tag = getLocales()[0]?.languageTag;
+    if (tag && (tag === lang || tag.startsWith(lang.split('-')[0] + '-') || tag === lang.split('-')[0])) return tag;
+  } catch {}
+  return lang;
 }
 
 export const t = i18n.t.bind(i18n);

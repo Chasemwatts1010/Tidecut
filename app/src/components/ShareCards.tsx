@@ -9,6 +9,7 @@ import { FONTS, Text } from './Text';
 import { OceanBackground, scoreGradient } from './Ocean';
 import { scoreNeon, scoreTier } from './ui';
 import type { BeachCardData, FindCardData } from '../lib/share';
+import { t } from '../lib/i18n';
 
 /** What a share card's ref points at (pass it to shareCard). */
 export type CardRef = ComponentRef<typeof View>;
@@ -20,7 +21,7 @@ const NAVY = '#0B0D10';   // charcoal (name kept for the styles below)
 const SAND = '#F2B33D';   // treasure gold
 const ICON = require('../../assets/icon.png');
 
-function Mark({ light, text = 'Found with Tidecut' }: { light?: boolean; text?: string }) {
+function Mark({ light, text = t('Found with Tidecut') }: { light?: boolean; text?: string }) {
   return (
     <View style={styles.mark}>
       <Image source={ICON} style={styles.markIcon} />
@@ -55,7 +56,7 @@ export const FindShareCard = forwardRef<CardRef, { data: FindCardData; photoUri:
           {data.score !== null ? (
             <View style={styles.scoreTag}>
               <Score score={data.score} size={40} />
-              <Text style={styles.scoreTagText}>{scoreTier(data.score).toUpperCase()} DIG{'\n'}that day</Text>
+              <Text style={styles.scoreTagText}>{t('{{tier}} DIG\nthat day', { tier: scoreTier(data.score).toUpperCase() })}</Text>
             </View>
           ) : null}
         </View>
@@ -65,7 +66,7 @@ export const FindShareCard = forwardRef<CardRef, { data: FindCardData; photoUri:
             {[data.beach, data.date].filter(Boolean).join(' · ')}
           </Text>
           <View style={styles.chips}>
-            {data.depth ? <Chip icon="arrow-down" text={`${data.depth} deep`} /> : null}
+            {data.depth ? <Chip icon="arrow-down" text={t('{{depth}} deep', { depth: data.depth })} /> : null}
             {data.location ? <Chip icon="location-outline" text={data.location} /> : null}
           </View>
           <View style={{ flex: 1 }} />
@@ -89,7 +90,7 @@ export const BeachShareCard = forwardRef<CardRef, { data: BeachCardData }>(funct
   return (
     <View ref={ref} collapsable={false} style={[styles.card, { backgroundColor: NAVY, padding: 22 }]}>
       <OceanBackground {...scoreGradient(data.score)} height={425} />
-      <Text style={[styles.kicker, { color: scoreNeon(data.score) }]}>{scoreTier(data.score).toUpperCase()} DIG THIS WEEK</Text>
+      <Text style={[styles.kicker, { color: scoreNeon(data.score) }]}>{t('{{tier}} DIG THIS WEEK', { tier: scoreTier(data.score).toUpperCase() })}</Text>
       <Text style={styles.beachName} numberOfLines={2}>{data.beach}</Text>
       <View style={styles.beachRow}>
         <Score score={data.score} size={76} />

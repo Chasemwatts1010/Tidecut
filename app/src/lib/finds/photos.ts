@@ -6,6 +6,7 @@ import { Directory, File, Paths, UploadType } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 
 import { ApiError, authHeaders, normalizeBaseUrl } from '../api';
+import { t } from '../i18n';
 
 const MAX_SIDE = 1600;
 
@@ -43,10 +44,10 @@ export function deletePhoto(name: string): void {
 
 export async function uploadPhoto(baseUrl: string, token: string, findId: string, name: string): Promise<void> {
   const file = new File(folder(), name);
-  if (!file.exists) throw new ApiError('Photo file is missing on this phone.');
+  if (!file.exists) throw new ApiError(t('Photo file is missing on this phone.'));
   let res: { status: number; body: string };
   try {
-    res = await file.upload(`${normalizeBaseUrl(baseUrl)}/finds/${findId}/photo`, {
+    res = await file.upload(t('{{normalizeBaseUrl}}/finds/{{findId}}/photo', { normalizeBaseUrl: normalizeBaseUrl(baseUrl), findId: findId }), {
       httpMethod: 'PUT',
       uploadType: UploadType.BINARY_CONTENT,
       mimeType: 'image/jpeg',
@@ -56,14 +57,14 @@ export async function uploadPhoto(baseUrl: string, token: string, findId: string
       headers: { ...authHeaders(token), 'Content-Type': 'image/jpeg' },
     });
   } catch {
-    throw new ApiError("Can't reach the server to upload the photo.", true);
+    throw new ApiError(t('Can\'t reach the server to upload the photo.'), true);
   }
   if (res.status < 200 || res.status >= 300) {
     let detail = '';
     try {
       detail = JSON.parse(res.body).detail ?? '';
     } catch {}
-    throw new ApiError(`Photo upload failed (${res.status})${detail ? `: ${detail}` : ''}`);
+    throw new ApiError(t('Photo upload failed ({{status}}){{v}}', { status: res.status, v: detail ? `: ${detail}` : '' }));
   }
 }
 
@@ -71,12 +72,12 @@ export async function uploadPhoto(baseUrl: string, token: string, findId: string
 export async function downloadPhoto(baseUrl: string, token: string, findId: string): Promise<string> {
   const name = `${findId}.jpg`;
   try {
-    await File.downloadFileAsync(`${normalizeBaseUrl(baseUrl)}/finds/${findId}/photo`, new File(folder(), name), {
+    await File.downloadFileAsync(t('{{normalizeBaseUrl}}/finds/{{findId}}/photo', { normalizeBaseUrl: normalizeBaseUrl(baseUrl), findId: findId }), new File(folder(), name), {
       headers: authHeaders(token),
       idempotent: true,
     });
   } catch (e) {
-    throw new ApiError(`Couldn't download the photo: ${e instanceof Error ? e.message : String(e)}`, true);
+    throw new ApiError(t('Couldn\'t download the photo: {{v}}', { v: e instanceof Error ? e.message : String(e) }), true);
   }
   return name;
 }

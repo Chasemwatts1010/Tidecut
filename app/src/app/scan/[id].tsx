@@ -12,15 +12,16 @@ import { useFinds } from '../../lib/finds/FindsContext';
 import type { SavedScan } from '../../lib/scanner/types';
 import { usePro } from '../../lib/pro/ProContext';
 import { loadScans } from '../../lib/storage';
+import { t } from '../../lib/i18n';
 
 function summaryForNotes(s: SavedScan, withValue: boolean): string {
   const r = s.result;
   return [
-    `Scanner (${r.confidence} confidence): ${r.identification}`,
-    r.likely_age !== 'unknown' ? `Age: ${r.likely_age}` : null,
-    `Material: ${r.likely_material}`,
-    withValue ? `Value: ${r.value_estimate}` : null,
-    r.safety_alert ? `SAFETY: ${r.safety_alert}` : null,
+    t('Scanner ({{confidence}} confidence): {{identification}}', { confidence: r.confidence, identification: r.identification }),
+    r.likely_age !== 'unknown' ? t('Age: {{likely_age}}', { likely_age: r.likely_age }) : null,
+    t('Material: {{likely_material}}', { likely_material: r.likely_material }),
+    withValue ? t('Value: {{value_estimate}}', { value_estimate: r.value_estimate }) : null,
+    r.safety_alert ? t('SAFETY: {{safety_alert}}', { safety_alert: r.safety_alert }) : null,
   ].filter(Boolean).join('\n');
 }
 
@@ -42,8 +43,8 @@ export default function ScanResultScreen() {
   if (scan === null) {
     return (
       <View style={[styles.center, { backgroundColor: p.bg }]}>
-        <Stack.Screen options={{ title: 'Scan' }} />
-        <Text style={{ color: p.muted }}>This scan is no longer saved on this phone.</Text>
+        <Stack.Screen options={{ title: t('Scan') }} />
+        <Text style={{ color: p.muted }}>{t('This scan is no longer saved on this phone.')}</Text>
       </View>
     );
   }
@@ -59,7 +60,7 @@ export default function ScanResultScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Scan result' }} />
+      <Stack.Screen options={{ title: t('Scan result') }} />
       <ScrollView style={{ backgroundColor: p.bg }} contentContainerStyle={styles.content}>
         <ScanResultView result={scan.result} thumb={scan.thumb} />
 
@@ -67,17 +68,15 @@ export default function ScanResultScreen() {
           <Pressable onPress={addToNotes} disabled={added} accessibilityRole="button"
             style={[styles.button, { backgroundColor: added ? p.card : p.accent, borderColor: p.accent }]}>
             <Text style={{ color: added ? p.accent : '#fff', fontWeight: '700', fontSize: 16 }}>
-              {added ? '✓ Added to this find’s notes' : 'Add to this find’s notes'}
+              {added ? t('✓ Added to this find’s notes') : t('Add to this find’s notes')}
             </Text>
           </Pressable>
         ) : null}
         <Pressable onPress={() => router.replace(scan.findId ? { pathname: '/scan', params: { findId: scan.findId } } : '/scan')}
           style={[styles.button, { borderColor: p.accent }]} accessibilityRole="button">
-          <Text style={{ color: p.accent, fontWeight: '700', fontSize: 16 }}>Scan again with better photos</Text>
+          <Text style={{ color: p.accent, fontWeight: '700', fontSize: 16 }}>{t('Scan again with better photos')}</Text>
         </Pressable>
-        <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>
-          Scanned {formatDayTime(ms(scan.at))} from {scan.photoCount} photo{scan.photoCount === 1 ? '' : 's'}
-        </Text>
+        <Text style={{ color: p.muted, fontSize: 12, textAlign: 'center' }}>{t('Scanned {{when}} from {{count}} photos', { when: formatDayTime(ms(scan.at)), count: scan.photoCount })}</Text>
       </ScrollView>
     </>
   );

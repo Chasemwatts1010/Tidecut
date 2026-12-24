@@ -2,6 +2,7 @@
 
 import type { ScoredLow, SourceName, SourceStatus, SunDay, TidePoint } from './types';
 import { usableZone } from './zone';
+import { appLocale, t, tk } from './i18n';
 
 export const M_TO_FT = 3.28084;
 export const HOUR = 3600_000;
@@ -113,9 +114,9 @@ export function tideCurve(tides: TidePoint[], from: number, to: number, stepMinu
 // ---- sources / freshness --------------------------------------------------
 
 const SOURCE_LABEL: Record<SourceName, string> = {
-  tides: 'Tides',
-  marine: 'Waves',
-  weather: 'Weather',
+  tides: tk('Tides'),
+  marine: tk('Waves'),
+  weather: tk('Weather'),
 };
 
 /** Plain-English warnings when the backend couldn't refresh something. */
@@ -123,8 +124,8 @@ export function sourceWarnings(sources: Record<SourceName, SourceStatus>): strin
   return (Object.keys(SOURCE_LABEL) as SourceName[]).flatMap((k) => {
     const s = sources[k];
     if (!s) return [];
-    if (!s.last_success) return [`${SOURCE_LABEL[k]}: no data yet.`];
-    if (s.stale) return [`${SOURCE_LABEL[k]} data is out of date (last updated ${timeAgo(ms(s.last_success), Date.now())}).`];
+    if (!s.last_success) return [t('{{source}}: no data yet.', { source: t(SOURCE_LABEL[k]) })];
+    if (s.stale) return [t('{{source}} data is out of date (last updated {{ago}}).', { source: t(SOURCE_LABEL[k]), ago: timeAgo(ms(s.last_success), Date.now()) })];
     return [];
   });
 }
@@ -140,11 +141,11 @@ export function forecastUpdatedAt(sources: Record<SourceName, SourceStatus>): nu
 
 export function timeAgo(then: number, now: number): string {
   const mins = Math.round((now - then) / 60_000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1) return t('just now');
+  if (mins < 60) return t('{{n}} min ago', { n: mins });
   const hours = Math.round(mins / 60);
-  if (hours < 48) return `${hours} h ago`;
-  return `${Math.round(hours / 24)} days ago`;
+  if (hours < 48) return t('{{n}} h ago', { n: hours });
+  return t('{{count}} days ago', { count: Math.round(hours / 24) });
 }
 
 /** Wind speed in mph for feet users, km/h for meters users. */
@@ -162,11 +163,11 @@ export function waveHeight(m: number, units: Units): string {
 
 /** `tz`: an IANA zone (a beach's own clock). Omit it to use the phone's zone. */
 export function formatTime(t: number, tz?: string | null): string {
-  return new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', timeZone: usableZone(tz) });
+  return new Date(t).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', timeZone: usableZone(tz) });
 }
 
 export function formatDay(t: number, tz?: string | null): string {
-  return new Date(t).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', timeZone: usableZone(tz) });
+  return new Date(t).toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric', timeZone: usableZone(tz) });
 }
 
 /** The calendar day in the beach's time zone, as "2026-12-24", for grouping and comparing days. */
@@ -185,22 +186,22 @@ export function daysFromNow(t: number, now: number, tz?: string | null): number 
 }
 
 /** "Today", "Tomorrow", or the weekday ("Thursday"). `short` gives "Today", "Tmrw", "Thu". */
-export function dayName(t: number, now: number, tz?: string | null, short = false): string {
-  const d = daysFromNow(t, now, tz);
-  if (d === 0) return 'Today';
-  if (d === 1) return short ? 'Tmrw' : 'Tomorrow';
-  return new Date(t).toLocaleDateString([], { weekday: short ? 'short' : 'long', timeZone: usableZone(tz) });
+export function dayName(when: number, now: number, tz?: string | null, short = false): string {
+  const d = daysFromNow(when, now, tz);
+  if (d === 0) return t('Today');
+  if (d === 1) return short ? t('Tmrw') : t('Tomorrow');
+  return new Date(when).toLocaleDateString(appLocale(), { weekday: short ? 'short' : 'long', timeZone: usableZone(tz) });
 }
 
 /** "Dec 24" */
 export function shortDate(t: number, tz?: string | null): string {
-  return new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric', timeZone: usableZone(tz) });
+  return new Date(t).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric', timeZone: usableZone(tz) });
 }
 
 /** "Today", "Tomorrow", "In 5 days". */
-export function whenLabel(t: number, now: number, tz?: string | null): string {
-  const d = daysFromNow(t, now, tz);
-  return d <= 0 ? 'Today' : d === 1 ? 'Tomorrow' : `In ${d} days`;
+export function whenLabel(when: number, now: number, tz?: string | null): string {
+  const d = daysFromNow(when, now, tz);
+  return d <= 0 ? t('Today') : d === 1 ? t('Tomorrow') : t('In {{count}} days', { count: d });
 }
 
 /** Items with a time, grouped by calendar day at the beach, in order. */
@@ -235,9 +236,9 @@ export function scoreColor(score: number): string {
 }
 
 export function scoreLabel(score: number): string {
-  if (score >= 8) return 'Excellent';
-  if (score >= 6) return 'Good';
-  if (score >= 5) return 'Average';
-  if (score >= 3) return 'Poor';
-  return 'Bad';
+  if (score >= 8) return t('Excellent');
+  if (score >= 6) return t('Good');
+  if (score >= 5) return t('Average');
+  if (score >= 3) return t('Poor');
+  return t('Bad');
 }
