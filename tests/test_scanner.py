@@ -36,19 +36,26 @@ GOOD = {
 class FakeClaude:
     """Stands in for anthropic.Anthropic(): records the request, returns a canned reply or raises."""
 
-    def __init__(self, reply=GOOD, stop_reason="end_turn", error=None):
+    def __init__(self, reply=GOOD, stop_reason="end_turn", error=None, script=None):
         self.reply, self.stop_reason, self.error, self.calls = reply, stop_reason, error, []
+        # script: a list of (stop_reason, content blocks) returned in order, before the canned reply.
+        self.script = list(script or [])
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
     def _create(self, **kwargs):
         self.calls.append(kwargs)
         if self.error:
             raise self.error
+        usage = SimpleNamespace(input_tokens=1500, output_tokens=300)
+        if self.script:
+            stop, content = self.script.pop(0)
+            return SimpleNamespace(model=kwargs["model"], stop_reason=stop, content=content, usage=usage,
+                                   container=SimpleNamespace(id="cntr_1"))
         text = self.reply if isinstance(self.reply, str) else json.dumps(self.reply)
         return SimpleNamespace(
             model=kwargs["model"], stop_reason=self.stop_reason,
             content=[SimpleNamespace(type="text", text=text)] if text else [],
-            usage=SimpleNamespace(input_tokens=1500, output_tokens=300),
+            usage=usage,
         )
 
 
@@ -107,9 +114,10 @@ def test_request_sent_to_claude(make):
          context={"location_type": "ocean beach, wet sand", "region": "Vero Beach, FL", "depth": "7 in",
                   "target_id": "VDI 82", "user_notes": "Heavy for its size"})
     call = fake["client"].calls[0]
-    assert call["model"] == "claude-opus-5-5"
+    assert call["model"] == "claude-opus-5-6"
     assert call["output_config"]["format"] == {"type": "json_schema", "schema": RESULT_SCHEMA}
-    assert call["output_config"]["effort"] == "medium"
+    assert call["output_config"]["effort"] == "high"
+    assert call["tools"] == [{"type": "web_search_20260318", "name": "web_search", "max_uses": 5}]
     assert call["fallbacks"] == "default" and call["betas"] == ["server-side-fallback-2026-07-01"]
     images = [b for b in call["messages"][0]["content"] if b["type"] == "image"]
     assert [i["source"]["media_type"] for i in images] == ["image/jpeg", "image/png"]
@@ -310,3 +318,41 @@ def test_result_keeps_numeric_value_range():
     from tidecut.scanner import ScanResult
     r = ScanResult.model_validate({**GOOD, "value_low_usd": 5, "value_high_usd": 8.5})
     assert (r.value_low_usd, r.value_high_usd) == (5, 8.5)
+
+
+def test_paused_search_is_resumed_and_last_text_is_the_answer(make):
+    client, fake = make()
+    search = SimpleNamespace(type="server_tool_use", id="srv_1", name="web_search")
+    fake["client"] = FakeClaude(script=[
+        ("pause_turn", [SimpleNamespace(type="text", text="Checking silver spot price."), search]),
+        ("end_turn", [SimpleNamespace(type="text", text="Found it."),
+                      SimpleNamespace(type="text", text=json.dumps(GOOD))]),
+    ])
+    r = scan(client)
+    assert r.status_code == 200, r.text
+    assert r.json()["result"]["identification"] == GOOD["identification"]
+    calls = fake["client"].calls
+    assert len(calls) == 2
+    # Resumed by sending the paused turn back unchanged, with no extra user message, in the same container.
+    assert [m["role"] for m in calls[1]["messages"]] == ["user", "assistant"]
+    assert calls[1]["container"] == "cntr_1"
+
+
+def test_schema_failure_is_retried_once_then_reported(make):
+    client, fake = make()
+    fake["client"] = FakeClaude(script=[("schema_enforcement_failed", [])])
+    assert scan(client).status_code == 200
+    assert len(fake["client"].calls) == 2
+
+    fake["client"] = FakeClaude(script=[("schema_enforcement_failed", []), ("schema_enforcement_failed", [])])
+    r = scan(client)
+    assert r.status_code == 502 and r.json()["detail"]["quota"]["used"] == 1
+
+
+def test_web_search_can_be_turned_off(make, monkeypatch):
+    client, fake = make()
+    from tidecut import scanner
+    from tidecut.config import Settings
+    off = Settings(scan_web_search=False)
+    scanner.call_claude(fake["client"], "sys", [scanner.ScanImage(media_type="image/jpeg", data=JPEG)], off)
+    assert "tools" not in fake["client"].calls[-1]

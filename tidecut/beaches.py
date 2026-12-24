@@ -175,7 +175,8 @@ class NewBeach(BaseModel):
 
 
 def create_beaches_router(db: Database, settings: Settings, stations: StationIndex, cache: ForecastCache,
-                          geocoder: Geocoder, coastline: CoastlineService, require_user) -> APIRouter:
+                          geocoder: Geocoder, coastline: CoastlineService, require_user,
+                          pro=None) -> APIRouter:
     router = APIRouter(tags=["beaches"])
 
     async def nearest_stations(lat: float, lon: float):
@@ -283,7 +284,11 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
             return {"created": False, "beach": beach_summary(db.get_beach(row["id"]), stations, settings)}
 
         since = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        if db.beaches_created_since(x_device_id, since) >= settings.new_beaches_per_day:
+        # An abuse guard on new forecast work, not a plan limit: Pro gets a much higher ceiling.
+        daily = settings.new_beaches_per_day
+        if pro is not None and pro.is_pro(x_device_id):
+            daily = settings.new_beaches_per_day_pro
+        if db.beaches_created_since(x_device_id, since) >= daily:
             raise HTTPException(429, "You've added a lot of beaches today. Try again tomorrow.")
 
         if body.facing_deg is not None:

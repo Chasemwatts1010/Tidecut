@@ -179,6 +179,13 @@ class ScanFailed(Exception):
         self.status, self.message = status, message
 
 
+# Claude may look things up on the web while it works: today's metal spot prices and
+# recent sold prices for the item it identified. This is what makes the dollar range
+# current instead of a guess from memory. The search runs on Anthropic's side.
+WEB_SEARCH_TOOL = {"type": "web_search_20260318", "name": "web_search", "max_uses": 5}
+MAX_RESUMES = 3  # a long server-side search can pause the turn; resume it a few times at most
+
+
 def call_claude(client: anthropic.Anthropic, system: str, images: list[ScanImage], settings: Settings) -> ScanResult:
     content: list[dict] = [
         {"type": "image", "source": {"type": "base64", "media_type": img.media_type, "data": img.data}}
@@ -186,12 +193,15 @@ def call_claude(client: anthropic.Anthropic, system: str, images: list[ScanImage
     ]
     content.append({"type": "text", "text": "Identify this find." if len(images) == 1
                     else f"Identify this find. These {len(images)} photos show the same object."})
-    try:
-        response = client.beta.messages.create(
+    messages: list[dict] = [{"role": "user", "content": content}]
+    extra: dict = {"tools": [WEB_SEARCH_TOOL]} if settings.scan_web_search else {}
+
+    def send(msgs: list[dict], container: str | None):
+        return client.beta.messages.create(
             model=settings.scan_model,
-            max_tokens=16000,
+            max_tokens=32000,
             system=system,
-            messages=[{"role": "user", "content": content}],
+            messages=msgs,
             output_config={
                 "effort": settings.scan_effort,
                 "format": {"type": "json_schema", "schema": RESULT_SCHEMA},
@@ -199,7 +209,28 @@ def call_claude(client: anthropic.Anthropic, system: str, images: list[ScanImage
             # If Claude declines, retry on Anthropic's recommended fallback model instead of failing.
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
+            **({"container": container} if container else {}),
+            **extra,
         )
+
+    try:
+        response, attempts = None, 0
+        while True:
+            msgs, container = list(messages), None
+            response = send(msgs, container)
+            resumes = 0
+            # A paused turn is resumed by sending it back unchanged (no extra user message).
+            while response.stop_reason == "pause_turn" and resumes < MAX_RESUMES:
+                container = getattr(getattr(response, "container", None), "id", None) or container
+                msgs = msgs + [{"role": "assistant", "content": response.content}]
+                response = send(msgs, container)
+                resumes += 1
+            # The answer never fit the schema: that response is thrown away; one fresh try.
+            if response.stop_reason == "schema_enforcement_failed" and attempts == 0:
+                log.warning("scan answer didn't match the schema; trying once more")
+                attempts += 1
+                continue
+            break
     except anthropic.AuthenticationError:
         log.error("Claude API rejected the API key")
         raise ScanFailed(503, "The scanner isn't set up correctly (API key rejected).") from None
@@ -231,11 +262,14 @@ def call_claude(client: anthropic.Anthropic, system: str, images: list[ScanImage
         raise ScanFailed(422, "This photo couldn't be analyzed. Try a different photo of the object.")
     if response.stop_reason == "max_tokens":
         raise ScanFailed(502, "The answer was cut off. Try again.")
-    text = next((b.text for b in response.content if b.type == "text"), None)
-    if not text:
+    if response.stop_reason in ("pause_turn", "schema_enforcement_failed"):
+        raise ScanFailed(502, "The identification took too long. Try again.")
+    # With web search there can be several text blocks; the JSON answer is the last one.
+    texts = [b.text for b in response.content if b.type == "text" and b.text.strip()]
+    if not texts:
         raise ScanFailed(502, "The identification service returned no answer. Try again.")
     try:
-        return ScanResult.model_validate(json.loads(text))
+        return ScanResult.model_validate(json.loads(texts[-1]))
     except (json.JSONDecodeError, ValidationError) as e:
         log.error("Claude returned JSON that doesn't match the schema: %s", e)
         raise ScanFailed(502, "The identification came back in an unexpected format. Try again.") from None
@@ -251,7 +285,7 @@ def default_client() -> anthropic.Anthropic:
     if not api_key:
         log.error("No Claude API key: set %s on the server", API_KEY_ENV)
         raise ScanFailed(503, "The scanner isn't set up yet (no API key on the server).")
-    return anthropic.Anthropic(api_key=api_key, timeout=120.0, max_retries=2)
+    return anthropic.Anthropic(api_key=api_key, timeout=300.0, max_retries=2)
 
 
 # ---- HTTP --------------------------------------------------------------------

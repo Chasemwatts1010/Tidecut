@@ -157,7 +157,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))
     # Before /beaches/{beach_id}, so /beaches/lookup isn't read as a beach id.
     app.include_router(create_beaches_router(db, settings, stations, cache, geocoder, coastline,
-                                             accounts.require_user))
+                                             accounts.require_user, pro))
 
     async def open_beach(beach_id: str) -> dict:
         """Look up a beach for a phone, and make sure its forecasts are fresh enough."""

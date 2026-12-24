@@ -42,8 +42,10 @@ class Settings:
     s3_secret_access_key: str | None = field(default=os.environ.get("TIDECUT_S3_SECRET_ACCESS_KEY"), repr=False)
     max_photo_mb: float = float(os.environ.get("TIDECUT_MAX_PHOTO_MB", "10"))
     # Find scanner (Claude API). The API key comes from TIDECUT_ANTHROPIC_API_KEY.
-    scan_model: str = os.environ.get("TIDECUT_SCAN_MODEL", "claude-opus-5-5")
-    scan_effort: str = os.environ.get("TIDECUT_SCAN_EFFORT", "medium")
+    scan_model: str = os.environ.get("TIDECUT_SCAN_MODEL", "claude-opus-5-6")
+    scan_effort: str = os.environ.get("TIDECUT_SCAN_EFFORT", "high")
+    # Let Claude look up today's metal prices and recent sold prices while it identifies a find.
+    scan_web_search: bool = os.environ.get("TIDECUT_SCAN_WEB_SEARCH", "1") not in ("0", "false", "no")
     free_scans_per_month: int = int(os.environ.get("TIDECUT_FREE_SCANS", "3"))
     scan_prompt_path: str | None = os.environ.get("TIDECUT_SCAN_PROMPT")
     # Tidecut Pro (RevenueCat). Pro devices get unlimited find scans. The secret key is
@@ -61,6 +63,7 @@ class Settings:
     # Download a beach's forecast when a phone opens it and it's stale (turn off for tests).
     fetch_on_demand: bool = os.environ.get("TIDECUT_FETCH_ON_DEMAND", "1") == "1"
     new_beaches_per_day: int = int(os.environ.get("TIDECUT_NEW_BEACHES_PER_DAY", "20"))
+    new_beaches_per_day_pro: int = int(os.environ.get("TIDECUT_NEW_BEACHES_PER_DAY_PRO", "200"))
     geocoder_url: str = os.environ.get("TIDECUT_GEOCODER_URL", "https://nominatim.openstreetmap.org/search")
     overpass_url: str = os.environ.get("TIDECUT_OVERPASS_URL", "https://overpass-api.de/api/interpreter")
     # Contact for OpenStreetMap's usage policies (an email or URL). Sent in the User-Agent.

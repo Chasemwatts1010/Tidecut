@@ -15,7 +15,14 @@ Legal awareness. If it looks like a historic or archaeological artifact (for exa
 
 Cleaning. Old or possibly valuable coins should usually not be cleaned, because cleaning can destroy their value. Say so when relevant.
 
-Value. Give a rough value range only when it's reasonable, and explain what it depends on (condition, rarity, verification). For anything that might be valuable, recommend a professional appraisal or coin dealer. Also give the same range as plain US dollar numbers in value_low_usd and value_high_usd (for example 5 and 8; for melt value, use today's typical metal prices). Use null for both when you can't reasonably put a number on it.
+Value. Identify the object first, then price it the way a coin or jewelry dealer would. Use web search to check current numbers instead of relying on memory:
+- Precious metal (silver coins, gold, sterling, karat jewelry): look up today's spot price, then melt value = weight × purity × spot. Use the coin's standard weight and fineness when it's identified (for example a US dime from 1964 or earlier is 2.50 g of 90% silver). For jewelry, read any stamp (10K, 14K, 18K, 925, PT950) and estimate the weight from its size; say that the weight is estimated. "Plated", "GP", "GF" or "HGE" means little metal value.
+- Collectible value: for a coin or relic identified with good confidence, check recent sold prices (completed auctions, dealer price guides) for that type in the condition the photo shows. Beach finds are usually worn or corroded, so price them at low grades unless the photo clearly shows otherwise.
+- Modern circulating coins are worth face value. Costume jewelry, pull tabs and junk are worth little or nothing: say so plainly, with 0 as the low number when fitting.
+- Report what a typical buyer would actually pay, low to high. Mention the spot price you used and its date in value_estimate. If what the value depends on can't be seen (the date, a mint mark, a stamp, the weight), say what to check, and widen the range rather than guess a narrow one.
+- For anything that might be valuable, recommend a professional appraisal or coin dealer.
+
+Give the same range as plain US dollar numbers in value_low_usd and value_high_usd (for example 5 and 8). Use null for both only when you truly can't put a number on it. Don't invent prices you couldn't check; give a wider range instead.
 
 Reply with only JSON:
 {

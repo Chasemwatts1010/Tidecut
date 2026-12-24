@@ -279,12 +279,12 @@ def make(tmp_path):
     beaches.write_text(json.dumps([{"id": "featured-beach", "name": "Featured Beach", "latitude": 26.7,
                                     "longitude": -80.03, "noaa_station": "8722670", "facing": "E"}]))
 
-    def build(coast=None, geocoder=None, **over):
+    def build(coast=None, geocoder=None, pro_checker=None, **over):
         settings = Settings(db_path=str(tmp_path / "t.db"), beaches_file=str(beaches), refresh_on_start=False,
                             photos_dir=str(tmp_path / "photos"), http_retries=1, **over)
         Database(settings.db_path).save_stations(STATIONS, utcnow())
         coast = coast or FakeCoastline()
-        app = create_app(settings, geocoder=geocoder or FakeGeocoder(), coastline=coast)
+        app = create_app(settings, geocoder=geocoder or FakeGeocoder(), coastline=coast, pro_checker=pro_checker)
         return TestClient(app), coast
     return build
 
@@ -445,6 +445,18 @@ def test_daily_limit_on_new_beaches(make):
             assert add(client, latitude=LAT0 + i * 0.05).json()["created"] is True
         r = add(client, latitude=LAT0 + 0.2)
     assert r.status_code == 429
+
+
+def test_pro_gets_a_higher_daily_ceiling(make):
+    class AllPro:
+        def is_pro(self, _user):
+            return True
+    client, _ = make(new_beaches_per_day=1, new_beaches_per_day_pro=3, pro_checker=AllPro())
+    with respx.mock() as router:
+        mock_all(router)
+        for i in range(3):
+            assert add(client, latitude=LAT0 + i * 0.05).json()["created"] is True
+        assert add(client, latitude=LAT0 + 0.3).status_code == 429
 
 
 def test_users_own_facing_changes_swell_and_wind_relation(make):
