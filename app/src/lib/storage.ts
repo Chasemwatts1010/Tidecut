@@ -30,7 +30,8 @@ export interface Settings {
   checklistDone?: boolean; // finished or hid the getting-started checklist
   noSharePrompt?: boolean; // "Don't ask again" on the ask-to-share after saving a private find
   shareFinds?: boolean; // last choice of the "share with the community" switch on a new find
-  freeBeach?: { id: string; at: number }; // the free plan's beach and when it was picked (swap limit)
+  freeBeach?: { id: string; at: number };
+  language?: string; // 'auto' (the phone's language) or a language code from lib/i18n/languages.ts // the free plan's beach and when it was picked (swap limit)
 }
 
 export type HuntTarget = 'coins' | 'jewelry' | 'relics' | 'everything';

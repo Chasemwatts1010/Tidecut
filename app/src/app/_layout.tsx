@@ -19,6 +19,7 @@ import { AuthProvider } from '../lib/account/AuthContext';
 import { AppStateProvider } from '../lib/AppState';
 import { FindsProvider } from '../lib/finds/FindsContext';
 import { ProProvider } from '../lib/pro/ProContext';
+import { useTranslation } from '../lib/i18n';
 
 // Keep the splash screen up until the typeface has loaded, so text never jumps fonts.
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
@@ -52,6 +53,8 @@ export default function RootLayout() {
     if (fontsReady) SplashScreen.hideAsync().catch(() => undefined);
   }, [fontsReady]);
   const p = usePalette();
+  // Redraw everything in the new language when it changes (screens use the plain t()).
+  const { i18n } = useTranslation();
   const base = DarkTheme;
   const theme = { ...base, colors: { ...base.colors, primary: p.accent, background: p.bg, card: p.card, text: p.text, border: p.border } };
   if (!fontsReady) return null;
@@ -64,7 +67,7 @@ export default function RootLayout() {
               <StatusBar style="light" />
               <AccountSync />
               {Platform.OS !== 'web' ? <NotificationRouter /> : null}
-              <Stack screenOptions={{
+              <Stack key={i18n.language} screenOptions={{
                 headerStyle: { backgroundColor: p.brand },
       headerBackground: () => <OceanBackground from={p.bg} to={OCEAN.navy} waves={false} height={100} />,
                 headerTintColor: p.onBrand,
@@ -87,6 +90,7 @@ export default function RootLayout() {
                 <Stack.Screen name="share/beach/[id]" options={{ title: 'Share', presentation: 'modal' }} />
                 <Stack.Screen name="onboarding" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
                 <Stack.Screen name="settings" options={{ title: 'Settings', headerBackTitle: 'Back' }} />
+                <Stack.Screen name="language" options={{ title: 'Language', headerBackTitle: 'Settings' }} />
                 <Stack.Screen name="account/delete" options={{ title: 'Delete account', presentation: 'modal' }} />
               </Stack>
             </FindsProvider>

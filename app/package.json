@@ -55,7 +55,9 @@
     "web": "expo start --web",
     "test": "jest",
     "typecheck": "tsc --noEmit",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "i18n:extract": "node scripts/i18n.mjs",
+    "i18n:status": "node scripts/i18n.mjs --status"
   },
   "private": true,
   "jest": {

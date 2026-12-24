@@ -11,6 +11,7 @@ import { Text, TextInput } from '../components/Text';
 import { StormAlertsCard } from '../components/StormAlertsCard';
 import { Card, usePalette } from '../components/ui';
 import { checkServer, normalizeBaseUrl } from '../lib/api';
+import { languageInfo } from '../lib/i18n/languages';
 import { useAppState } from '../lib/AppState';
 import { useAuth } from '../lib/account/AuthContext';
 import { DEFAULT_SERVER_URL, clearDownloads } from '../lib/storage';
@@ -96,6 +97,13 @@ export default function SettingsScreen() {
 
       <Text style={[styles.section, { color: p.muted }]}>DISPLAY</Text>
       <Card style={{ gap: 14 }}>
+        <Pressable onPress={() => router.push('/language')} accessibilityRole="button" style={styles.row}>
+          <Text style={[styles.label, { color: p.text, flex: 1 }]}>Language</Text>
+          <Text style={{ color: p.muted }}>
+            {!settings.language || settings.language === 'auto' ? 'Phone’s language' : languageInfo(settings.language).name}
+          </Text>
+          <Ionicons name="chevron-forward" size={18} color={p.muted} />
+        </Pressable>
         <View style={styles.row}>
           <Text style={[styles.label, { color: p.text }]}>Heights in</Text>
           <View style={[styles.segment, { borderColor: p.accent }]}>
