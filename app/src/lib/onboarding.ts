@@ -1,6 +1,8 @@
 // First-launch intro: who sees it, and which beach to suggest as "home". Pure, so it can be tested.
 
 import { distanceKm } from './finds/geo';
+import type { Units } from './forecast';
+import { t, tk } from './i18n';
 import type { Experience, HuntTarget } from './storage';
 
 /** Shown once, to people who haven't finished it and haven't already saved a beach (older installs). */
@@ -22,32 +24,33 @@ export function nearestFirst<B extends Located>(
   return rows;
 }
 
-/** "12 mi away", "<1 mi away", or for a long way, a rounded figure. */
-export function milesLabel(miles: number | null): string | null {
+/** "12 mi away", "Under 1 mi away", or for a long way, a rounded figure; in km for meters users. */
+export function milesLabel(miles: number | null, units: Units = 'ft'): string | null {
   if (miles === null) return null;
-  if (miles < 1) return 'Under 1 mi away';
-  if (miles < 100) return `${Math.round(miles)} mi away`;
-  return `${Math.round(miles / 10) * 10} mi away`;
+  const d = units === 'm' ? miles * 1.609344 : miles;
+  const round = d < 100 ? Math.round(d) : Math.round(d / 10) * 10;
+  if (units === 'm') return d < 1 ? t('Under 1 km away') : t('{{n}} km away', { n: round });
+  return d < 1 ? t('Under 1 mi away') : t('{{n}} mi away', { n: round });
 }
 
 /** What each score band means, in a few words each. */
 export const SCORE_BANDS = [
-  { score: 9, title: '8–10 · Gold', text: 'Go dig. Storm surf has stripped the sand.' },
-  { score: 6, title: '5–7 · Silver & copper', text: 'Worth a look at the waterline.' },
-  { score: 2, title: '1–4 · Iron & trash', text: 'Sand is piled up. Finds are buried deep.' },
+  { score: 9, title: tk('8–10 · Gold'), text: tk('Go dig. Storm surf has stripped the sand.') },
+  { score: 6, title: tk('5–7 · Silver & copper'), text: tk('Worth a look at the waterline.') },
+  { score: 2, title: tk('1–4 · Iron & trash'), text: tk('Sand is piled up. Finds are buried deep.') },
 ] as const;
 
 export const HUNT_OPTIONS: readonly { id: HuntTarget; label: string; icon: string }[] = [
-  { id: 'coins', label: 'Coins', icon: 'circle-multiple' },
-  { id: 'jewelry', label: 'Jewelry', icon: 'ring' },
-  { id: 'relics', label: 'Relics', icon: 'anchor' },
-  { id: 'everything', label: 'A bit of everything', icon: 'treasure-chest' },
+  { id: 'coins', label: tk('Coins'), icon: 'circle-multiple' },
+  { id: 'jewelry', label: tk('Jewelry'), icon: 'ring' },
+  { id: 'relics', label: tk('Relics'), icon: 'anchor' },
+  { id: 'everything', label: tk('A bit of everything'), icon: 'treasure-chest' },
 ];
 
 export const EXPERIENCE_OPTIONS: readonly { id: Experience; label: string }[] = [
-  { id: 'new', label: 'Just starting' },
-  { id: 'some', label: 'A few seasons' },
-  { id: 'seasoned', label: 'Years of digging' },
+  { id: 'new', label: tk('Just starting') },
+  { id: 'some', label: tk('A few seasons') },
+  { id: 'seasoned', label: tk('Years of digging') },
 ];
 
 /** A first name to greet with: trimmed, one line, at most 24 characters. Empty means none. */
@@ -58,26 +61,28 @@ export function cleanName(raw: string | undefined): string {
 /** "Good morning, Sam" and friends, by the hour on the phone. */
 export function greeting(hour: number, name?: string): string {
   const n = cleanName(name);
-  const base = hour < 5 ? 'Up early' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  return n ? `${base}, ${n}` : base;
+  if (hour < 5) return n ? t('Up early, {{name}}', { name: n }) : t('Up early');
+  if (hour < 12) return n ? t('Good morning, {{name}}', { name: n }) : t('Good morning');
+  if (hour < 17) return n ? t('Good afternoon, {{name}}', { name: n }) : t('Good afternoon');
+  return n ? t('Good evening, {{name}}', { name: n }) : t('Good evening');
 }
 
 /** One tip for the intro's last page, picked from what they told us. */
 export function personalTip(experience: Experience | undefined, hunting: readonly HuntTarget[] | undefined): string {
   const h = hunting ?? [];
   if (experience === 'new') {
-    return 'New to it? Start on a Gold low tide and walk the wet sand near the water. That’s where storm-cut finds collect.';
+    return t('New to it? Start on a Gold low tide and walk the wet sand near the water. That’s where storm-cut finds collect.');
   }
   if (h.includes('jewelry') && !h.includes('relics')) {
-    return 'Jewelry hunters: check the towel line after busy weekends, and the waterline after a Gold tide.';
+    return t('Jewelry hunters: check the towel line after busy weekends, and the waterline after a Gold tide.');
   }
   if (h.includes('relics') || h.includes('coins')) {
-    return 'Old coins and relics show up when storms cut deep. Gold scores after a blow are your best shot.';
+    return t('Old coins and relics show up when storms cut deep. Gold scores after a blow are your best shot.');
   }
   if (experience === 'seasoned') {
-    return 'You know the drill. Tidecut does the tide and surf math so you can pick the best day at a glance.';
+    return t('You know the drill. Tidecut does the tide and surf math so you can pick the best day at a glance.');
   }
-  return 'Check your beach the night before. The best dig time is always at the top.';
+  return t('Check your beach the night before. The best dig time is always at the top.');
 }
 
 export interface ChecklistStep { id: 'beach' | 'forecast' | 'find'; title: string; text: string; done: boolean }
@@ -85,8 +90,8 @@ export interface ChecklistStep { id: 'beach' | 'forecast' | 'find'; title: strin
 /** The getting-started checklist on the Beaches tab, in order. */
 export function gettingStarted(state: { savedCount: number; openedForecast?: boolean; findCount: number }): ChecklistStep[] {
   return [
-    { id: 'beach', title: 'Save your home beach', text: 'Search above or tap a pin on the map.', done: state.savedCount > 0 },
-    { id: 'forecast', title: 'Check its best dig time', text: 'Tap your beach to see the week ahead.', done: !!state.openedForecast },
-    { id: 'find', title: 'Log your first find', text: 'Snap a photo and Tidecut remembers the spot.', done: state.findCount > 0 },
+    { id: 'beach', title: t('Save your home beach'), text: t('Search above or tap a pin on the map.'), done: state.savedCount > 0 },
+    { id: 'forecast', title: t('Check its best dig time'), text: t('Tap your beach to see the week ahead.'), done: !!state.openedForecast },
+    { id: 'find', title: t('Log your first find'), text: t('Snap a photo and Tidecut remembers the spot.'), done: state.findCount > 0 },
   ];
 }

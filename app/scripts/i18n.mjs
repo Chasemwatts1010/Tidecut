@@ -23,8 +23,9 @@ function walk(dir, out = []) {
   return out;
 }
 
-// t('...'), t("..."), t(`...`) with no ${}, optionally followed by an options object.
-const CALL = /\bt\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*(,\s*\{[^)]*)?\)/g;
+// t('...') and tk('...') (marks a sentence kept in a constant, translated later with t(value)),
+// with no ${}, optionally followed by an options object.
+const CALL = /\b(?:t|tk)\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1\s*(,\s*\{[^)]*)?\)/g;
 
 function unescape(s, q) {
   return s.replace(/\\n/g, '\n').replace(new RegExp(`\\\\${q}`, 'g'), q).replace(/\\\\/g, '\\');

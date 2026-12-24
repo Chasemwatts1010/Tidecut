@@ -45,5 +45,8 @@ export function appLocale(): string {
 }
 
 export const t = i18n.t.bind(i18n);
+
+/** Marks a sentence kept in a constant (a list of options, say) for translation: show it with t(value). */
+export const tk = <S extends string>(s: S): S => s;
 export { useTranslation } from 'react-i18next';
 export default i18n;

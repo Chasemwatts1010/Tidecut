@@ -27,6 +27,7 @@ import { openPaywall } from '../lib/pro/openPaywall';
 import { PRO_FEATURES } from '../lib/pro/plan';
 import { usePro } from '../lib/pro/ProContext';
 import { useSaveBeach } from '../lib/pro/useSaveBeach';
+import { t, tk } from '../lib/i18n';
 import type { Experience, HuntTarget } from '../lib/storage';
 import { useBeachList } from '../lib/useOfflineData';
 
@@ -40,10 +41,10 @@ const C = {
 };
 
 const TABS = [
-  { icon: 'map-marker-radius', title: 'Beaches', text: 'Your beaches and their best dig times this week.' },
-  { icon: 'map', title: 'Map', text: 'Every beach on a map. Tap the coast to add your own spot.' },
-  { icon: 'treasure-chest', title: 'Finds', text: 'Log what you dig up with a photo and the spot. Not sure what it is? Tap “Identify a find”.' },
-  { icon: 'account-circle', title: 'Profile', text: 'Your account, Tidecut Pro and your name on shared finds. Settings is the gear, top left.' },
+  { icon: 'map-marker-radius', title: tk('Beaches'), text: tk('Your beaches and their best dig times this week.') },
+  { icon: 'map', title: tk('Map'), text: tk('Every beach on a map. Tap the coast to add your own spot.') },
+  { icon: 'treasure-chest', title: tk('Finds'), text: tk('Log what you dig up with a photo and the spot. Not sure what it is? Tap “Identify a find”.') },
+  { icon: 'account-circle', title: tk('Profile'), text: tk('Your account, Tidecut Pro and your name on shared finds. Settings is the gear, top left.') },
 ] as const;
 
 export default function OnboardingScreen() {
@@ -89,7 +90,7 @@ export default function OnboardingScreen() {
       const here = await getPosition();
       setPos(here);
     } catch (e) {
-      setLocError(e instanceof LocationError ? e.message : 'Couldn’t get your location.');
+      setLocError(e instanceof LocationError ? e.message : t('Couldn’t get your location.'));
     } finally {
       setLocating(false);
     }
@@ -128,15 +129,15 @@ export default function OnboardingScreen() {
 
       <View style={styles.topBar}>
         {page > 0 ? (
-          <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back" style={styles.topBtn}>
+          <Pressable onPress={back} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Back')} style={styles.topBtn}>
             <Ionicons name="chevron-back" size={22} color={C.text} />
-            <Text style={styles.topText}>Back</Text>
+            <Text style={styles.topText}>{t('Back')}</Text>
           </Pressable>
         ) : <View style={styles.topBtn} />}
-        <Text style={styles.step} accessibilityRole="text">Step {page + 1} of {pages}</Text>
-        <Pressable onPress={() => finish()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Skip the intro"
+        <Text style={styles.step} accessibilityRole="text">{t('Step {{n}} of {{total}}', { n: page + 1, total: pages })}</Text>
+        <Pressable onPress={() => finish()} hitSlop={12} accessibilityRole="button" accessibilityLabel={t('Skip the intro')}
           style={[styles.topBtn, { justifyContent: 'flex-end' }]}>
-          <Text style={styles.topText}>Skip</Text>
+          <Text style={styles.topText}>{t('Skip')}</Text>
         </Pressable>
       </View>
       <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -149,16 +150,16 @@ export default function OnboardingScreen() {
             <SceneBanner mood="day" height={190} style={{ marginBottom: 6 }}>
               <Image source={ICON} style={[styles.icon, { marginBottom: 40 }]} accessibilityIgnoresInvertColors />
             </SceneBanner>
-            <Text style={styles.title} accessibilityRole="header">Welcome to Tidecut</Text>
+            <Text style={styles.title} accessibilityRole="header">{t('Welcome to Tidecut')}</Text>
             <Text style={styles.body}>
-              We’ll tell you the best time to hunt your beach. Three quick questions so it fits you. All optional.
+              {t('We’ll tell you the best time to hunt your beach. Three quick questions so it fits you. All optional.')}
             </Text>
 
-            <Text style={styles.label}>What should we call you?</Text>
+            <Text style={styles.label}>{t('What should we call you?')}</Text>
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder="Your first name"
+              placeholder={t('Your first name')}
               placeholderTextColor={C.muted}
               style={styles.input}
               autoCapitalize="words"
@@ -166,11 +167,11 @@ export default function OnboardingScreen() {
               textContentType="givenName"
               returnKeyType="done"
               maxLength={24}
-              accessibilityLabel="Your first name"
+              accessibilityLabel={t('Your first name')}
             />
 
-            <Text style={styles.label}>What do you hunt for?</Text>
-            <Text style={styles.hint}>Pick any.</Text>
+            <Text style={styles.label}>{t('What do you hunt for?')}</Text>
+            <Text style={styles.hint}>{t('Pick any.')}</Text>
             <View style={styles.chips}>
               {HUNT_OPTIONS.map((o) => {
                 const on = hunting.includes(o.id);
@@ -178,20 +179,20 @@ export default function OnboardingScreen() {
                   <Pressable key={o.id} onPress={() => toggleHunt(o.id)} accessibilityRole="checkbox"
                     accessibilityState={{ checked: on }} style={[styles.chip, on && styles.chipOn]}>
                     <MaterialCommunityIcons name={o.icon as never} size={20} color={on ? C.onGold : C.gold} />
-                    <Text style={[styles.chipText, on && { color: C.onGold }]}>{o.label}</Text>
+                    <Text style={[styles.chipText, on && { color: C.onGold }]}>{t(o.label)}</Text>
                   </Pressable>
                 );
               })}
             </View>
 
-            <Text style={styles.label}>How long have you been detecting?</Text>
+            <Text style={styles.label}>{t('How long have you been detecting?')}</Text>
             <View style={styles.chips}>
               {EXPERIENCE_OPTIONS.map((o) => {
                 const on = experience === o.id;
                 return (
                   <Pressable key={o.id} onPress={() => setExperience(on ? undefined : o.id)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }} style={[styles.chip, on && styles.chipOn]}>
-                    <Text style={[styles.chipText, on && { color: C.onGold }]}>{o.label}</Text>
+                    <Text style={[styles.chipText, on && { color: C.onGold }]}>{t(o.label)}</Text>
                   </Pressable>
                 );
               })}
@@ -200,22 +201,22 @@ export default function OnboardingScreen() {
         ) : page === 1 ? (
           <>
             <Text style={styles.title} accessibilityRole="header">
-              {first ? `Where do you hunt most, ${first}?` : 'Where do you hunt most?'}
+              {first ? t('Where do you hunt most, {{name}}?', { name: first }) : t('Where do you hunt most?')}
             </Text>
             <Text style={styles.body}>
-              Tap your home beach to save it. Not sure yet? Skip it. You can pick any beach later.
+              {t('Tap your home beach to save it. Not sure yet? Skip it. You can pick any beach later.')}
             </Text>
             {Platform.OS !== 'web' ? (
               <Pressable onPress={locate} disabled={locating} accessibilityRole="button"
                 style={[styles.outline, pos && { opacity: 0.85 }]}>
                 {locating ? <ActivityIndicator color={C.gold} /> : <Ionicons name="locate" size={20} color={C.gold} />}
-                <Text style={styles.outlineText}>{pos ? 'Showing beaches near you' : 'Find beaches near me'}</Text>
+                <Text style={styles.outlineText}>{pos ? t('Showing beaches near you') : t('Find beaches near me')}</Text>
               </Pressable>
             ) : null}
             {locError ? <Text style={{ color: C.err }}>{locError}</Text> : null}
             {list.data === null && list.status !== 'error' ? <ActivityIndicator color={C.gold} style={{ marginTop: 20 }} /> : null}
             {list.status === 'error' && !list.data ? (
-              <Text style={styles.body}>Couldn’t load beaches right now. You can pick one later from the Beaches tab.</Text>
+              <Text style={styles.body}>{t('Couldn’t load beaches right now. You can pick one later from the Beaches tab.')}</Text>
             ) : null}
             <View style={{ gap: 10 }}>
               {rows.map(({ beach, miles }, i) => {
@@ -223,13 +224,13 @@ export default function OnboardingScreen() {
                 return (
                   <Pressable key={beach.id} onPress={() => setHome(on ? null : beach.id)} accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
-                    accessibilityLabel={`${beach.name}${miles !== null ? `, ${milesLabel(miles)}` : ''}`}
+                    accessibilityLabel={`${beach.name}${miles !== null ? `, ${milesLabel(miles, settings.units)}` : ''}`}
                     style={[styles.choice, on && { borderColor: C.gold, backgroundColor: 'rgba(242,179,61,0.12)' }]}>
                     <Ionicons name={on ? 'checkmark-circle' : 'ellipse-outline'} size={26} color={on ? C.gold : C.muted} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.choiceTitle}>{beach.name}</Text>
                       {miles !== null ? (
-                        <Text style={styles.hint}>{milesLabel(miles)}{i === 0 ? ' · closest' : ''}</Text>
+                        <Text style={styles.hint}>{milesLabel(miles, settings.units)}{i === 0 ? ` · ${t('closest')}` : ''}</Text>
                       ) : null}
                     </View>
                   </Pressable>
@@ -239,39 +240,38 @@ export default function OnboardingScreen() {
             <View style={styles.note}>
               <Ionicons name="search" size={18} color={C.muted} />
               <Text style={[styles.hint, { flex: 1 }]}>
-                Don’t see yours? Skip this, then search any beach or town from the Beaches tab.
+                {t('Don’t see yours? Skip this, then search any beach or town from the Beaches tab.')}
               </Text>
             </View>
           </>
         ) : page === 2 ? (
           <>
-            <Text style={styles.title} accessibilityRole="header">How Tidecut works</Text>
+            <Text style={styles.title} accessibilityRole="header">{t('How Tidecut works')}</Text>
             <Text style={styles.body}>
-              Every low tide gets a dig score from 1 to 10. It mixes how low the tide drops, how much surf cut the sand,
-              the wind, and daylight.
+              {t('Every low tide gets a dig score from 1 to 10. It mixes how low the tide drops, how much surf cut the sand, the wind, and daylight.')}
             </Text>
             <View style={styles.glass}>
               {SCORE_BANDS.map((b) => (
                 <View key={b.title} style={styles.row}>
                   <ScoreBadge score={b.score} size={44} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.choiceTitle}>{b.title}</Text>
-                    <Text style={styles.hint}>{b.text}</Text>
+                    <Text style={styles.choiceTitle}>{t(b.title)}</Text>
+                    <Text style={styles.hint}>{t(b.text)}</Text>
                   </View>
                 </View>
               ))}
             </View>
 
-            <Text style={styles.label}>Getting around</Text>
+            <Text style={styles.label}>{t('Getting around')}</Text>
             <View style={styles.glass}>
-              {TABS.map((t) => (
-                <View key={t.title} style={styles.row}>
+              {TABS.map((tab) => (
+                <View key={tab.title} style={styles.row}>
                   <View style={styles.tabIcon}>
-                    <MaterialCommunityIcons name={t.icon} size={22} color={C.gold} />
+                    <MaterialCommunityIcons name={tab.icon} size={22} color={C.gold} />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.choiceTitle}>{t.title}</Text>
-                    <Text style={styles.hint}>{t.text}</Text>
+                    <Text style={styles.choiceTitle}>{t(tab.title)}</Text>
+                    <Text style={styles.hint}>{t(tab.text)}</Text>
                   </View>
                 </View>
               ))}
@@ -280,56 +280,56 @@ export default function OnboardingScreen() {
             <View style={[styles.glass, styles.tip]}>
               <Ionicons name="bulb" size={22} color={C.gold} />
               <View style={{ flex: 1, gap: 2 }}>
-                <Text style={[styles.choiceTitle, { color: C.gold }]}>{first ? `A tip for you, ${first}` : 'A tip for you'}</Text>
+                <Text style={[styles.choiceTitle, { color: C.gold }]}>{first ? t('A tip for you, {{name}}', { name: first }) : t('A tip for you')}</Text>
                 <Text style={styles.hint}>{personalTip(experience, hunting)}</Text>
               </View>
             </View>
-            <Text style={styles.small}>Scores are forecasts and can’t promise finds. Always follow local detecting rules.</Text>
+            <Text style={styles.small}>{t('Scores are forecasts and can’t promise finds. Always follow local detecting rules.')}</Text>
           </>
         ) : (
           <>
-            <Text style={styles.title} accessibilityRole="header">Want more beaches?</Text>
+            <Text style={styles.title} accessibilityRole="header">{t('Want more beaches?')}</Text>
             <Text style={styles.body}>
-              Free covers one beach’s scores, tide charts everywhere, your finds log and 3 scans a month. Pro adds:
+              {t('Free covers one beach’s scores, tide charts everywhere, your finds log and 3 scans a month. Pro adds:')}
             </Text>
             <View style={styles.glass}>
               {PRO_FEATURES.map((f) => (
                 <View key={f.title} style={styles.row}>
                   <Ionicons name={f.icon} size={24} color={C.gold} />
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.choiceTitle}>{f.title}</Text>
-                    <Text style={styles.hint}>{f.text}</Text>
+                    <Text style={styles.choiceTitle}>{t(f.title)}</Text>
+                    <Text style={styles.hint}>{t(f.text)}</Text>
                   </View>
                 </View>
               ))}
             </View>
-            <Text style={styles.small}>You can try Pro free for 3 days, or decide later from Settings.</Text>
+            <Text style={styles.small}>{t('You can try Pro free for 3 days, or decide later from Settings.')}</Text>
           </>
         )}
       </ScrollView>
 
       <View style={styles.footer}>
         {page === 0 ? (
-          <Primary label={first ? `Nice to meet you, ${first}` : 'Continue'} onPress={() => { saveAboutYou(); next(); }} />
+          <Primary label={first ? t('Nice to meet you, {{name}}', { name: first }) : t('Continue')} onPress={() => { saveAboutYou(); next(); }} />
         ) : page === 1 ? (
           <Primary
-            label={homeName ? `Save ${homeName}` : 'I’ll pick one later'}
+            label={homeName ? t('Save {{beach}}', { beach: homeName }) : t('I’ll pick one later')}
             onPress={() => { if (saveHome()) next(); }}
           />
         ) : !last ? (
-          <Primary label="Got it" onPress={next} />
+          <Primary label={t('Got it')} onPress={next} />
         ) : isPro ? null : (
           <>
-            <Primary label="Try Pro free for 3 days" onPress={() => finish('pro')} />
+            <Primary label={t('Try Pro free for 3 days')} onPress={() => finish('pro')} />
             <Pressable onPress={() => finish()} accessibilityRole="button" style={styles.secondary}>
-              <Text style={styles.secondaryText}>Start with Free</Text>
+              <Text style={styles.secondaryText}>{t('Start with Free')}</Text>
             </Pressable>
           </>
         )}
-        {last && isPro ? <Primary label={first ? `Let’s go, ${first}` : 'Start hunting'} onPress={() => finish()} /> : null}
+        {last && isPro ? <Primary label={first ? t('Let’s go, {{name}}', { name: first }) : t('Start hunting')} onPress={() => finish()} /> : null}
         {page === 1 && home ? (
           <Pressable onPress={() => { setHome(null); next(); }} accessibilityRole="button" style={styles.secondary}>
-            <Text style={styles.secondaryText}>I’ll pick later</Text>
+            <Text style={styles.secondaryText}>{t('I’ll pick later')}</Text>
           </Pressable>
         ) : null}
       </View>
