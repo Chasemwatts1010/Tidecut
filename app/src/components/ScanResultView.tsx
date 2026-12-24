@@ -5,9 +5,11 @@ import * as Linking from 'expo-linking';
 import { Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 
+import { useMoney } from '../lib/currency';
 import { openPaywall } from '../lib/pro/openPaywall';
 import { usePro } from '../lib/pro/ProContext';
 import type { ScanResult } from '../lib/scanner/types';
+import { scanValue } from '../lib/valuation';
 import { Card, usePalette } from './ui';
 
 const CONFIDENCE = {
@@ -27,6 +29,11 @@ const CATEGORY_LABEL: Record<ScanResult['category'], string> = {
 
 export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: string | null }) {
   const p = usePalette();
+  const money = useMoney();
+  // Estimates are in dollars: elsewhere, show the converted range, then the original note.
+  const range = scanValue(result);
+  const valueText = money.converted && range && range.high > 0
+    ? `${money.range(range)} (${result.value_estimate})` : result.value_estimate;
   const conf = CONFIDENCE[result.confidence];
   const { isPro } = usePro();
 
@@ -66,7 +73,7 @@ export function ScanResultView({ result, thumb }: { result: ScanResult; thumb?: 
         <Fact icon="time-outline" label="Likely age" value={result.likely_age} />
         <Fact icon="cube-outline" label="Likely material" value={result.likely_material} />
         {isPro ? (
-          <Fact icon="pricetag-outline" label="Value" value={result.value_estimate} />
+          <Fact icon="pricetag-outline" label="Value" value={valueText} />
         ) : (
           <Pressable onPress={() => openPaywall('value')} accessibilityRole="button" accessibilityLabel="See its value with Tidecut Pro">
             <Fact icon="lock-closed-outline" label="Value" value="See what it could be worth with Tidecut Pro" />

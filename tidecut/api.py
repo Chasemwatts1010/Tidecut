@@ -27,6 +27,7 @@ from .legal import create_legal_router
 from .stations import StationIndex
 from .subscriptions import ProChecker
 from .scanner import create_scanner_router
+from .rates import RateService, create_rates_router
 from .refresh import setup_logging
 from .scoring import load_scoring_config, score_beach
 
@@ -89,7 +90,8 @@ def _apple_auth(settings: Settings) -> AppleAuth:
 def create_app(settings: Settings | None = None, scoring_config: dict | None = None,
                scan_client_factory=None, pro_checker=None, geocoder: Geocoder | None = None,
                coastline: CoastlineService | None = None, apple_auth: AppleAuth | None = None,
-               push: ExpoPush | None = None, photo_store: PhotoStore | None = None) -> FastAPI:
+               push: ExpoPush | None = None, photo_store: PhotoStore | None = None,
+               rates: RateService | None = None) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
     beaches = load_beaches(settings.beaches_file)
@@ -149,6 +151,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app.state.window_alerter = GreatWindowAlerter(db, scoring_cfg, pro, push, overrides)
     app.include_router(create_accounts_router(accounts))
     app.include_router(create_legal_router(settings))
+    app.include_router(create_rates_router(rates or RateService()))
     app.include_router(create_finds_router(db, settings, accounts.require_user, photos, scoring_cfg, overrides))
     app.include_router(create_community_router(db, accounts.require_user, pro, photos))
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))

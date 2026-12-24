@@ -9,7 +9,8 @@ import type { Find } from '../lib/finds/types';
 import { openPaywall } from '../lib/pro/openPaywall';
 import { usePro } from '../lib/pro/ProContext';
 import { useScans } from '../lib/useScans';
-import { collectionValue, findValue, formatRange, latestScanByFind } from '../lib/valuation';
+import { useMoney } from '../lib/currency';
+import { collectionValue, findValue, latestScanByFind } from '../lib/valuation';
 import { FONTS, Text } from './Text';
 import { Card, usePalette } from './ui';
 
@@ -21,6 +22,7 @@ export function FindValueCard({ find }: { find: Find }) {
   const { isPro } = usePro();
   const scans = useScans();
   const value = findValue(find.id, latestScanByFind(scans));
+  const money = useMoney();
   const identify = () => router.push({ pathname: '/scan', params: { findId: find.id } });
 
   if (!isPro) {
@@ -64,7 +66,7 @@ export function FindValueCard({ find }: { find: Find }) {
       </View>
       <View style={{ flex: 1 }}>
         <Text style={{ color: p.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1 }}>ESTIMATED VALUE</Text>
-        <Text style={styles.big}>{value.high === 0 ? 'Not much' : formatRange(value)}</Text>
+        <Text style={styles.big}>{value.high === 0 ? 'Not much' : money.range(value)}</Text>
         <Text style={{ color: p.muted, fontSize: 12 }}>From your scan. Condition and a real appraisal decide the true price.</Text>
       </View>
     </Card>
@@ -77,6 +79,7 @@ export function CollectionValueCard({ finds }: { finds: readonly Find[] }) {
   const { isPro } = usePro();
   const scans = useScans();
   const v = collectionValue(finds, scans);
+  const money = useMoney();
   if (v.total === 0) return null;
 
   if (!isPro) {
@@ -105,7 +108,7 @@ export function CollectionValueCard({ finds }: { finds: readonly Find[] }) {
         <Ionicons name="cash" size={20} color={GREEN} />
         <Text style={{ color: p.muted, fontSize: 12, fontWeight: '800', letterSpacing: 1, flex: 1 }}>YOUR COLLECTION COULD BE WORTH</Text>
       </View>
-      <Text style={styles.big}>{v.valued ? formatRange(v) : '—'}</Text>
+      <Text style={styles.big}>{v.valued ? money.range(v) : '—'}</Text>
       <Text style={{ color: p.muted, fontSize: 13 }}>
         {v.valued === v.total
           ? `Based on all ${v.total} identified ${v.total === 1 ? 'find' : 'finds'}.`
