@@ -1,8 +1,10 @@
 // Apple Maps on iOS (works in Expo Go). Saved beaches get a green pin.
+// Beaches found on OpenStreetMap (not in Tidecut yet) get a blue pin; tapping one offers to add it.
 // Tapping empty map drops an orange pin, so the user can add a beach there.
 
-import { useRef } from 'react';
-import MapView, { Marker, type MapPressEvent } from 'react-native-maps';
+import { useRef, type RefObject } from 'react';
+import MapView, { Marker, type MapPressEvent, type Region } from 'react-native-maps';
+import type { DiscoveredBeach } from '../lib/api';
 import { homeRegion } from '../lib/locale';
 
 export interface MapBeach {
@@ -20,6 +22,13 @@ export interface BeachMapProps {
   /** Where the user tapped to add a beach (shown as an orange pin). */
   pending?: { latitude: number; longitude: number } | null;
   onMapPress?: (latitude: number, longitude: number) => void;
+  /** Beaches from OpenStreetMap in view that aren't in Tidecut yet. */
+  discovered?: DiscoveredBeach[];
+  onSelectDiscovered?: (b: DiscoveredBeach) => void;
+  onRegionChange?: (r: Region) => void;
+  /** Where the map opens. Defaults to fitting `beaches`. */
+  initialRegion?: Region;
+  mapRef?: RefObject<MapView | null>;
 }
 
 export function regionFor(beaches: MapBeach[]) {
@@ -37,7 +46,7 @@ export function regionFor(beaches: MapBeach[]) {
   };
 }
 
-export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onMapPress }: BeachMapProps) {
+export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onMapPress, discovered, onSelectDiscovered, onRegionChange, initialRegion, mapRef }: BeachMapProps) {
   // iOS can report a pin tap as a map tap too; ignore map taps right after a pin tap.
   const lastPinTap = useRef(0);
   const pressMap = (e: MapPressEvent) => {
@@ -45,7 +54,20 @@ export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onM
     onMapPress(e.nativeEvent.coordinate.latitude, e.nativeEvent.coordinate.longitude);
   };
   return (
-    <MapView style={{ flex: 1 }} initialRegion={regionFor(beaches)} showsUserLocation={false} onPress={pressMap}>
+    <MapView ref={mapRef} style={{ flex: 1 }} initialRegion={initialRegion ?? regionFor(beaches)} showsUserLocation={false} onPress={pressMap}
+      onRegionChangeComplete={(r) => onRegionChange?.(r)}>
+      {(discovered ?? []).map((b) => (
+        <Marker
+          key={b.id}
+          coordinate={{ latitude: b.latitude, longitude: b.longitude }}
+          title={b.name}
+          pinColor="#2f8fd8"
+          onPress={() => {
+            lastPinTap.current = Date.now();
+            onSelectDiscovered?.(b);
+          }}
+        />
+      ))}
       {beaches.map((b) => (
         <Marker
           key={`${b.id}-${savedIds.includes(b.id)}-${selectedId === b.id}`}
@@ -63,3 +85,6 @@ export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onM
     </MapView>
   );
 }
+
+/** The whole world, for the map's globe button. */
+export const WORLD_REGION: Region = { latitude: 20, longitude: 0, latitudeDelta: 140, longitudeDelta: 360 };

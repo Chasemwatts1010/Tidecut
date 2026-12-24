@@ -102,6 +102,39 @@ export function lookupSpot(baseUrl: string, lat: number, lon: number): Promise<S
   return getJson<SpotLookup>(baseUrl, `/beaches/lookup?lat=${lat.toFixed(5)}&lon=${lon.toFixed(5)}`);
 }
 
+export interface DiscoveredBeach {
+  id: string; // "osm:way/123": OpenStreetMap's, not yet a Tidecut beach
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface MapBox {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+
+/** Named beaches inside the box. Zoomed out too far, the server answers none with zoom_in. */
+export function discoverBeaches(baseUrl: string, box: MapBox): Promise<{ beaches: DiscoveredBeach[]; zoom_in: boolean }> {
+  const q = (['south', 'west', 'north', 'east'] as const).map((k) => `${k}=${box[k].toFixed(4)}`).join('&');
+  return getJson(baseUrl, `/beaches/discover?${q}`);
+}
+
+/** The visible box of a map region, or null when it's too wide for beach pins (or crosses the date line). */
+export function boxForRegion(r: { latitude: number; longitude: number; latitudeDelta: number; longitudeDelta: number }, maxSpan = 2): MapBox | null {
+  if (r.latitudeDelta > maxSpan || r.longitudeDelta > maxSpan) return null;
+  const box = {
+    south: Math.max(-90, r.latitude - r.latitudeDelta / 2),
+    north: Math.min(90, r.latitude + r.latitudeDelta / 2),
+    west: r.longitude - r.longitudeDelta / 2,
+    east: r.longitude + r.longitudeDelta / 2,
+  };
+  if (box.west < -180 || box.east > 180) return null;
+  return box;
+}
+
 export interface NewBeachRequest {
   name: string;
   latitude: number;

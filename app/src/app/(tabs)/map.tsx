@@ -1,12 +1,18 @@
-// Map tab: every featured beach plus the ones you added. Tap a pin to save or open it,
-// or tap the coast to add your own spot. The map fills the screen; the choice sits on top of it.
+// Map tab: the whole world. Featured beaches and yours are pinned; zoom in on any coast and the
+// beaches OpenStreetMap knows by name appear as blue pins, ready to add. Or tap the coast to add
+// your own spot. The map fills the screen; the choice sits on top of it.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import type MapView from 'react-native-maps';
+import type { Region } from 'react-native-maps';
 
-import { BeachMap, type MapBeach } from '../../components/BeachMap';
+import { BeachMap, regionFor, WORLD_REGION, type MapBeach } from '../../components/BeachMap';
+import { boxForRegion, discoverBeaches, type DiscoveredBeach } from '../../lib/api';
+import { distanceKm } from '../../lib/finds/geo';
+import { homeRegion } from '../../lib/locale';
 import { Text } from '../../components/Text';
 import { Card, usePalette } from '../../components/ui';
 import { useAppState } from '../../lib/AppState';
@@ -15,7 +21,7 @@ import { useBeachList } from '../../lib/useOfflineData';
 
 export default function MapScreen() {
   const p = usePalette();
-  const { saved, savedInfo, isSaved } = useAppState();
+  const { saved, savedInfo, isSaved, settings } = useAppState();
   const toggleSaved = useSaveBeach();
   const featured = useBeachList().data ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -27,9 +33,44 @@ export default function MapScreen() {
   ];
   const selected = mapBeaches.find((b) => b.id === selectedId) ?? null;
 
+  // Open on the user's own beaches, else on the phone's country; never on the featured list alone.
+  const mapRef = useRef<MapView | null>(null);
+  const [initialRegion] = useState<Region>(() => {
+    const mine = Object.values(savedInfo);
+    return mine.length ? regionFor(mine) : homeRegion();
+  });
+
+  // Beaches on OpenStreetMap in view, fetched once the map stops moving.
+  const [region, setRegion] = useState<Region>(initialRegion);
+  const [found, setFound] = useState<DiscoveredBeach[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [picked, setPicked] = useState<DiscoveredBeach | null>(null);
+  const box = boxForRegion(region);
+  const boxKey = box ? [box.south, box.west, box.north, box.east].map((v) => v.toFixed(2)).join(',') : null;
+  useEffect(() => {
+    if (!box) return;
+    let live = true;
+    const t = setTimeout(() => {
+      setLoading(true);
+      discoverBeaches(settings.backendUrl, box)
+        .then((r) => { if (live) setFound(r.beaches); })
+        .catch(() => {})
+        .finally(() => { if (live) setLoading(false); });
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boxKey, settings.backendUrl]);
+  // Hide blue pins that sit on a beach already in Tidecut.
+  const discovered = useMemo(
+    () => (box ? found : []).filter((d) => !mapBeaches.some((b) => distanceKm(b.latitude, b.longitude, d.latitude, d.longitude) < 0.5)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [found, boxKey, mapBeaches.length],
+  );
+
   const open = (id: string) => router.push({ pathname: '/beach/[id]', params: { id } });
-  const addAt = (latitude: number, longitude: number) =>
-    router.push({ pathname: '/beach/new', params: { lat: String(latitude), lon: String(longitude) } });
+  const addAt = (latitude: number, longitude: number, name?: string) =>
+    router.push({ pathname: '/beach/new', params: { lat: String(latitude), lon: String(longitude), ...(name ? { name } : {}) } });
+  const clear = () => { setSelectedId(null); setPending(null); setPicked(null); };
 
   return (
     <View style={[styles.screen, { backgroundColor: p.bg }]}>
@@ -37,19 +78,51 @@ export default function MapScreen() {
         beaches={mapBeaches}
         savedIds={saved}
         selectedId={selectedId}
-        onSelect={(id) => { setPending(null); setSelectedId(id); }}
+        onSelect={(id) => { clear(); setSelectedId(id); }}
         pending={pending}
-        onMapPress={(latitude, longitude) => { setSelectedId(null); setPending({ latitude, longitude }); }}
+        onMapPress={(latitude, longitude) => { clear(); setPending({ latitude, longitude }); }}
+        discovered={discovered}
+        onSelectDiscovered={(b) => { clear(); setPicked(b); }}
+        onRegionChange={setRegion}
+        initialRegion={initialRegion}
+        mapRef={mapRef}
       />
 
-      {!pending && !selected ? (
+      {!pending && !selected && !picked ? (
         <View style={[styles.hint, { backgroundColor: 'rgba(11,13,16,0.88)', borderColor: p.border }]} pointerEvents="none">
-          <Ionicons name="hand-left-outline" size={18} color={p.accent} />
-          <Text style={{ color: p.text, flex: 1, fontSize: 14 }}>Tap a pin to see its forecast, or tap the coast to add your own spot.</Text>
+          <Ionicons name={box ? 'hand-left-outline' : 'search'} size={18} color={p.accent} />
+          <Text style={{ color: p.text, flex: 1, fontSize: 14 }}>
+            {box
+              ? 'Tap a pin to see its forecast or add it, or tap the coast to add your own spot.'
+              : 'Zoom in on any coast in the world to see its beaches.'}
+          </Text>
+          {loading ? <ActivityIndicator size="small" color={p.accent} /> : null}
         </View>
       ) : null}
 
-      {pending ? (
+      <Pressable
+        onPress={() => mapRef.current?.animateToRegion(WORLD_REGION, 600)}
+        style={[styles.globe, { backgroundColor: 'rgba(11,13,16,0.88)', borderColor: p.border }]}
+        accessibilityRole="button" accessibilityLabel="Show the whole world">
+        <Ionicons name="globe-outline" size={22} color={p.accent} />
+      </Pressable>
+
+      {picked ? (
+        <Card style={[styles.sheet, styles.row]}>
+          <Ionicons name="location" size={26} color="#2f8fd8" />
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.title, { color: p.text }]} numberOfLines={2}>{picked.name}</Text>
+            <Text style={{ color: p.muted, fontSize: 13 }}>From OpenStreetMap</Text>
+          </View>
+          <Pressable onPress={() => { addAt(picked.latitude, picked.longitude, picked.name); setPicked(null); }}
+            style={[styles.button, { borderColor: p.accent, backgroundColor: p.accent }]} accessibilityRole="button">
+            <Text style={{ color: p.onAccent, fontWeight: '800' }}>Add beach</Text>
+          </Pressable>
+          <Pressable onPress={() => setPicked(null)} hitSlop={12} accessibilityLabel="Cancel">
+            <Ionicons name="close" size={22} color={p.muted} />
+          </Pressable>
+        </Card>
+      ) : pending ? (
         <Card style={[styles.sheet, styles.row]}>
           <Ionicons name="location" size={26} color="#e8890c" />
           <View style={{ flex: 1 }}>
@@ -103,6 +176,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14, paddingVertical: 10, borderRadius: 14, borderWidth: 1,
   },
   sheet: { position: 'absolute', left: 12, right: 12, bottom: 12 },
+  globe: {
+    position: 'absolute', right: 12, top: 76, width: 46, height: 46, borderRadius: 23, borderWidth: 1,
+    alignItems: 'center', justifyContent: 'center',
+  },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   title: { fontSize: 18, fontWeight: '800' },
   button: {

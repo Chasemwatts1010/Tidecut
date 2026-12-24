@@ -25,6 +25,7 @@ from .photos import PhotoStore, make_photo_store
 from .jobs import run_cycle
 from .legal import create_legal_router
 from .stations import StationIndex
+from .discover import BeachFinder
 from .subscriptions import ProChecker
 from .scanner import create_scanner_router
 from .rates import RateService, create_rates_router
@@ -91,7 +92,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
                scan_client_factory=None, pro_checker=None, geocoder: Geocoder | None = None,
                coastline: CoastlineService | None = None, apple_auth: AppleAuth | None = None,
                push: ExpoPush | None = None, photo_store: PhotoStore | None = None,
-               rates: RateService | None = None) -> FastAPI:
+               rates: RateService | None = None, finder: BeachFinder | None = None) -> FastAPI:
     settings = settings or Settings()
     setup_logging(settings.log_level)
     beaches = load_beaches(settings.beaches_file)
@@ -103,6 +104,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     cache = ForecastCache(db, settings, median_for=lambda i: getattr(beaches_by_id.get(i), "median_wave_ft", None))
     geocoder = geocoder or Geocoder(settings.geocoder_url, settings.user_agent, settings.osm_contact)
     coastline = coastline or CoastlineService(settings.overpass_url, settings.user_agent)
+    finder = finder or BeachFinder(settings.overpass_url, settings.user_agent)
 
     lock = asyncio.Lock()
 
@@ -157,7 +159,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))
     # Before /beaches/{beach_id}, so /beaches/lookup isn't read as a beach id.
     app.include_router(create_beaches_router(db, settings, stations, cache, geocoder, coastline,
-                                             accounts.require_user, pro))
+                                             accounts.require_user, pro, finder))
 
     async def open_beach(beach_id: str) -> dict:
         """Look up a beach for a phone, and make sure its forecasts are fresh enough."""

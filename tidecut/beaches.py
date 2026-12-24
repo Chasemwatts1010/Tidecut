@@ -2,6 +2,7 @@
 
 - GET  /geocode?q=...          search places by name (OpenStreetMap)
 - GET  /beaches/lookup?lat&lon  preview a spot: where its tides come from, estimated facing
+- GET  /beaches/discover?south&west&north&east  named beaches on screen, worldwide (OpenStreetMap)
 
 Tides: a NOAA station within station_max_miles where there is one (US coasts), otherwise
 Open-Meteo's global tide model (noaa_station = sources.MODEL_TIDES).
@@ -29,6 +30,7 @@ from .coastline import CoastlineService, CoastlineUnavailable
 from .config import Settings, beach_from_row
 from .db import Database, utcnow
 from .geo import compass, distance_mi
+from .discover import BeachFinder, DiscoverUnavailable, too_wide
 from .geocode import ATTRIBUTION, Geocoder, GeocoderUnavailable
 from .refresh import refresh_beach
 from .sources import MODEL_TIDES
@@ -176,7 +178,7 @@ class NewBeach(BaseModel):
 
 def create_beaches_router(db: Database, settings: Settings, stations: StationIndex, cache: ForecastCache,
                           geocoder: Geocoder, coastline: CoastlineService, require_user,
-                          pro=None) -> APIRouter:
+                          pro=None, finder: BeachFinder | None = None) -> APIRouter:
     router = APIRouter(tags=["beaches"])
 
     async def nearest_stations(lat: float, lon: float):
@@ -206,6 +208,21 @@ def create_beaches_router(db: Database, settings: Settings, stations: StationInd
         except GeocoderUnavailable:
             raise HTTPException(503, "Search isn't available right now. Try again, or tap the map.") from None
         return {"results": results, "attribution": ATTRIBUTION}
+
+    @router.get("/beaches/discover")
+    async def discover(south: float = Query(ge=-90, le=90), west: float = Query(ge=-180, le=180),
+                       north: float = Query(ge=-90, le=90), east: float = Query(ge=-180, le=180)):
+        """Named beaches in the part of the map on screen. Zoomed out too far: none, and zoom_in."""
+        if too_wide(south, west, north, east):
+            return {"beaches": [], "zoom_in": True, "attribution": ATTRIBUTION}
+        if finder is None:
+            raise HTTPException(503, "Beach pins aren't available right now.")
+        try:
+            found = await finder.find(south, west, north, east)
+        except DiscoverUnavailable:
+            raise HTTPException(503, "Beach pins aren't available right now. Tap the coast to add a spot.") from None
+        inside = [b for b in found if south <= b["latitude"] <= north and west <= b["longitude"] <= east]
+        return {"beaches": inside, "zoom_in": False, "attribution": ATTRIBUTION}
 
     @router.get("/beaches/lookup")
     async def lookup(lat: float = Query(ge=-90, le=90), lon: float = Query(ge=-180, le=180)):
