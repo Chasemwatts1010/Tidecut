@@ -78,6 +78,10 @@ async function getJson<T>(baseUrl: string, path: string): Promise<T> {
   }
 }
 
+/** The app's text in `lang`, translated on the server; `pending` sentences are still being translated. */
+export const fetchTranslations = (baseUrl: string, lang: string) =>
+  getJson<{ lang: string; strings: Record<string, string>; pending: number }>(baseUrl, `/i18n/${encodeURIComponent(lang)}`);
+
 export const fetchBeaches = (baseUrl: string) => getJson<BeachSummary[]>(baseUrl, '/beaches');
 
 /** `facing`: the user's own direction for this beach, if they changed it. */

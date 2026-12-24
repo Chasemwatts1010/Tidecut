@@ -26,6 +26,7 @@ from .jobs import run_cycle
 from .legal import create_legal_router
 from .stations import StationIndex
 from .discover import BeachFinder
+from .translate import Translator, create_i18n_router
 from .subscriptions import ProChecker
 from .scanner import create_scanner_router
 from .rates import RateService, create_rates_router
@@ -154,6 +155,7 @@ def create_app(settings: Settings | None = None, scoring_config: dict | None = N
     app.include_router(create_accounts_router(accounts))
     app.include_router(create_legal_router(settings))
     app.include_router(create_rates_router(rates or RateService()))
+    app.include_router(create_i18n_router(Translator(db, settings, scan_client_factory)))
     app.include_router(create_finds_router(db, settings, accounts.require_user, photos, scoring_cfg, overrides))
     app.include_router(create_community_router(db, accounts.require_user, pro, photos))
     app.include_router(create_scanner_router(db, settings, accounts.require_user, scan_client_factory, pro))

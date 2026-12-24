@@ -296,6 +296,16 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             PRIMARY KEY (user_id, blocked_key)
         )""",
     ]),
+    # App text translated by Claude (translate.py), one row per language and i18next key.
+    (6, "translations", [
+        """CREATE TABLE IF NOT EXISTS translations (
+            lang TEXT NOT NULL,
+            key TEXT NOT NULL,
+            text TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            PRIMARY KEY (lang, key)
+        )""",
+    ]),
 ]
 
 

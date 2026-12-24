@@ -1,6 +1,6 @@
 // Settings and saved beaches, persisted on the phone and shared by every screen.
 
-import { applyLanguage } from './i18n';
+import { applyLanguage } from './i18n/remote';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import {
@@ -107,7 +107,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     touchSaved(); // part of the synced saved-beach list
   }, [touchSaved]);
 
-  useEffect(() => applyLanguage(settings.language), [settings.language]);
+  useEffect(() => { void applyLanguage(settings.language, settings.backendUrl); }, [settings.language, settings.backendUrl]);
 
   const updateSettings = useCallback((patch: Partial<Settings>) => {
     setSettings((prev) => {

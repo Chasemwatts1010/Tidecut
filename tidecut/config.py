@@ -44,6 +44,10 @@ class Settings:
     # Find scanner (Claude API). The API key comes from TIDECUT_ANTHROPIC_API_KEY.
     scan_model: str = os.environ.get("TIDECUT_SCAN_MODEL", "claude-opus-5-6")
     scan_effort: str = os.environ.get("TIDECUT_SCAN_EFFORT", "high")
+    # App translations (translate.py): Claude translates the app's English text once per language.
+    translate_model: str = os.environ.get("TIDECUT_TRANSLATE_MODEL", "claude-opus-5-6")
+    translate_effort: str = os.environ.get("TIDECUT_TRANSLATE_EFFORT", "medium")
+    i18n_source: str | None = os.environ.get("TIDECUT_I18N_SOURCE")  # default: the app's en.json
     # Let Claude look up today's metal prices and recent sold prices while it identifies a find.
     scan_web_search: bool = os.environ.get("TIDECUT_SCAN_WEB_SEARCH", "1") not in ("0", "false", "no")
     free_scans_per_month: int = int(os.environ.get("TIDECUT_FREE_SCANS", "3"))
