@@ -29,6 +29,8 @@ export interface BeachMapProps {
   /** Where the map opens. Defaults to fitting `beaches`. */
   initialRegion?: Region;
   mapRef?: RefObject<MapView | null>;
+  /** Show the blue dot (only once the user has allowed location). */
+  showsUserLocation?: boolean;
 }
 
 export function regionFor(beaches: MapBeach[]) {
@@ -46,7 +48,7 @@ export function regionFor(beaches: MapBeach[]) {
   };
 }
 
-export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onMapPress, discovered, onSelectDiscovered, onRegionChange, initialRegion, mapRef }: BeachMapProps) {
+export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onMapPress, discovered, onSelectDiscovered, onRegionChange, initialRegion, mapRef, showsUserLocation }: BeachMapProps) {
   // iOS can report a pin tap as a map tap too; ignore map taps right after a pin tap.
   const lastPinTap = useRef(0);
   const pressMap = (e: MapPressEvent) => {
@@ -54,7 +56,7 @@ export function BeachMap({ beaches, savedIds, selectedId, onSelect, pending, onM
     onMapPress(e.nativeEvent.coordinate.latitude, e.nativeEvent.coordinate.longitude);
   };
   return (
-    <MapView ref={mapRef} style={{ flex: 1 }} initialRegion={initialRegion ?? regionFor(beaches)} showsUserLocation={false} onPress={pressMap}
+    <MapView ref={mapRef} style={{ flex: 1 }} initialRegion={initialRegion ?? regionFor(beaches)} showsUserLocation={!!showsUserLocation} onPress={pressMap}
       onRegionChangeComplete={(r) => onRegionChange?.(r)}>
       {(discovered ?? []).map((b) => (
         <Marker

@@ -5,7 +5,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import * as Location from 'expo-location';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import type MapView from 'react-native-maps';
 import type { Region } from 'react-native-maps';
 
@@ -39,6 +40,35 @@ export default function MapScreen() {
     const mine = Object.values(savedInfo);
     return mine.length ? regionFor(mine) : homeRegion();
   });
+
+  // Ask once to share location; if allowed, fly there (zoomed in enough for beach pins) and show the dot.
+  const [located, setLocated] = useState(false);
+  const goToMe = async (ask: boolean) => {
+    try {
+      let perm = await Location.getForegroundPermissionsAsync();
+      if (perm.status !== 'granted' && ask && perm.canAskAgain) perm = await Location.requestForegroundPermissionsAsync();
+      if (perm.status !== 'granted') {
+        if (ask && !perm.canAskAgain) {
+          Alert.alert('Location is off', 'To jump to where you are, allow location for Tidecut in Settings > Privacy > Location Services.');
+        }
+        return;
+      }
+      setLocated(true);
+      const last = await Location.getLastKnownPositionAsync();
+      const pos = last ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
+      mapRef.current?.animateToRegion(
+        { latitude: pos.coords.latitude, longitude: pos.coords.longitude, latitudeDelta: 0.6, longitudeDelta: 0.6 }, 700,
+      );
+    } catch {
+      // No fix right now: stay where the map is.
+    }
+  };
+  const goToMeRef = useRef(goToMe);
+  useEffect(() => {
+    // iOS asks only the first time; after that this just recenters if allowed.
+    const t = setTimeout(() => void goToMeRef.current(true), 300);
+    return () => clearTimeout(t);
+  }, []);
 
   // Beaches on OpenStreetMap in view, fetched once the map stops moving.
   const [region, setRegion] = useState<Region>(initialRegion);
@@ -86,6 +116,7 @@ export default function MapScreen() {
         onRegionChange={setRegion}
         initialRegion={initialRegion}
         mapRef={mapRef}
+        showsUserLocation={located}
       />
 
       {!pending && !selected && !picked ? (
@@ -105,6 +136,12 @@ export default function MapScreen() {
         style={[styles.globe, { backgroundColor: 'rgba(11,13,16,0.88)', borderColor: p.border }]}
         accessibilityRole="button" accessibilityLabel="Show the whole world">
         <Ionicons name="globe-outline" size={22} color={p.accent} />
+      </Pressable>
+      <Pressable
+        onPress={() => void goToMe(true)}
+        style={[styles.globe, { top: 130, backgroundColor: 'rgba(11,13,16,0.88)', borderColor: p.border }]}
+        accessibilityRole="button" accessibilityLabel="Go to my location">
+        <Ionicons name="navigate-outline" size={21} color={p.accent} />
       </Pressable>
 
       {picked ? (

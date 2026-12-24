@@ -87,7 +87,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Tidecut saves where you made each find and where you mark spots."
+          "locationWhenInUsePermission": "Tidecut shows the beaches near you on the map, and saves where you made each find."
         }
       ],
       [
