@@ -90,6 +90,11 @@ jobs:
           RC_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
         run: |
           if [ -z "$RC_KEY" ]; then echo "No REVENUECAT_IOS_KEY secret: Pro won't be purchasable in this build."; exit 0; fi
+          RC_KEY="$(printf '%s' "$RC_KEY" | tr -d '[:space:]')"
+          case "$RC_KEY" in
+            appl_*) ;;
+            *) echo "::error::REVENUECAT_IOS_KEY must be RevenueCat's Apple App Store public key, which starts with appl_ (not the sk_ secret key or a test_ key)."; exit 1 ;;
+          esac
           npx --yes eas-cli@latest env:create --name EXPO_PUBLIC_REVENUECAT_IOS_KEY --value "$RC_KEY" \
             --environment production --visibility plaintext --force --non-interactive
 
