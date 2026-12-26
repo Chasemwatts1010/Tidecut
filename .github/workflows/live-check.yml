@@ -1,0 +1,32 @@
+# Calls the live server and reports whether the world-map beach pins and the
+# translations work. Read-only, apart from starting a language's first translation.
+name: Live check
+on:
+  workflow_dispatch:
+  push:
+    paths: [.github/workflows/live-check.yml]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      API: https://tidecut-api.onrender.com
+    steps:
+      - name: Health
+        run: curl -sS --max-time 120 "$API/health" | head -c 1500; echo
+      - name: Beach pins near Vero Beach, Florida
+        run: |
+          curl -sS --max-time 120 "$API/beaches/discover?south=27.5&west=-80.5&north=27.75&east=-80.25" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print("beaches:", len(d.get("beaches",[])), "zoom_in:", d.get("zoom_in")); [print(" ", b["name"]) for b in d.get("beaches",[])[:8]]' || true
+      - name: Beach pins near Nice, France
+        run: |
+          curl -sS --max-time 120 "$API/beaches/discover?south=43.5&west=7.0&north=43.75&east=7.5" \
+            | python3 -c 'import json,sys; d=json.load(sys.stdin); print("beaches:", len(d.get("beaches",[]))); [print(" ", b["name"]) for b in d.get("beaches",[])[:8]]' || true
+      - name: French translation (polls while it fills in)
+        run: |
+          for i in $(seq 1 16); do
+            curl -sS --max-time 120 "$API/i18n/fr" -o fr.json || true
+            python3 -c 'import json; d=json.load(open("fr.json")); s=d.get("strings",{}); print(len(s), "strings, pending:", d.get("pending")); [print(" ", k, "=>", s[k]) for k in ["Beaches","Tide charts for every beach","{{count}} finds_one","{{count}} finds_other"] if k in s]' || cat fr.json | head -c 500
+            python3 -c 'import json,sys; sys.exit(0 if not json.load(open("fr.json")).get("pending") else 1)' && break
+            sleep 60
+          done
