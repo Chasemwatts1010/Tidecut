@@ -95,3 +95,30 @@ export function gettingStarted(state: { savedCount: number; openedForecast?: boo
     { id: 'find', title: t('Log your first find'), text: t('Snap a photo and Tidecut remembers the spot.'), done: state.findCount > 0 },
   ];
 }
+
+/** A box around a position for the map's beach search, `half` degrees each way (the server takes up to 2°). */
+export function boxAround(pos: { latitude: number; longitude: number }, half: number) {
+  return {
+    south: Math.max(-90, pos.latitude - half), north: Math.min(90, pos.latitude + half),
+    west: Math.max(-180, pos.longitude - half), east: Math.min(180, pos.longitude + half),
+  };
+}
+
+/**
+ * Tidecut's own beaches and the map's nearby beaches in one nearest-first list, dropping a map beach
+ * within half a km of a Tidecut one (the same beach).
+ */
+export function mergeNearby<B extends Located & { id: string; name: string }>(
+  own: readonly B[], nearby: readonly (Located & { id: string; name: string })[],
+  pos: { latitude: number; longitude: number },
+): { beach: B | (Located & { id: string; name: string }); miles: number; discovered: boolean }[] {
+  const fresh = nearby.filter((n) => !own.some((o) => distanceKm(o.latitude, o.longitude, n.latitude, n.longitude) < 0.5));
+  const miles = (b: Located) => distanceKm(pos.latitude, pos.longitude, b.latitude, b.longitude) * 0.621371;
+  return [
+    ...own.map((beach) => ({ beach, miles: miles(beach), discovered: false })),
+    ...fresh.map((beach) => ({ beach, miles: miles(beach), discovered: true })),
+  ].sort((a, b) => a.miles - b.miles);
+}
+
+/** The beach to pick for someone: the closest, if it's close enough to plausibly be theirs. */
+export const AUTO_PICK_MILES = 30;

@@ -27,6 +27,8 @@ export default function TabsLayout() {
       tabBarInactiveTintColor: p.muted,
       tabBarStyle: { backgroundColor: '#08090B', borderTopColor: p.border },
       tabBarLabelStyle: { fontFamily: FONTS.bold },
+      // Like iOS's own tab bars: labels stay put with large text, so four tabs still fit.
+      tabBarAllowFontScaling: false,
       sceneStyle: { backgroundColor: p.bg },
       // Settings lives behind the gear in the top-left corner of every tab.
       headerLeft: () => (

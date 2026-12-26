@@ -4,7 +4,8 @@
 //   3. How Tidecut works: the score in three bands, the tabs, and a tip picked for them
 //   4. Pro (skipped for Pro members)
 // Shown once (settings.onboarded); Settings (gear, top left) → About → "Show the intro again" replays it.
-// It asks for nothing up front: location only if the person taps "Use my location".
+// Location is asked for on the home-beach step, where the reason is on screen. With it, the list mixes
+// Tidecut's beaches with the map's beaches anywhere in the world, and the closest one is picked if near.
 
 import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
@@ -18,11 +19,14 @@ import { FONTS, Text, TextInput } from '../components/Text';
 import { SceneBanner } from '../components/BeachScene';
 import { OCEAN, OceanBackground } from '../components/Ocean';
 import { ScoreBadge } from '../components/ui';
+import { useAuth } from '../lib/account/AuthContext';
+import { ApiError, discoverBeaches, type DiscoveredBeach } from '../lib/api';
 import { useAppState } from '../lib/AppState';
 import { getPosition, LocationError, type Position } from '../lib/finds/location';
 import {
-  cleanName, EXPERIENCE_OPTIONS, HUNT_OPTIONS, milesLabel, nearestFirst, personalTip, SCORE_BANDS,
+  AUTO_PICK_MILES, boxAround, cleanName, EXPERIENCE_OPTIONS, HUNT_OPTIONS, mergeNearby, milesLabel, nearestFirst, personalTip, SCORE_BANDS,
 } from '../lib/onboarding';
+import { quickAddBeach } from '../lib/quickAdd';
 import { openPaywall } from '../lib/pro/openPaywall';
 import { PRO_FEATURES } from '../lib/pro/plan';
 import { usePro } from '../lib/pro/ProContext';
@@ -49,6 +53,7 @@ const TABS = [
 
 export default function OnboardingScreen() {
   const { saved, settings, updateSettings } = useAppState();
+  const { token } = useAuth();
   const saveBeach = useSaveBeach();
   const { isPro } = usePro();
   const list = useBeachList();
@@ -66,11 +71,21 @@ export default function OnboardingScreen() {
   const [pos, setPos] = useState<Position | null>(null);
   const [locating, setLocating] = useState(false);
   const [locError, setLocError] = useState<string | null>(null);
-  // Nothing is picked for them: they tap the beach they want (or pick later).
-  const [home, setHome] = useState<string | null>(saved[0] ?? null);
-  const allRows = nearestFirst(list.data ?? [], pos);
+  // undefined until they tap: then the closest beach stands in, if it's near enough to be theirs.
+  const [chosen, setHome] = useState<string | null | undefined>(saved[0]);
+  // Map beaches near them, so someone far from Tidecut's own beaches still sees theirs.
+  const [nearby, setNearby] = useState<DiscoveredBeach[]>([]);
+  const [adding, setAdding] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const allRows = pos
+    ? mergeNearby(list.data ?? [], nearby, pos)
+    : nearestFirst(list.data ?? [], null).map((r) => ({ ...r, discovered: false }));
   const rows = pos ? allRows.slice(0, NEAREST_SHOWN) : allRows;
-  const homeName = allRows.find((r) => r.beach.id === home)?.beach.name;
+  const closest = pos ? allRows[0] : undefined;
+  const home = chosen !== undefined ? chosen
+    : closest && closest.miles !== null && closest.miles <= AUTO_PICK_MILES ? closest.beach.id : null;
+  const homeRow = allRows.find((r) => r.beach.id === home);
+  const homeName = homeRow?.beach.name;
 
   // If the person already allowed location (a replay, or a reinstall), sort nearest first
   // without asking anything.
@@ -82,6 +97,35 @@ export default function OnboardingScreen() {
   }, []);
 
   useEffect(() => { scroll.current?.scrollTo({ y: 0, animated: false }); }, [page]);
+
+  // On the home-beach step, ask for location once (the reason is on screen), unless they said no before.
+  const askedHere = useRef(false);
+  useEffect(() => {
+    if (page !== 1 || pos || askedHere.current || Platform.OS === 'web') return;
+    askedHere.current = true;
+    Location.getForegroundPermissionsAsync()
+      .then((perm) => (perm.status === 'granted' || (perm.status === 'undetermined' && perm.canAskAgain) ? locate() : undefined))
+      .catch(() => undefined);
+  }, [page, pos]);
+
+  // Map beaches around them: close first, then wider if the coast there is quiet.
+  useEffect(() => {
+    if (!pos) return;
+    let cancelled = false;
+    (async () => {
+      for (const half of [0.35, 0.95]) {
+        try {
+          const r = await discoverBeaches(settings.backendUrl, boxAround(pos, half));
+          if (cancelled) return;
+          if (r.beaches.length) setNearby(r.beaches);
+          if (r.beaches.length >= 3) return;
+        } catch {
+          return; // Tidecut's own beaches still show
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [pos, settings.backendUrl]);
 
   async function locate() {
     setLocating(true);
@@ -104,11 +148,31 @@ export default function OnboardingScreen() {
     updateSettings({ name: first || undefined, hunting, experience });
   }
 
-  /** False if the free plan is full and the paywall opened instead. */
-  function saveHome(): boolean {
+  /** False if it couldn't be saved (the paywall opened, or adding a map beach failed). */
+  async function saveHome(): Promise<boolean> {
     // A replay with the home beach already saved changes nothing.
     if (!home || saved.includes(home)) return true;
-    return saveBeach(home);
+    if (!homeRow?.discovered) return saveBeach(home);
+    // A map beach becomes a Tidecut beach first.
+    const b = homeRow.beach;
+    setAdding(true);
+    setAddError(null);
+    try {
+      if (!token) throw new ApiError(t('Adding a beach needs a connection. Try again when you have signal.'), true);
+      const info = await quickAddBeach(settings.backendUrl, token, b);
+      if (!info) {
+        // This spot needs its tide station or direction set by hand: the add-beach screen, after the intro.
+        finish();
+        setTimeout(() => router.push({ pathname: '/beach/new', params: { lat: String(b.latitude), lon: String(b.longitude), name: b.name } }), 350);
+        return false;
+      }
+      return saveBeach(info.id, info);
+    } catch (e) {
+      setAddError(e instanceof ApiError ? e.message : t('Couldn’t add that beach. Try again, or pick it later.'));
+      return false;
+    } finally {
+      setAdding(false);
+    }
   }
 
   function finish(then?: 'pro') {
@@ -214,6 +278,7 @@ export default function OnboardingScreen() {
               </Pressable>
             ) : null}
             {locError ? <Text style={{ color: C.err }}>{locError}</Text> : null}
+            {addError ? <Text style={{ color: C.err }}>{addError}</Text> : null}
             {list.data === null && list.status !== 'error' ? <ActivityIndicator color={C.gold} style={{ marginTop: 20 }} /> : null}
             {list.status === 'error' && !list.data ? (
               <Text style={styles.body}>{t('Couldn’t load beaches right now. You can pick one later from the Beaches tab.')}</Text>
@@ -314,7 +379,8 @@ export default function OnboardingScreen() {
         ) : page === 1 ? (
           <Primary
             label={homeName ? t('Save {{beach}}', { beach: homeName }) : t('I’ll pick one later')}
-            onPress={() => { if (saveHome()) next(); }}
+            busy={adding}
+            onPress={() => { if (!adding) saveHome().then((ok) => { if (ok) next(); }); }}
           />
         ) : !last ? (
           <Primary label={t('Got it')} onPress={next} />
@@ -337,11 +403,11 @@ export default function OnboardingScreen() {
   );
 }
 
-function Primary({ label, onPress }: { label: string; onPress: () => void }) {
+function Primary({ label, onPress, busy }: { label: string; onPress: () => void; busy?: boolean }) {
   return (
-    <Pressable onPress={onPress} accessibilityRole="button"
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ busy: !!busy }}
       style={({ pressed }) => [styles.primary, pressed && { opacity: 0.85 }]}>
-      <Text style={styles.primaryText} numberOfLines={1}>{label}</Text>
+      {busy ? <ActivityIndicator color={C.onGold} /> : <Text style={styles.primaryText} numberOfLines={1}>{label}</Text>}
     </Pressable>
   );
 }

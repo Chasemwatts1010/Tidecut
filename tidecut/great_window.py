@@ -22,7 +22,8 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
-from .alerts import ExpoPush, PushUnavailable, _clock, _local, _zone_label, display_zone
+from .alert_text import WINDOW_BODY, WINDOW_TITLE, Phrasebook
+from .alerts import ExpoPush, PushUnavailable, _local, _zone_label, display_zone
 from .db import Database, upsert, utcnow
 from .scoring import LowTideScore, daylight_spans, score_beach
 from .storm import WINDOW_HALF_HOURS, _t
@@ -101,16 +102,16 @@ def pick_great_low(lows: list[LowTideScore], sun: list[dict], day: date, beach_t
 
 
 def window_message(beach_name: str, low: LowTideScore, phone_tz: str | None,
-                   beach_tz: str | None) -> tuple[str, str]:
+                   beach_tz: str | None, book: Phrasebook | None = None) -> tuple[str, str]:
+    book = book or Phrasebook()
     tz, name_zone = display_zone(phone_tz, beach_tz)
     t = _t(low.time)
     start, end, at = (_local(t - timedelta(hours=WINDOW_HALF_HOURS), tz),
                       _local(t + timedelta(hours=WINDOW_HALF_HOURS), tz), _local(t, tz))
     zone = f" {_zone_label(start, tz)}" if name_zone else ""
-    title = f"Great detecting tomorrow at {beach_name}"
-    body = (f"Score {low.score}/10. Best window {at.strftime('%a')} {_clock(start)}–{_clock(end)}{zone} "
-            f"(low tide {_clock(at)}, {low.height_ft:.1f} ft).")
-    return title, body
+    body = book.t(WINDOW_BODY, score=low.score, low=book.clock(at), height=book.height(low.height_ft, 1),
+                  window=f"{book.day(at)} {book.clock(start)}–{book.clock(end)}{zone}")
+    return book.t(WINDOW_TITLE, beach=beach_name), body
 
 
 class GreatWindowAlerter:
@@ -131,7 +132,7 @@ class GreatWindowAlerter:
     def _phones(self, user_id: str) -> list[dict]:
         with self.db.connect() as conn:
             return [dict(r) for r in conn.execute(
-                "SELECT token, timezone FROM push_tokens WHERE user_id=? ORDER BY updated_at DESC", (user_id,))]
+                "SELECT token, timezone, language, units FROM push_tokens WHERE user_id=? ORDER BY updated_at DESC", (user_id,))]
 
     def _covered(self, user_id: str, beach_id: str, day: date, low: LowTideScore) -> bool:
         """Already alerted for this beach on this day, or a storm alert covered this window."""
@@ -186,7 +187,8 @@ class GreatWindowAlerter:
               phones: list[dict], beach_tz: str | None) -> bool:
         messages = []
         for p in phones:
-            title, body = window_message(name, low, p["timezone"], beach_tz)
+            book = Phrasebook.load(self.db, p.get("language"), p.get("units"))
+            title, body = window_message(name, low, p["timezone"], beach_tz, book)
             messages.append({"to": p["token"], "title": title, "body": body, "sound": "default",
                              "data": {"type": "great_window", "beachId": beach_id, "lowTime": low.time}})
         try:

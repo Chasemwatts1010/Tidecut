@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../../components/Text';
 import { randomUUID } from 'expo-crypto';
 
@@ -18,6 +18,7 @@ import { makeThumb, prepareScanImage } from '../../lib/scanner/images';
 import { LOCATION_TYPES, type LocationType, type SavedScan, type ScanQuota } from '../../lib/scanner/types';
 import { openPaywall } from '../../lib/pro/openPaywall';
 import { usePro } from '../../lib/pro/ProContext';
+import { ScanProgress } from '../../components/ScanProgress';
 import { useAuth } from '../../lib/account/AuthContext';
 import { addScan, loadScans } from '../../lib/storage';
 import { useKnownBeaches } from '../../lib/useOfflineData';
@@ -300,9 +301,9 @@ export default function ScanScreen() {
       <Modal visible={scanning} transparent animationType="fade">
         <View style={styles.overlay}>
           <View style={[styles.overlayCard, { backgroundColor: p.card }]}>
-            <ActivityIndicator size="large" />
-            <Text style={{ color: p.text, fontSize: 17, fontWeight: '700' }}>{t('Looking closely at your find…')}</Text>
-            <Text style={{ color: p.muted, textAlign: 'center' }}>{t('This can take up to a minute. Keep the app open.')}</Text>
+            <Text style={{ color: p.text, fontSize: 17, fontWeight: '700' }}>{t('Identifying your find')}</Text>
+            <ScanProgress />
+            <Text style={{ color: p.muted, textAlign: 'center', fontSize: 13 }}>{t('This usually takes under a minute. Keep the app open.')}</Text>
           </View>
         </View>
       </Modal>

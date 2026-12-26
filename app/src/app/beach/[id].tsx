@@ -14,7 +14,7 @@ import { useAppState } from '../../lib/AppState';
 import { facingLabel } from '../../lib/facing';
 import {
   bestWindow, dayName, daylightSpans, forecastUpdatedAt, formatHeight, formatTime, groupByDay, ms, shortDate, whenLabel,
-  scoreLabel, sourceWarnings, splitReason,
+  scoreLabel, sourceWarnings,
 } from '../../lib/forecast';
 import { openPaywall } from '../../lib/pro/openPaywall';
 import { FREE_SAVED_BEACHES, scoresUnlocked } from '../../lib/pro/plan';
@@ -24,6 +24,7 @@ import { useBeachSnapshot } from '../../lib/useOfflineData';
 import { zoneLabel } from '../../lib/zone';
 import { OceanPanel, scoreGradient } from '../../components/Ocean';
 import { t } from '../../lib/i18n';
+import { lowReasons } from '../../lib/reasons';
 
 export default function BeachScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -64,6 +65,7 @@ export default function BeachScreen() {
   const name = s?.detail.beach.name ?? id;
   const info = s ? { id, name, latitude: s.detail.beach.latitude, longitude: s.detail.beach.longitude } : undefined;
   const station = s?.detail.beach.station ?? null;
+  const modelTides = station?.source === 'model' || s?.detail.beach.noaa_station === 'model';
   const defaultFacing = s ? (s.detail.beach.facing_default_deg ?? s.detail.beach.facing_deg) : null;
   const facing = facingFor(id) ?? defaultFacing;
   // The beach's own clock. `zone` names it ("PST") only when it differs from the phone's.
@@ -139,6 +141,14 @@ export default function BeachScreen() {
                 lows={[]} best={null} units={settings.units} now={now} timeZone={tz} />
             </Card>
             <Text style={{ color: p.muted, fontSize: 12 }}>{t('{{timesNote}} Scroll the chart sideways.', { timesNote: timesNote })}</Text>
+            {modelTides ? (
+              <View style={{ flexDirection: 'row', gap: 6, alignItems: 'flex-start' }}>
+                <Ionicons name="information-circle-outline" size={16} color={p.warnText} style={{ marginTop: 1 }} />
+                <Text style={{ color: p.warnText, fontSize: 12, flex: 1 }}>
+                  {t('Estimated tides: there’s no tide station nearby, so times can be off by up to 30 minutes. Plan to arrive a little early.')}
+                </Text>
+              </View>
+            ) : null}
           </>
         ) : null}
 
@@ -164,10 +174,10 @@ export default function BeachScreen() {
                 </Text>
                 <Text style={{ color: p.onBrandMuted }}>{t('Low tide {{formatTime}}, {{formatHeight}}{{v}}{{v2}}', { formatTime: formatTime(ms(view.best.low.time), tz), formatHeight: formatHeight(view.best.low.height_ft, settings.units, 2), v: zone ? t(' · times in {{zone}}', { zone: zone }) : '', v2: view.best.daylight === false ? t(' · at night') : '' })}</Text>
                 <View style={[styles.heroReasons, { borderColor: 'rgba(255,255,255,0.14)' }]}>
-                  {view.best.low.reasons.map((r, i) => (
+                  {lowReasons(view.best.low, settings.units).map((r, i) => (
                     <View key={i} style={styles.heroReason}>
                       <Ionicons name="checkmark-circle" size={16} color={heroTint} style={{ marginTop: 2 }} />
-                      <Text style={{ color: p.onBrand, flex: 1, lineHeight: 20 }}>{splitReason(r).text}</Text>
+                      <Text style={{ color: p.onBrand, flex: 1, lineHeight: 20 }}>{r.text}</Text>
                     </View>
                   ))}
                 </View>

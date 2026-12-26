@@ -1,9 +1,10 @@
 // Share cards: what goes on the picture of a find or of a beach's best window. Pure, so it can be tested.
 
-import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type BestWindow, type Units } from './forecast';
+import { formatDay, formatHeight, formatTime, ms, scoreLabel, type BestWindow, type Units } from './forecast';
 import type { Find } from './finds/types';
 import { formatDepth } from './finds/geo';
 import { t } from './i18n';
+import { lowReasons } from './reasons';
 
 /** What the find is: the first line of its notes, or a plain fallback. */
 export function findTitle(f: Pick<Find, 'notes' | 'kind'>): string {
@@ -48,8 +49,7 @@ export function beachCardData(beach: string, best: BestWindow, units: Units, tz:
   zone: string | null): BeachCardData {
   const at = ms(best.low.time);
   // The strongest reason with points, without its "+2:" prefix.
-  const top = best.low.reasons
-    .map(splitReason)
+  const top = lowReasons(best.low, units)
     .filter((r) => r.points !== null && r.points > 0)
     .sort((a, b) => (b.points ?? 0) - (a.points ?? 0))[0];
   return {

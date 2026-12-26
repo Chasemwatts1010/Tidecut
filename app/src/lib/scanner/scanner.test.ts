@@ -21,7 +21,7 @@ it('sends photos and context as the signed-in account, and returns result + quot
   const [url, init] = spy.mock.calls[0] as [string, RequestInit];
   expect(url).toBe('http://x/scan');
   expect((init.headers as Record<string, string>).Authorization).toBe('Bearer tc_token');
-  expect(JSON.parse(init.body as string)).toEqual({ images: IMG, context: { region: 'Vero Beach, FL' } });
+  expect(JSON.parse(init.body as string)).toEqual({ images: IMG, context: { region: 'Vero Beach, FL' }, language: 'en' });
 });
 
 it('sends the scan’s ID, find and thumbnail so it is saved in the account’s history', async () => {

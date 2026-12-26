@@ -5,7 +5,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
 import { registerPushTokenRemote } from '../api';
-import { t } from '../i18n';
+import i18n, { t } from '../i18n';
 
 export type PushSetup =
   | { status: 'registered'; pushToken: string }
@@ -31,7 +31,7 @@ export function deviceTimeZone(): string | null {
  * Get this phone's push token and register it with the account.
  * `ask`: show the iOS permission prompt if the user hasn't been asked yet.
  */
-export async function setUpStormAlerts(baseUrl: string, authToken: string, ask: boolean): Promise<PushSetup> {
+export async function setUpStormAlerts(baseUrl: string, authToken: string, ask: boolean, units?: 'ft' | 'm'): Promise<PushSetup> {
   if (Platform.OS === 'web') return { status: 'unavailable', message: t('Storm alerts are sent to the iPhone app.') };
   let perm = await Notifications.getPermissionsAsync();
   if (!perm.granted && perm.canAskAgain && ask) perm = await Notifications.requestPermissionsAsync();
@@ -46,7 +46,7 @@ export async function setUpStormAlerts(baseUrl: string, authToken: string, ask: 
   } catch (e) {
     return { status: 'unavailable', message: t('Couldn’t set up notifications: {{v}}', { v: e instanceof Error ? e.message : String(e) }) };
   }
-  await registerPushTokenRemote(baseUrl, authToken, pushToken, deviceTimeZone());
+  await registerPushTokenRemote(baseUrl, authToken, pushToken, deviceTimeZone(), { language: i18n.language || 'en', units });
   return { status: 'registered', pushToken };
 }
 

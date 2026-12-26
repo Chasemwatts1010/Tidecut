@@ -1,4 +1,4 @@
-import { cleanName, gettingStarted, greeting, milesLabel, nearestFirst, needsOnboarding, personalTip } from './onboarding';
+import { AUTO_PICK_MILES, boxAround, cleanName, gettingStarted, greeting, mergeNearby, milesLabel, nearestFirst, needsOnboarding, personalTip } from './onboarding';
 
 describe('onboarding', () => {
   it('shows only to new installs', () => {
@@ -61,5 +61,31 @@ describe('onboarding', () => {
     expect(none.map((s) => s.done)).toEqual([false, false, false]);
     const some = gettingStarted({ savedCount: 1, openedForecast: true, findCount: 0 });
     expect(some.map((s) => s.done)).toEqual([true, true, false]);
+  });
+});
+
+describe('nearby beaches for the home-beach step', () => {
+  const here = { latitude: 43.70, longitude: 7.27 }; // Nice, France
+  const own = [{ id: 'vero', name: 'Vero Beach', latitude: 27.64, longitude: -80.36 }];
+
+  it('puts a map beach near them ahead of a far Tidecut beach, and drops duplicates', () => {
+    const nearby = [
+      { id: 'osm:way/1', name: 'Plage de Nice', latitude: 43.69, longitude: 7.26 },
+      { id: 'osm:way/2', name: 'Vero again', latitude: 27.6401, longitude: -80.3601 },
+    ];
+    const rows = mergeNearby(own, nearby, here);
+    expect(rows.map((r) => r.beach.id)).toEqual(['osm:way/1', 'vero']);
+    expect(rows[0].discovered).toBe(true);
+    expect(rows[0].miles).toBeLessThan(AUTO_PICK_MILES);
+    expect(rows[1].miles).toBeGreaterThan(4000);
+  });
+
+  it('makes a search box that stays on the map', () => {
+    const box = boxAround(here, 0.35);
+    expect(box.south).toBeCloseTo(43.35);
+    expect(box.north).toBeCloseTo(44.05);
+    expect(box.west).toBeCloseTo(6.92);
+    expect(box.east).toBeCloseTo(7.62);
+    expect(boxAround({ latitude: 89.9, longitude: 179.9 }, 0.5)).toMatchObject({ north: 90, east: 180 });
   });
 });

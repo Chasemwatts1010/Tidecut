@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 
+from .alert_text import STORM_BODY, STORM_BODY_NORMAL, STORM_TITLE, Phrasebook
 from .db import Database, utcnow
 from .scoring import score_beach
 from .storm import StormAlert, _t, beach_median_ft, detect_storm_alert, same_storm
@@ -88,20 +89,23 @@ def _zone_label(dt: datetime, tz: str | None) -> str:
 
 
 def alert_message(beach_name: str, alert: StormAlert, phone_tz: str | None,
-                  beach_tz: str | None = None) -> tuple[str, str]:
-    """Title and body, with times on the beach's clock (the phone's zone, or UTC, if unknown)."""
+                  beach_tz: str | None = None, book: Phrasebook | None = None) -> tuple[str, str]:
+    """Title and body, with times on the beach's clock (the phone's zone, or UTC, if unknown),
+    in the phone's language and units (`book`; English and feet without one)."""
+    book = book or Phrasebook()
     tz, name_zone = display_zone(phone_tz, beach_tz)
     s = alert.storm
-    peak_day = _local(s.peak_time, tz).strftime("%a")
-    normal = f" ({s.peak_ft / alert.median_ft:.1f}x normal)" if alert.median_ft else ""
     start, end = _local(alert.window_start, tz), _local(alert.window_end, tz)
     low = _local(_t(alert.low.time), tz)
     zone = f" {_zone_label(start, tz)}" if name_zone else ""
-    title = f"Storm surf at {beach_name}"
-    body = (f"Surf builds to {s.peak_ft:.0f} ft{normal} by {peak_day}, then calms. "
-            f"Best window: {start.strftime('%a')} {_clock(start)}–{_clock(end)}{zone} "
-            f"(low tide {_clock(low)}, score {alert.low.score}/10).")
-    return title, body
+    params = {"peak": book.height(s.peak_ft, 0), "day": book.day(_local(s.peak_time, tz)),
+              "window": f"{book.day(start)} {book.clock(start)}–{book.clock(end)}{zone}",
+              "low": book.clock(low), "score": alert.low.score}
+    if alert.median_ft:
+        body = book.t(STORM_BODY_NORMAL, multiple=f"{s.peak_ft / alert.median_ft:.1f}", **params)
+    else:
+        body = book.t(STORM_BODY, **params)
+    return book.t(STORM_TITLE, beach=beach_name), body
 
 
 class StormAlerter:
@@ -162,10 +166,12 @@ class StormAlerter:
 
     def _send(self, user_id: str, beach_id: str, name: str, alert: StormAlert, beach_tz: str | None = None) -> bool:
         with self.db.connect() as conn:
-            phones = [dict(r) for r in conn.execute("SELECT token, timezone FROM push_tokens WHERE user_id=?", (user_id,))]
+            phones = [dict(r) for r in conn.execute(
+                "SELECT token, timezone, language, units FROM push_tokens WHERE user_id=?", (user_id,))]
         messages = []
         for p in phones:
-            title, body = alert_message(name, alert, p["timezone"], beach_tz)
+            book = Phrasebook.load(self.db, p.get("language"), p.get("units"))
+            title, body = alert_message(name, alert, p["timezone"], beach_tz, book)
             messages.append({"to": p["token"], "title": title, "body": body, "sound": "default",
                              "data": {"type": "storm_alert", "beachId": beach_id, "lowTime": alert.low.time}})
         try:

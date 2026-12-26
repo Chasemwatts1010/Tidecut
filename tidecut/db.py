@@ -306,6 +306,11 @@ MIGRATIONS: list[tuple[int, str, list[str]]] = [
             PRIMARY KEY (lang, key)
         )""",
     ]),
+    # Each phone's language and units, so its push alerts are written for it (alert_text.py).
+    (7, "push token language", [
+        "ALTER TABLE push_tokens ADD COLUMN language TEXT",
+        "ALTER TABLE push_tokens ADD COLUMN units TEXT",
+    ]),
 ]
 
 

@@ -66,6 +66,8 @@ class ScanRequest(BaseModel):
     scan_id: str | None = Field(default=None, pattern=r"^[0-9a-fA-F-]{36}$")
     find_id: str | None = Field(default=None, max_length=64)
     thumb: str | None = Field(default=None, max_length=60_000, description="small data: URL of the first photo")
+    # The app's language ("fr", "zh-Hant"...): the text of the answer is written in it.
+    language: str | None = Field(default=None, max_length=16)
 
 
 class ScanResult(BaseModel):
@@ -125,6 +127,17 @@ def render_prompt(template: str, context: ScanContext) -> str:
     """Fill {{name, example...}} placeholders; unknown or empty ones become blank."""
     values = {k: (v or "").strip() for k, v in context.model_dump().items()}
     return PLACEHOLDER_RE.sub(lambda m: values.get(m.group(1), ""), template)
+
+
+def language_instruction(code: str | None) -> str:
+    """A line asking for the answer in the app's language; empty for English or a language we don't list."""
+    from .translate import LANGUAGES  # here, to keep this module loadable on its own
+
+    if not code or code == "en" or code not in LANGUAGES:
+        return ""
+    name = LANGUAGES[code][0]
+    return (f"\n\nThe user reads {name}. Write every text value in the JSON in {name}. Keep the JSON keys, "
+            "the category and confidence values, and the numbers exactly as specified above, in English.")
 
 
 # ---- quota -------------------------------------------------------------------
@@ -333,7 +346,7 @@ def create_scanner_router(db: Database, settings: Settings, require_user,
             })
 
         try:
-            system = render_prompt(load_prompt(settings.scan_prompt_path), req.context)
+            system = render_prompt(load_prompt(settings.scan_prompt_path), req.context) + language_instruction(req.language)
             result = call_claude(make_client(), system, req.images, settings)
         except ScanFailed as e:
             quota.refund(dev, month)

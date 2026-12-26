@@ -35,10 +35,22 @@ function withFont(style: TextProps['style']): TextStyle {
   return { ...rest, fontFamily: fontFor(fontWeight, fontStyle === 'italic') };
 }
 
-export const Text = forwardRef<ComponentRef<typeof RNText>, TextProps>(function Text({ style, ...props }, ref) {
-  return <RNText ref={ref} {...props} style={withFont(style)} />;
+/**
+ * How far iOS's larger text settings may grow a piece of text. Reading text can grow a lot; big
+ * display numbers (scores, headline figures) are already large and would overflow their badges and
+ * cards. Pass maxFontSizeMultiplier to choose otherwise.
+ */
+export function textScaleCap(fontSize: number | undefined): number {
+  const size = fontSize ?? 14;
+  return size >= 28 ? 1.15 : size >= 20 ? 1.35 : 1.8;
+}
+
+export const Text = forwardRef<ComponentRef<typeof RNText>, TextProps>(function Text({ style, maxFontSizeMultiplier, ...props }, ref) {
+  const flat = withFont(style);
+  return <RNText ref={ref} maxFontSizeMultiplier={maxFontSizeMultiplier ?? textScaleCap(flat.fontSize)} {...props} style={flat} />;
 });
 
-export const TextInput = forwardRef<ComponentRef<typeof RNTextInput>, TextInputProps>(function TextInput({ style, ...props }, ref) {
-  return <RNTextInput ref={ref} {...props} style={withFont(style as TextProps['style'])} />;
+export const TextInput = forwardRef<ComponentRef<typeof RNTextInput>, TextInputProps>(function TextInput({ style, maxFontSizeMultiplier, ...props }, ref) {
+  const flat = withFont(style as TextProps['style']);
+  return <RNTextInput ref={ref} maxFontSizeMultiplier={maxFontSizeMultiplier ?? textScaleCap(flat.fontSize)} {...props} style={flat} />;
 });

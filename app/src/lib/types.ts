@@ -113,6 +113,8 @@ export interface ScoredLow {
   height_ft: number;
   score: number;
   reasons: string[];
+  /** The reasons as templates and numbers, for the app's language and units (newer servers). */
+  reason_items?: { points: number; text: string; params: Record<string, number> }[];
 }
 
 export interface BeachScores {

@@ -21,6 +21,7 @@ import { usePro } from '../../lib/pro/ProContext';
 import { useSaveBeach } from '../../lib/pro/useSaveBeach';
 import type { PlaceResult } from '../../lib/types';
 import { useBeachList } from '../../lib/useOfflineData';
+import { usePrefetchSavedBeaches } from '../../lib/prefetch';
 import { t } from '../../lib/i18n';
 
 export default function BeachesScreen() {
@@ -31,6 +32,7 @@ export default function BeachesScreen() {
   const toggleSaved = useSaveBeach();
   const list = useBeachList();
   const featured = list.data ?? [];
+  usePrefetchSavedBeaches();
 
   // Search
   const [query, setQuery] = useState('');

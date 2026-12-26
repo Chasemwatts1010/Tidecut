@@ -3,7 +3,7 @@
 import type { Find, FindCategory, FindConditions } from './finds/types';
 import type { ScanContext, ScanImage, ScanQuota, ScanResult } from './scanner/types';
 import type { BeachDetail, BeachScores, BeachSnapshot, BeachSummary, PlaceResult, SpotLookup } from './types';
-import { t } from './i18n';
+import i18n, { t } from './i18n';
 
 const TIMEOUT_MS = 15_000;
 
@@ -283,7 +283,7 @@ export async function scanFind(
     res = await fetch(`${base}/scan`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
-      body: JSON.stringify({ images, context, ...extra }),
+      body: JSON.stringify({ images, context, ...extra, language: i18n.language || 'en' }),
       signal: controller.signal,
     });
   } catch {
@@ -370,11 +370,15 @@ export interface RemoteSavedBeach {
 }
 
 /** Register this phone for storm alerts (an Expo push token), with its time zone for the message. */
-export async function registerPushTokenRemote(baseUrl: string, token: string, pushToken: string, timezone: string | null): Promise<void> {
+export async function registerPushTokenRemote(
+  baseUrl: string, token: string, pushToken: string, timezone: string | null,
+  prefs: { language?: string; units?: 'ft' | 'm' } = {},
+): Promise<void> {
+  // The language and units the server writes this phone's alerts in.
   await send(baseUrl, '/me/push-token', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
-    body: JSON.stringify({ token: pushToken, timezone }),
+    body: JSON.stringify({ token: pushToken, timezone, ...prefs }),
   });
 }
 

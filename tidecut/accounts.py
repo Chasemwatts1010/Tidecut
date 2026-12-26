@@ -29,6 +29,8 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 from .apple_auth import AppleAuth, AppleAuthError, AppleUnavailable
@@ -107,6 +109,8 @@ class AlertPrefsIn(BaseModel):
 class PushTokenIn(BaseModel):
     token: str = Field(max_length=250)
     timezone: str | None = Field(default=None, max_length=64)
+    language: str | None = Field(default=None, max_length=16)
+    units: Literal["ft", "m"] | None = None
 
     @field_validator("token")
     @classmethod
@@ -429,10 +433,11 @@ def create_accounts_router(accounts: Accounts) -> APIRouter:
         """Register this phone for storm alerts. A token moves to whichever account signed in last."""
         with db.connect() as conn:
             conn.execute(
-                """INSERT INTO push_tokens (token, user_id, timezone, updated_at) VALUES (?, ?, ?, ?)
+                """INSERT INTO push_tokens (token, user_id, timezone, language, units, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
                    ON CONFLICT(token) DO UPDATE SET user_id=excluded.user_id, timezone=excluded.timezone,
-                     updated_at=excluded.updated_at""",
-                (body.token, user["id"], body.timezone, utcnow()))
+                     language=excluded.language, units=excluded.units, updated_at=excluded.updated_at""",
+                (body.token, user["id"], body.timezone, body.language, body.units, utcnow()))
         return {"registered": True}
 
     @router.delete("/me/push-token", status_code=204)

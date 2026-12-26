@@ -356,3 +356,13 @@ def test_web_search_can_be_turned_off(make, monkeypatch):
     off = Settings(scan_web_search=False)
     scanner.call_claude(fake["client"], "sys", [scanner.ScanImage(media_type="image/jpeg", data=JPEG)], off)
     assert "tools" not in fake["client"].calls[-1]
+
+
+def test_language_instruction():
+    from tidecut.scanner import language_instruction
+
+    assert language_instruction(None) == ""
+    assert language_instruction("en") == ""
+    assert language_instruction("xx") == ""
+    line = language_instruction("fr")
+    assert "French" in line and "JSON keys" in line

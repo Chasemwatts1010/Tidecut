@@ -35,26 +35,26 @@ export function StormAlertsCard() {
     if (!token) return;
     setBusy(true);
     try {
-      setSetup(await setUpStormAlerts(app.settings.backendUrl, token, ask));
+      setSetup(await setUpStormAlerts(app.settings.backendUrl, token, ask, app.settings.units));
     } catch (e) {
       setSetup({ status: 'unavailable', message: e instanceof Error ? e.message : String(e) });
     } finally {
       setBusy(false);
     }
-  }, [token, app.settings.backendUrl]);
+  }, [token, app.settings.backendUrl, app.settings.units]);
 
   // See where things stand (and register this phone if notifications are already allowed),
-  // without showing the permission prompt.
+  // without showing the permission prompt. Runs again when the language or units change, so alerts follow.
   useEffect(() => {
     if (!isPro || !token) return;
     let cancelled = false;
-    setUpStormAlerts(app.settings.backendUrl, token, false)
+    setUpStormAlerts(app.settings.backendUrl, token, false, app.settings.units)
       .then((r) => !cancelled && setSetup(r))
       .catch((e) => !cancelled && setSetup({ status: 'unavailable', message: e instanceof Error ? e.message : String(e) }));
     return () => {
       cancelled = true;
     };
-  }, [isPro, token, app.settings.backendUrl]);
+  }, [isPro, token, app.settings.backendUrl, app.settings.units, app.settings.language]);
 
   // The newest settings, so quick taps build on each other, and a counter so only the reply to
   // the newest change is applied (an older reply arriving late can't undo a later tap).

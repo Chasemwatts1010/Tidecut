@@ -1,7 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 
-import { formatDay, formatHeight, formatTime, ms, scoreLabel, splitReason, type Units } from '../lib/forecast';
+import { formatDay, formatHeight, formatTime, ms, scoreLabel, type Units } from '../lib/forecast';
+import { lowReasons } from '../lib/reasons';
 import type { ScoredLow } from '../lib/types';
 import { Card, ScoreBadge, scoreTier, usePalette } from './ui';
 import { t } from '../lib/i18n';
@@ -27,8 +28,7 @@ export function LowTideCard({ low, units, highlight, timeZone, zone, showDay = t
         </View>
       </View>
       <View style={styles.reasons}>
-        {low.reasons.map((r, i) => {
-          const { points, text } = splitReason(r);
+        {lowReasons(low, units).map(({ points, text }, i) => {
           const color = points === null ? p.muted : points > 0 ? '#FFC83D' : '#E0524A';
           return (
             <View key={i} style={styles.reason}>

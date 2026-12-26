@@ -75,6 +75,7 @@ export default function MapScreen() {
   const [region, setRegion] = useState<Region>(initialRegion);
   const [found, setFound] = useState<DiscoveredBeach[]>([]);
   const [loading, setLoading] = useState(false);
+  const [pinsFailed, setPinsFailed] = useState(false);
   const [picked, setPicked] = useState<DiscoveredBeach | null>(null);
   const box = boxForRegion(region);
   const boxKey = box ? [box.south, box.west, box.north, box.east].map((v) => v.toFixed(2)).join(',') : null;
@@ -84,8 +85,8 @@ export default function MapScreen() {
     const timer = setTimeout(() => {
       setLoading(true);
       discoverBeaches(settings.backendUrl, box)
-        .then((r) => { if (live) setFound(r.beaches); })
-        .catch(() => {})
+        .then((r) => { if (live) { setFound(r.beaches); setPinsFailed(false); } })
+        .catch(() => { if (live) setPinsFailed(true); })
         .finally(() => { if (live) setLoading(false); });
     }, 350);
     return () => { live = false; clearTimeout(timer); };
@@ -122,9 +123,11 @@ export default function MapScreen() {
 
       {!pending && !selected && !picked ? (
         <View style={[styles.hint, { backgroundColor: 'rgba(11,13,16,0.88)', borderColor: p.border }]} pointerEvents="none">
-          <Ionicons name={box ? 'hand-left-outline' : 'search'} size={18} color={p.accent} />
+          <Ionicons name={box && pinsFailed ? 'cloud-offline-outline' : box ? 'hand-left-outline' : 'search'} size={18} color={p.accent} />
           <Text style={{ color: p.text, flex: 1, fontSize: 14 }}>
-            {box
+            {box && pinsFailed
+              ? t('Can’t load beaches here right now. Your saved beaches still work, and you can tap the coast to add a spot.')
+              : box
               ? t('Tap a pin to see its forecast or add it, or tap the coast to add your own spot.')
               : t('Zoom in on any coast in the world to see its beaches.')}
           </Text>
