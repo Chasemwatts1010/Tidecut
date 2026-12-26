@@ -114,7 +114,7 @@ Don't select Diagnostics, Usage Data or Browsing History: the app sends none.
 >
 > IN-APP PURCHASE: Tidecut Pro (auto-renewable, 1 year, $39.99, 3-day free trial). To open the paywall: Profile tab → See Tidecut Pro, or try to save a second beach on the Beaches tab. "Restore Purchases" is at the bottom of the paywall and on the Profile tab. Terms and privacy links are on the paywall.
 >
-> FIND SCANNER: tap Scan on the Finds tab and take or choose a photo of a coin, ring or other metal object (any coin from your pocket works). The photo is sent to our server, which identifies it with Anthropic's Claude, looks up current metal prices and recent sales for the value, and returns the result in under a minute while the screen shows its progress. Free accounts get 3 scans a month; Pro is unlimited.
+> FIND SCANNER: on the Finds tab, tap "Identify a find from photos" and take or choose a photo of a coin, ring or other metal object (any coin from your pocket works). The photo is sent to our server, which identifies it with Anthropic's Claude, looks up current metal prices and recent sales for the value, and returns the result in under a minute while the screen shows its progress. Free accounts get 3 scans a month; Pro is unlimited.
 >
 > LOCATION is asked for on the intro's home-beach step and on the Map tab, to show beaches near you; it's optional, and every feature works without it (beaches can be searched or picked on the map). It's also used to save where a find was made. NOTIFICATIONS are asked for only when you turn on storm alerts (Pro). Settings (the gear at the top left of every tab) → Storm alerts also holds great-window alert settings (minimum score, quiet hours).
 >
