@@ -125,7 +125,7 @@ The app saves finds and marked spots on the phone first, then uploads them here 
 
 ## Tidecut Pro
 
-Tidecut Pro is an annual subscription sold through Apple in-app purchases and managed with [RevenueCat](https://www.revenuecat.com). The app handles the purchase. The server's only job is to give Pro accounts unlimited find scans, because each scan costs a Claude API call.
+Tidecut Pro is a yearly or monthly subscription sold through Apple in-app purchases and managed with [RevenueCat](https://www.revenuecat.com). The app handles the purchase. The server's only job is to give Pro accounts unlimited find scans, because each scan costs a Claude API call.
 
 - **The server checks with RevenueCat itself.** The app sets RevenueCat's app user ID to the Tidecut account ID, so Pro belongs to the account and follows it to any phone it signs in on. Before each scan, and for `GET /scan/quota`, the server looks the account up with `GET https://api.revenuecat.com/v1/subscribers/{account_id}`. The account is Pro if the `pro` entitlement (`TIDECUT_PRO_ENTITLEMENT`) hasn't expired, or is in a billing grace period. The app's own "Pro" flag is never trusted.
 - **Testing:** Settings → About → **Copy my account ID** shows the account's ID (which is its RevenueCat app user ID). Paste it in RevenueCat → Customers and grant the `pro` entitlement to test Pro for free.

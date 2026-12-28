@@ -62,7 +62,7 @@ cd app && npx eas-cli submit --platform ios --latest
 > • Personal insights: the scores, tides and surf your finds came at, and your best beaches
 > • Unlimited find scans
 >
-> Tidecut Pro is $39.99 a year with a 3-day free trial. Payment is charged to your Apple ID when you confirm after the trial. It renews automatically unless you turn it off at least 24 hours before the end of the period. Manage or cancel in your Apple ID settings.
+> Tidecut Pro is $39.99 a year with a 3-day free trial, or $6.99 a month. Payment is charged to your Apple ID when you confirm the purchase, or when the free trial ends. It renews automatically unless you turn it off at least 24 hours before the end of the period. Manage or cancel in your Apple ID settings.
 >
 > Scores are forecasts and can't promise finds. Always follow local rules on beach metal detecting.
 >
@@ -108,7 +108,7 @@ Don't select Diagnostics, Usage Data or Browsing History: the app sends none.
 >
 > SIGN IN WITH APPLE: Profile tab → Account → Sign in with Apple. It upgrades the guest account and keeps all data. Profile tab → Account → Delete my account removes the account and all its data from our server, and revokes the Apple sign-in.
 >
-> IN-APP PURCHASE: Tidecut Pro (auto-renewable, 1 year, $39.99, 3-day free trial). To open the paywall: Profile tab → See Tidecut Pro, or try to save a second beach on the Beaches tab. "Restore Purchases" is at the bottom of the paywall and on the Profile tab. Terms and privacy links are on the paywall.
+> IN-APP PURCHASE: Tidecut Pro, two auto-renewable plans in one group: 1 year ($39.99, 3-day free trial) and 1 month ($6.99, no trial). The paywall shows both; tap one to select it. To open the paywall: Profile tab → See Tidecut Pro, or try to save a second beach on the Beaches tab. "Restore Purchases" is at the bottom of the paywall and on the Profile tab. Terms and privacy links are on the paywall.
 >
 > FIND SCANNER: tap Scan on the Finds tab and take or choose a photo of a coin, ring or other metal object (any coin from your pocket works). The photo is sent to our server, which identifies it with Anthropic's Claude and returns the result in about 10–20 seconds. Free accounts get 3 scans a month; Pro is unlimited.
 >
@@ -131,7 +131,7 @@ In **App Store Connect** (appstoreconnect.apple.com):
 
 1. **Apps → + → New App**: platform iOS, name "Tidecut: Beach Detecting", bundle ID `app.tidecut`, SKU `tidecut`.
 2. **Agreements, Tax, and Banking**: sign the Paid Apps agreement and add bank and tax details. Subscriptions can't be tested or sold until this is active.
-3. **Subscriptions**: create a group "Tidecut Pro" and an auto-renewable subscription `tidecut_pro_annual`, 1 year, $39.99. Add an introductory offer: Free, 3 days, new subscribers. Add its display name, description and a review screenshot of the paywall. Then link it in RevenueCat to the `pro` entitlement (see `app/README.md`, "Tidecut Pro").
+3. **Subscriptions**: create a group "Tidecut Pro" and an auto-renewable subscription `tidecut_pro_annual`, 1 year, $39.99. Add an introductory offer: Free, 3 days, new subscribers. In the same group, add `tidecut_pro_monthly`, 1 month, $6.99, no introductory offer. Give each a display name, description and a review screenshot of the paywall. Then link both in RevenueCat to the `pro` entitlement (see `app/README.md`, "Tidecut Pro").
 4. **App Store Server Notifications**: paste the URL RevenueCat gives you (RevenueCat → app settings → Apple Server Notifications), for both Production and Sandbox.
 5. **In-App Purchase key**: Users and Access → Integrations → In-App Purchase → generate a key and upload it to RevenueCat.
 6. Fill in the **listing**, **App Privacy**, **age rating** and **review notes** above, and upload screenshots.

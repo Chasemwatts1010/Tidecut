@@ -117,6 +117,13 @@ export function trialDuration(intro: IntroLike | null | undefined): string | nul
   return n === 1 ? t('1 {{unit}}', { unit: unitLabel(word, 1) }) : unitLabel(word, n);
 }
 
+/** How much less a year costs on the annual plan than paying monthly, in whole percent; null if it isn't cheaper. */
+export function savingsPercent(annualPrice: number, monthlyPrice: number): number | null {
+  if (!(annualPrice > 0) || !(monthlyPrice > 0)) return null;
+  const pct = Math.floor((1 - annualPrice / (monthlyPrice * 12)) * 100);
+  return pct > 0 ? pct : null;
+}
+
 /** "$39.99/year" from the store's localized price. */
 export function priceLabel(priceString: string, subscriptionPeriod: string | null | undefined): string {
   const p = parsePeriod(subscriptionPeriod);
