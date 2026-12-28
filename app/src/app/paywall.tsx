@@ -1,4 +1,4 @@
-// Tidecut Pro paywall: what Pro adds, the price and trial, subscribe, and restore purchases.
+// Tidecut Pro paywall: what Pro adds, the plans (yearly or monthly) and trial, subscribe, and restore purchases.
 // Price, trial length and period always come from the App Store product, never hard-coded,
 // so the screen matches what Apple charges in every country.
 
@@ -13,7 +13,7 @@ import { OCEAN } from '../components/Ocean';
 import { Card, usePalette } from '../components/ui';
 import { PRIVACY_URL, TERMS_URL } from '../lib/pro/config';
 import {
-  FREE_FEATURES, PAYWALL_HEADLINE, PRO_FEATURES, periodLabel, priceLabel, trialDuration, trialLabel, type PaywallReason,
+  FREE_FEATURES, PAYWALL_HEADLINE, PRO_FEATURES, periodLabel, priceLabel, savingsPercent, trialDuration, trialLabel, type PaywallReason,
 } from '../lib/pro/plan';
 import { usePro } from '../lib/pro/ProContext';
 import { t } from '../lib/i18n';
@@ -30,20 +30,28 @@ export default function PaywallScreen() {
   const [busy, setBusy] = useState<'buy' | 'restore' | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const product = pro.annual?.product ?? null;
+  const [picked, setPicked] = useState<string | null>(null);
+
+  // Annual comes first, so it is selected until the user taps another plan.
+  const plan = pro.plans.find((x) => x.pkg.identifier === picked) ?? pro.plans[0] ?? null;
+  const product = plan?.pkg.product ?? null;
+  const yearly = pro.plans.find((x) => x.pkg.product.subscriptionPeriod === 'P1Y')?.pkg.product;
+  const monthly = pro.plans.find((x) => x.pkg.product.subscriptionPeriod === 'P1M')?.pkg.product;
+  const savings = yearly && monthly ? savingsPercent(yearly.price, monthly.price) : null;
   const price = product ? priceLabel(product.priceString, product.subscriptionPeriod) : null;
   const period = periodLabel(product?.subscriptionPeriod) ?? t('period');
-  const trial = pro.trialEligible === false ? null : trialLabel(product?.introPrice);
-  const trialFor = pro.trialEligible === false ? null : trialDuration(product?.introPrice);
+  const trial = plan?.trialEligible === false ? null : trialLabel(product?.introPrice);
+  const trialFor = plan?.trialEligible === false ? null : trialDuration(product?.introPrice);
   // Unknown eligibility: mention the trial, but don't promise it on the button.
-  const trialCertain = trial !== null && pro.trialEligible === true;
+  const trialCertain = trial !== null && plan?.trialEligible === true;
 
   const close = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   async function buy() {
+    if (!plan) return;
     setBusy('buy');
     setNotice(null);
-    const r = await pro.purchase();
+    const r = await pro.purchase(plan.pkg);
     setBusy(null);
     if (r.outcome === 'purchased') {
       Alert.alert(t('Welcome to Tidecut Pro'), t('Community finds, every beach, unlimited find scans and alerts are unlocked.'), [{ text: t('OK'), onPress: close }]);
@@ -120,6 +128,40 @@ export default function PaywallScreen() {
               <ActivityIndicator style={{ marginVertical: 20 }} />
             ) : product && price ? (
               <View style={{ gap: 10 }}>
+                {pro.plans.length > 1 ? (
+                  <View style={{ gap: 10 }} accessibilityRole="radiogroup">
+                    {pro.plans.map((x) => {
+                      const item = x.pkg.product;
+                      const on = x.pkg.identifier === plan?.pkg.identifier;
+                      const free = x.trialEligible === true ? trialLabel(item.introPrice) : null;
+                      const isYearly = item === yearly;
+                      return (
+                        <Pressable key={x.pkg.identifier} onPress={() => { setPicked(x.pkg.identifier); setNotice(null); }}
+                          disabled={busy !== null} accessibilityRole="radio" accessibilityState={{ checked: on, disabled: busy !== null }}
+                          style={[styles.plan, { backgroundColor: p.card, borderColor: on ? p.accent : p.border }]}>
+                          <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={24} color={on ? p.accent : p.muted} />
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <View style={styles.planHead}>
+                              <Text style={[styles.feature, { color: p.text }]}>{isYearly ? t('Yearly') : item === monthly ? t('Monthly') : item.title}</Text>
+                              {isYearly && savings ? (
+                                <View style={[styles.save, { backgroundColor: p.accent }]}>
+                                  <Text style={styles.saveText}>{t('Save {{percent}}%', { percent: savings })}</Text>
+                                </View>
+                              ) : null}
+                            </View>
+                            {free ? <Text style={{ color: p.muted }}>{free}</Text> : null}
+                          </View>
+                          <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                            <Text style={[styles.feature, { color: p.text }]}>{priceLabel(item.priceString, item.subscriptionPeriod)}</Text>
+                            {isYearly && item.pricePerMonthString ? (
+                              <Text style={[styles.small, { color: p.muted }]}>{t('about {{price}}/month', { price: item.pricePerMonthString })}</Text>
+                            ) : null}
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
                 <Pressable onPress={buy} disabled={busy !== null} accessibilityRole="button"
                   style={[styles.cta, { backgroundColor: p.accent, opacity: busy ? 0.6 : 1 }]}>
                   {busy === 'buy' ? <ActivityIndicator color="#1A1206" /> : (
@@ -185,6 +227,10 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   feature: { fontSize: 17, fontWeight: '700' },
   small: { fontSize: 13, lineHeight: 18 },
+  plan: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderRadius: 14, padding: 14, minHeight: 68 },
+  planHead: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  save: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2 },
+  saveText: { color: '#1A1206', fontSize: 12, fontWeight: '800' },
   cta: { borderRadius: 14, paddingVertical: 16, alignItems: 'center', minHeight: 56, justifyContent: 'center' },
   ctaText: { color: '#1A1206', fontSize: 18, fontWeight: '700' },
   priceLine: { fontSize: 15, textAlign: 'center' },

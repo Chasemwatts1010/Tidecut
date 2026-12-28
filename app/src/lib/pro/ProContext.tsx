@@ -32,17 +32,22 @@ export interface ProSubscription {
   billingIssue: boolean;
 }
 
+/** One way to pay for Pro: a package from the current RevenueCat offering. */
+export interface ProPlan {
+  pkg: PurchasesPackage;
+  /** Whether this Apple ID can still get this plan's free trial (null = unknown). */
+  trialEligible: boolean | null;
+}
+
 interface ProState {
   isPro: boolean;
   subscription: ProSubscription | null;
   status: StoreStatus;
   /** Why the store is unavailable or failed, in plain words. */
   statusMessage: string | null;
-  /** The annual package from the current RevenueCat offering. */
-  annual: PurchasesPackage | null;
-  /** Whether this Apple ID can still get the free trial (null = unknown). */
-  trialEligible: boolean | null;
-  purchase: () => Promise<{ outcome: PurchaseOutcome; message?: string }>;
+  /** The plans on sale, annual first. Empty until the store answers. */
+  plans: readonly ProPlan[];
+  purchase: (pkg: PurchasesPackage) => Promise<{ outcome: PurchaseOutcome; message?: string }>;
   restore: () => Promise<{ restored: boolean; message?: string }>;
   refresh: () => Promise<void>;
   manageSubscription: () => Promise<void>;
@@ -80,14 +85,21 @@ function errorMessage(e: unknown): string {
   return err?.message || (e instanceof Error ? e.message : t('Something went wrong with the App Store. Try again.'));
 }
 
+type Eligibility = Awaited<ReturnType<typeof Purchases.checkTrialOrIntroductoryPriceEligibility>>;
+
+function trialEligibility(elig: Eligibility, productId: string): boolean | null {
+  const s = elig[productId]?.status;
+  return s === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE ? true
+    : s === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE ? false : null;
+}
+
 export function ProProvider({ children }: { children: ReactNode }) {
   const accountId = useAuth().user?.id ?? null;
   const [subscription, setSubscription] = useState<ProSubscription | null>(null);
   const [cached, setCached] = useState<CachedPro | null>(null);
   const [status, setStatus] = useState<StoreStatus>(UNAVAILABLE ? 'unavailable' : 'loading');
   const [statusMessage, setStatusMessage] = useState<string | null>(() => (UNAVAILABLE ? t(UNAVAILABLE) : null));
-  const [annual, setAnnual] = useState<PurchasesPackage | null>(null);
-  const [trialEligible, setTrialEligible] = useState<boolean | null>(null);
+  const [plans, setPlans] = useState<readonly ProPlan[]>([]);
   const [live, setLive] = useState(false); // true once RevenueCat has answered at least once
   const configured = useRef(false);
 
@@ -103,22 +115,17 @@ export function ProProvider({ children }: { children: ReactNode }) {
   const loadOffering = useCallback(async () => {
     const offerings = await Purchases.getOfferings();
     const current = offerings.current;
-    const pkg = current?.annual ?? current?.availablePackages[0] ?? null;
-    setAnnual(pkg);
-    if (pkg) {
+    let pkgs = [current?.annual, current?.monthly].filter((x): x is PurchasesPackage => !!x);
+    if (!pkgs.length) pkgs = current?.availablePackages.slice(0, 1) ?? [];
+    let elig: Eligibility = {};
+    if (pkgs.length) {
       try {
-        const id = pkg.product.identifier;
-        const elig = await Purchases.checkTrialOrIntroductoryPriceEligibility([id]);
-        const s = elig[id]?.status;
-        setTrialEligible(
-          s === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE ? true
-            : s === Purchases.INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE ? false : null,
-        );
+        elig = await Purchases.checkTrialOrIntroductoryPriceEligibility(pkgs.map((x) => x.product.identifier));
       } catch {
-        setTrialEligible(null);
+        // Unknown eligibility: the paywall mentions the trial without promising it.
       }
     }
-    return pkg;
+    setPlans(pkgs.map((pkg) => ({ pkg, trialEligible: trialEligibility(elig, pkg.product.identifier) })));
   }, []);
 
   const refresh = useCallback(async () => {
@@ -188,11 +195,9 @@ export function ProProvider({ children }: { children: ReactNode }) {
     }
   }, [refresh]);
 
-  const purchase = useCallback(async (): Promise<{ outcome: PurchaseOutcome; message?: string }> => {
+  const purchase = useCallback(async (pkg: PurchasesPackage): Promise<{ outcome: PurchaseOutcome; message?: string }> => {
     if (!configured.current) return { outcome: 'failed', message: statusMessage ?? t('The App Store isn’t available.') };
     try {
-      const pkg = annual ?? (await loadOffering());
-      if (!pkg) return { outcome: 'failed', message: t('Tidecut Pro isn’t available right now. Try again later.') };
       const { customerInfo } = await Purchases.purchasePackage(pkg);
       apply(customerInfo);
       return customerInfo.entitlements.active[PRO_ENTITLEMENT]
@@ -206,7 +211,7 @@ export function ProProvider({ children }: { children: ReactNode }) {
       }
       return { outcome: 'failed', message: errorMessage(e) };
     }
-  }, [annual, apply, loadOffering, statusMessage]);
+  }, [apply, statusMessage]);
 
   const restore = useCallback(async (): Promise<{ restored: boolean; message?: string }> => {
     if (!configured.current) return { restored: false, message: statusMessage ?? t('The App Store isn’t available.') };
@@ -230,9 +235,9 @@ export function ProProvider({ children }: { children: ReactNode }) {
   const isPro = live ? !!subscription : stillValid(cached);
 
   const value = useMemo<ProState>(() => ({
-    isPro, subscription, status, statusMessage, annual, trialEligible, purchase, restore, refresh, manageSubscription,
+    isPro, subscription, status, statusMessage, plans, purchase, restore, refresh, manageSubscription,
     transferPurchases,
-  }), [isPro, subscription, status, statusMessage, annual, trialEligible, purchase, restore, refresh, manageSubscription,
+  }), [isPro, subscription, status, statusMessage, plans, purchase, restore, refresh, manageSubscription,
     transferPurchases]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

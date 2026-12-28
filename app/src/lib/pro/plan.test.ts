@@ -1,4 +1,4 @@
-import { canSaveAnother, freeSwapAllowedAt, nextFreePick, periodLabel, priceLabel, scoresUnlocked, trialDuration, trialLabel } from './plan';
+import { canSaveAnother, freeSwapAllowedAt, nextFreePick, periodLabel, priceLabel, savingsPercent, scoresUnlocked, trialDuration, trialLabel } from './plan';
 
 describe('free vs Pro limits', () => {
   it('free users see scores only for their first saved beach', () => {
@@ -34,6 +34,14 @@ describe('price wording', () => {
     expect(priceLabel('$39.99', 'P1Y')).toBe('$39.99/year');
     expect(priceLabel('$9.99', 'P3M')).toBe('$9.99 every 3 months');
     expect(priceLabel('$39.99', null)).toBe('$39.99');
+  });
+
+  it('works out what the annual plan saves, never overstating it', () => {
+    expect(savingsPercent(39.99, 6.99)).toBe(52);
+    expect(savingsPercent(39.99, 3.99)).toBe(16);
+    expect(savingsPercent(39.99, 2.99)).toBeNull(); // monthly would be cheaper
+    expect(savingsPercent(0, 6.99)).toBeNull();
+    expect(savingsPercent(39.99, 0)).toBeNull();
   });
 
   it('describes a free trial only when the intro offer is free', () => {

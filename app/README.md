@@ -42,7 +42,7 @@ Every native module the app uses except RevenueCat (maps, SVG, storage, network,
 
 ## Tidecut Pro
 
-| | Free | Pro ($39.99/year, 3-day free trial) |
+| | Free | Pro ($39.99/year with a 3-day free trial, or $6.99/month) |
 |---|---|---|
 | Beach scores and best window | 1 saved beach (the first one you save) | Every beach |
 | Saved beaches | 1 | Unlimited |
@@ -59,10 +59,10 @@ Code: `src/lib/pro/` (limits in `plan.ts`, RevenueCat in `ProContext.tsx`) and `
 
 ### One-time setup
 
-1. **App Store Connect:** create an auto-renewable subscription (for example `tidecut_pro_annual`) in a subscription group, priced at $39.99 for 1 year. Add an **introductory offer**: free, 3 days, for new subscribers. Fill in the review screenshot and description.
+1. **App Store Connect:** create an auto-renewable subscription (for example `tidecut_pro_annual`) in a subscription group, priced at $39.99 for 1 year. Add an **introductory offer**: free, 3 days, for new subscribers. In the **same group**, create a second one (for example `tidecut_pro_monthly`), priced at $6.99 for 1 month, with no introductory offer. Fill in the review screenshot and description.
 2. **RevenueCat:** add the iOS app (bundle ID `app.tidecut`) with its App Store Connect in-app purchase key. Then:
    - Create an entitlement with the identifier **`pro`** and attach the product to it.
-   - Create an offering, mark it **Current**, and add the product as its **Annual** package.
+   - Create an offering, mark it **Current**, and add the yearly product as its **Annual** package and the monthly product as its **Monthly** package. Attach both products to `pro`. If only one package exists, the paywall shows just that plan.
 3. **Keys.** The app reads these at build time. For local builds, put them in `app/.env.local`, which git ignores. For EAS builds, put them in the build profile's `env`.
    ```
    EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_...      # RevenueCat public Apple key (Test Store key in Expo Go)
